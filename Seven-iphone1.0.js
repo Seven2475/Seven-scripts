@@ -83,17 +83,19 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         tgLeftGroups: [], // ["groupId"] 已退出的 Telegram 群聊 ID
         tgClearedGroups: {}, // { "groupId": cleared_msg_count }
         tgDeletedMsgIds: [], // ["msg_id"] 已删除的群消息 ID
+        tgRecalledMsgIds: [], // ["msg_id"] 已撤回的群消息 ID
         tgReadMsgCounts: {}, // { "groupId": read_msg_count }
         tgMutedGroups: [], // ["groupId"] 已开启免打扰的群聊 ID
         tgGroupNotes: {}, // { "groupId": "自定义群备注" }
         tgListenedVoiceIds: [], // ["msg_id"] 已听过的 Telegram 群语音
-        homeAppOrder: ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'], // 主屏幕图标排列（兼容字段）
-        homeAppSlots: ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder', null, null, null, null, null, null, null, null, null, null], // 主屏幕 4x4 自由拖拽槽位（全局记忆）
+        homeAppOrder: ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'], // 主屏幕图标排列（全局记忆）
+        homeAppSlots: ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'], // 主屏幕图标排列兼容字段
         dockApps: ['ig', 'snap', 'tg', 'settings'], // 底部 Dock 栏 4 个可自定义拖拽替换的应用（全局记忆）
         homeLayoutV2Migrated: true,
         homeLayoutV3Migrated: false,
         tgHomeOrderMigrated: true,
-        orbPos: null
+        orbPos: null,
+        triggerMode: 'orb' // 'orb' (悬浮窗按钮) | 'button' (快捷按钮)
     };
 
     let localConfig = Object.assign({}, defaultLocalConfig); 
@@ -105,12 +107,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             if (localConfig.wallpaper !== 'custom' || !localConfig.customWallpaperUrl) {
                 localConfig.wallpaper = 'default-theme-wp';
             }
+            if (localConfig.triggerMode !== 'button') {
+                localConfig.triggerMode = 'orb';
+            }
         }
     } catch (e) {    
         console.warn('[iOS Phone] 读取本地配置失败，使用默认值');
     }
 
-    // IG 关注数与粉丝数初始值迁移：旧版本默认关注 142、粉丝 528，统一重置为 0（仅执行一次）
+    // IG 关注数与粉丝数初始值统一为 0（仅执行一次）
     if (localConfig.igUserProfile && !localConfig.igUserProfile.followingMigrated) {
         localConfig.igUserProfile = Object.assign({}, localConfig.igUserProfile, { following: '0', followingMigrated: true });
     }
@@ -121,7 +126,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     let needPersistHomeMigration = false;
     if (!localConfig.homeLayoutV3Migrated) {
         localConfig.homeAppOrder = ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'];
-        localConfig.homeAppSlots = ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder', null, null, null, null, null, null, null, null, null, null];
+        localConfig.homeAppSlots = ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'];
         localConfig.dockApps = ['ig', 'snap', 'tg', 'settings'];
         localConfig.homeLayoutV2Migrated = true;
         localConfig.homeLayoutV3Migrated = true;
@@ -134,7 +139,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         'snapDeletedFriends', 'snapBlockedFriends', 'snapPermanentlyDeletedFriends', 'snapClearedThreads',
         'snapRecalledMsgIds', 'snapDeletedMsgIds', 'snapLocalSystemNotes', 'snapFriendNotes', 'snapReadMsgCounts', 'snapHandledFriendReqs', 'snapListenedVoiceIds',
         'igLikedIds', 'igViewedStoryIds', 'igAnonAlias', 'tinderLikedNames', 'tinderPassedNames', 'tinderDeletedMatches', 'tinderLikedMsgs', 'phoneContacts', 'phoneReadMissedCount', 'phoneContactNotes', 'phoneDeletedLogIds', 'phoneDeletedContacts',
-        'tgLeftGroups', 'tgClearedGroups', 'tgDeletedMsgIds', 'tgReadMsgCounts', 'tgMutedGroups', 'tgGroupNotes', 'tgListenedVoiceIds'
+        'tgLeftGroups', 'tgClearedGroups', 'tgDeletedMsgIds', 'tgRecalledMsgIds', 'tgReadMsgCounts', 'tgMutedGroups', 'tgGroupNotes', 'tgListenedVoiceIds'
     ];
     const CHAT_RECORD_PREFIX = 'st_ios18_phone_chat_records_v1::';
 
@@ -392,8 +397,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             --orb-screen-fill: rgba(255, 255, 255, 0.72);
             --orb-icon-shadow: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.22));
             position: fixed;
-            width: 42px;
-            height: 42px;
+            width: 52px;
+            height: 52px;
             background: transparent;
             border: none;
             box-shadow: none;
@@ -431,9 +436,13 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             pointer-events: none;
             transform: scale(0.65);
         }
+        .floating-orb.force-hidden {
+            display: none !important;
+            pointer-events: none !important;
+        }
         .orb-phone-svg {
-            width: 32px;
-            height: 32px;
+            width: 40px;
+            height: 40px;
             display: block;
             pointer-events: none;
             filter: var(--orb-icon-shadow);
@@ -444,15 +453,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .orb-badge {
             position: absolute;
-            top: 1px;
-            right: 2px;
-            min-width: 16px;
-            height: 16px;
-            padding: 0 4px;
+            top: 2px;
+            right: 3px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
             border-radius: 999px;
             background: var(--accent-red);
             color: #ffffff;
-            font-size: 9.5px;
+            font-size: 10px;
             font-weight: 700;
             display: none;
             align-items: center;
@@ -465,13 +474,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             display: flex;
         }
 
-        /* iOS 手机外壳主容器 */
+        /* iOS 手机外壳主容器（随设备屏幕高度自适配，优先压缩主页留白） */
         .phone-shell {
             position: fixed;
-            width: clamp(320px, 92vw, 386px);
-            height: 780px;
-            max-height: 92vh;
-            min-height: 580px;
+            width: clamp(296px, 94vw, 386px);
+            height: min(720px, calc(100vh - 20px));
+            height: min(720px, calc(100dvh - 20px));
+            max-height: calc(100vh - 12px);
+            max-height: calc(100dvh - 12px);
+            min-height: 0;
             background: #141417;
             border-radius: var(--radius-shell);
             padding: 12px;
@@ -484,6 +495,129 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             container-type: inline-size;
             display: flex;
             flex-direction: column;
+        }
+
+        /* 较矮屏幕紧凑适配：收缩外壳留白与主屏幕冗余间距 */
+        .phone-shell.compact-height {
+            padding: 8px;
+            border-radius: 36px;
+        }
+        .phone-shell.compact-height::before {
+            border-radius: 36px;
+        }
+        .phone-shell.compact-height .phone-screen {
+            border-radius: 30px;
+        }
+        .phone-shell.compact-height .status-header {
+            height: 38px;
+            padding: 0 18px;
+        }
+        .phone-shell.compact-height .dynamic-island {
+            top: 7px;
+            height: 24px;
+            min-width: 86px;
+        }
+        .phone-shell.compact-height .home-bar-wrap {
+            height: 16px;
+        }
+        .phone-shell.compact-height .home-screen {
+            padding: 10px 16px 10px;
+            gap: 8px;
+        }
+        .phone-shell.compact-height .ios-widget-clock {
+            padding: 11px 14px;
+            border-radius: 18px;
+        }
+        .phone-shell.compact-height .widget-clock-big {
+            font-size: 28px;
+        }
+        .phone-shell.compact-height .app-grid {
+            margin-top: 12px;
+            gap: 8px 8px;
+            grid-auto-rows: minmax(66px, auto);
+        }
+        .phone-shell.compact-height .app-slot {
+            min-height: 66px;
+        }
+        .phone-shell.compact-height .app-squircle {
+            width: 50px;
+            height: 50px;
+            border-radius: 13px;
+            font-size: 24px;
+        }
+        .phone-shell.compact-height .ios-dock {
+            padding: 8px 10px;
+            border-radius: 22px;
+        }
+        .phone-shell.compact-height .ios-dock .app-squircle {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            font-size: 22px;
+        }
+        .phone-shell.compact-height .tinder-deck-stage {
+            padding: 10px;
+        }
+        .phone-shell.compact-height .tinder-controls {
+            padding-top: 10px;
+            gap: 16px;
+        }
+        .phone-shell.compact-height .tinder-circle-btn {
+            width: 46px;
+            height: 46px;
+            font-size: 20px;
+        }
+        .phone-shell.compact-height .keypad-grid {
+            gap: 8px 14px;
+            padding: 6px 24px;
+        }
+        .phone-shell.compact-height .keypad-btn {
+            height: 44px;
+        }
+
+        /* 超矮视口兜底（如小屏手机、横屏或弹起输入法） */
+        .phone-shell.ultra-compact {
+            padding: 6px;
+            border-radius: 28px;
+        }
+        .phone-shell.ultra-compact::before {
+            border-radius: 28px;
+        }
+        .phone-shell.ultra-compact .phone-screen {
+            border-radius: 23px;
+        }
+        .phone-shell.ultra-compact .home-screen {
+            padding: 8px 14px 8px;
+            gap: 6px;
+        }
+        .phone-shell.ultra-compact .ios-widget-clock {
+            padding: 9px 12px;
+        }
+        .phone-shell.ultra-compact .widget-clock-big {
+            font-size: 24px;
+        }
+        .phone-shell.ultra-compact .app-grid {
+            margin-top: 8px;
+            gap: 6px 6px;
+            grid-auto-rows: minmax(58px, auto);
+        }
+        .phone-shell.ultra-compact .app-slot {
+            min-height: 58px;
+        }
+        .phone-shell.ultra-compact .app-squircle {
+            width: 44px;
+            height: 44px;
+            border-radius: 11px;
+            font-size: 21px;
+        }
+        .phone-shell.ultra-compact .ios-dock {
+            padding: 6px 8px;
+            border-radius: 18px;
+        }
+        .phone-shell.ultra-compact .ios-dock .app-squircle {
+            width: 40px;
+            height: 40px;
+            font-size: 19px;
         }
         .phone-shell.open {
             opacity: 1;
@@ -738,11 +872,19 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
            ==================================================================== */
         .home-screen {
             flex: 1;
+            min-height: 0;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 18px 20px 14px;
+            gap: 10px;
+            padding: 16px 20px 14px;
             color: #ffffff;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: none;
+        }
+        .home-screen::-webkit-scrollbar {
+            display: none;
         }
         .ios-widget-clock {
             padding: 16px 18px;
@@ -787,11 +929,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             transform: translateY(-1px);
         }
 
-        /* 桌面图标 4x4 自由槽位网格 */
+        /* 桌面图标 4 列网格（仅展示已有应用，不预设空位） */
         .app-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            grid-template-rows: repeat(4, minmax(76px, auto));
+            grid-auto-rows: minmax(76px, auto);
             gap: 12px 10px;
             margin-top: 18px;
             margin-bottom: auto;
@@ -806,10 +948,6 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             border: 1.5px dashed transparent;
             transition: var(--transition-base);
             position: relative;
-        }
-        .home-screen.is-dragging .app-slot.is-empty {
-            border-color: rgba(255, 255, 255, 0.26);
-            background: rgba(255, 255, 255, 0.06);
         }
         .app-slot.drag-over {
             background: rgba(0, 122, 255, 0.24);
@@ -2329,16 +2467,23 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .tinder-card {
             flex: 1;
+            min-height: 0;
             border-radius: var(--radius-lg);
             background: linear-gradient(165deg, #1e1b4b 0%, #311042 55%, #0f172a 100%);
             color: #ffffff;
             position: relative;
-            overflow: hidden;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: none;
             box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            gap: 10px;
             padding: 16px;
+        }
+        .tinder-card::-webkit-scrollbar {
+            display: none;
         }
         .tinder-photo-bars {
             display: flex;
@@ -3592,6 +3737,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             color: var(--tg-blue);
             background: rgba(42, 171, 238, 0.12);
         }
+        .tg-inline-recall-btn:hover {
+            color: var(--accent-red);
+            background: rgba(255, 59, 48, 0.12);
+        }
         .tg-reply-preview-bar {
             padding: 6px 12px;
             background: var(--ios-bg-primary);
@@ -3721,15 +3870,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
     // 7. 构建基础 DOM 骨架（悬浮小手机按钮 + 手机外壳）
     const orbEl = hostDoc.createElement('div');
-    orbEl.className = `floating-orb ${localConfig.theme === 'dark' ? 'theme-dark' : ''}`;
+    orbEl.className = `floating-orb ${localConfig.theme === 'dark' ? 'theme-dark' : ''} ${localConfig.triggerMode === 'button' ? 'force-hidden' : ''}`;
     orbEl.title = '点击打开手机，按住可拖动位置';
-    const defaultOrbLeft = Math.max(12, hostWin.innerWidth - 46 - 18);
+    const defaultOrbLeft = Math.max(12, hostWin.innerWidth - 52 - 18);
     const defaultOrbTop = Math.max(12, Math.floor(hostWin.innerHeight * 0.68));
     const initOrbLeft = (localConfig.orbPos && typeof localConfig.orbPos.left === 'number')
-        ? Math.max(10, Math.min(localConfig.orbPos.left, hostWin.innerWidth - 56))
+        ? Math.max(10, Math.min(localConfig.orbPos.left, hostWin.innerWidth - 62))
         : defaultOrbLeft;
     const initOrbTop = (localConfig.orbPos && typeof localConfig.orbPos.top === 'number')
-        ? Math.max(10, Math.min(localConfig.orbPos.top, hostWin.innerHeight - 56))
+        ? Math.max(10, Math.min(localConfig.orbPos.top, hostWin.innerHeight - 62))
         : defaultOrbTop;
     orbEl.style.left = initOrbLeft + 'px';
     orbEl.style.top = initOrbTop + 'px';
@@ -3745,8 +3894,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
     const shellEl = hostDoc.createElement('div');
     shellEl.className = `phone-shell ${localConfig.theme === 'dark' ? 'theme-dark' : ''}`;
-    shellEl.style.left = Math.max(16, Math.floor((hostWin.innerWidth - 370) / 2)) + 'px';
-    shellEl.style.top = Math.max(20, Math.floor((hostWin.innerHeight - 760) / 2)) + 'px';
+    shellEl.style.left = Math.max(8, Math.floor((hostWin.innerWidth - Math.min(370, hostWin.innerWidth - 16)) / 2)) + 'px';
+    shellEl.style.top = Math.max(8, Math.floor((hostWin.innerHeight - Math.min(720, hostWin.innerHeight - 16)) / 2)) + 'px';
     shellEl.innerHTML = `
         <div class="phone-screen on-home" id="phone-screen">
             <div class="screenshot-flash" id="screenshot-flash"></div>
@@ -5197,7 +5346,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
     };
 
-    // --- 渲染主屏幕（支持 4x4 自由拖拽与底部 Dock 栏自由替换） ---
+    // --- 渲染主屏幕（支持替换已有 APP 位置与底部 Dock 栏自由替换） ---
     const renderHomeScreen = (viewport) => {
         const timeStr = getDisplayTime();
         const dateStr = getDisplayDate();
@@ -5218,7 +5367,6 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         );
 
         const ALL_HOME_APPS = ['ig', 'snap', 'tg', 'settings', 'phone', 'tinder'];
-        const HOME_SLOT_COUNT = 16;
         const DEFAULT_DOCK_APPS = ['ig', 'snap', 'tg', 'settings'];
 
         const appMetaMap = {
@@ -5264,30 +5412,21 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             }
         };
 
-        // 规范化主屏幕 4x4 槽位（保证 6 个应用齐全且无重复）
-        const rawSlots = Array.isArray(localConfig.homeAppSlots)
-            ? localConfig.homeAppSlots.slice(0, HOME_SLOT_COUNT)
-            : ALL_HOME_APPS.slice();
-        while (rawSlots.length < HOME_SLOT_COUNT) rawSlots.push(null);
-        const seenHomeApps = new Set();
-        const homeSlots = rawSlots.map(key => {
-            if (key && ALL_HOME_APPS.includes(key) && !seenHomeApps.has(key)) {
-                seenHomeApps.add(key);
-                return key;
+        // 规范化主屏幕已有应用顺序（不预设空位，保证 6 个应用齐全且无重复）
+        const rawOrder = Array.isArray(localConfig.homeAppOrder) && localConfig.homeAppOrder.length > 0
+            ? localConfig.homeAppOrder
+            : (Array.isArray(localConfig.homeAppSlots) ? localConfig.homeAppSlots.filter(Boolean) : ALL_HOME_APPS);
+        const homeApps = [];
+        rawOrder.forEach(key => {
+            if (key && ALL_HOME_APPS.includes(key) && !homeApps.includes(key)) {
+                homeApps.push(key);
             }
-            return null;
         });
         ALL_HOME_APPS.forEach(key => {
-            if (!seenHomeApps.has(key)) {
-                const emptyIdx = homeSlots.indexOf(null);
-                if (emptyIdx >= 0) {
-                    homeSlots[emptyIdx] = key;
-                    seenHomeApps.add(key);
-                }
-            }
+            if (!homeApps.includes(key)) homeApps.push(key);
         });
-        localConfig.homeAppSlots = homeSlots;
-        localConfig.homeAppOrder = homeSlots.filter(Boolean);
+        localConfig.homeAppOrder = homeApps;
+        localConfig.homeAppSlots = homeApps.slice();
 
         // 规范化底部 Dock 栏 4 个快捷应用（无重复且固定 4 个槽位）
         const rawDock = Array.isArray(localConfig.dockApps) ? localConfig.dockApps : DEFAULT_DOCK_APPS;
@@ -5316,9 +5455,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             `;
         };
 
-        const homeGridHtml = homeSlots.map((appKey, idx) => `
-            <div class="app-slot ${appKey ? 'has-app' : 'is-empty'}" data-drop-zone="home" data-drop-slot="${idx}">
-                ${appKey ? renderAppIconHtml(appKey, 'home', idx, true) : ''}
+        const homeGridHtml = homeApps.map((appKey, idx) => `
+            <div class="app-slot has-app" data-drop-zone="home" data-drop-slot="${idx}">
+                ${renderAppIconHtml(appKey, 'home', idx, true)}
             </div>
         `).join('');
 
@@ -5359,7 +5498,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             notifyIsland('已从聊天楼层同步最新数据');
         });
 
-        // 统一指针拖拽引擎（兼容鼠标与触屏，支持主屏 4x4 自由摆放与 Dock 自由替换）
+        // 统一指针拖拽引擎（兼容鼠标与触屏，支持已有 APP 位置互换与 Dock 自由替换）
         const homeRoot = viewport.querySelector('#home-screen-root');
         const allDropTargets = Array.from(viewport.querySelectorAll('[data-drop-zone]'));
         let lastTouchEndAt = 0;
@@ -5392,10 +5531,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 let ghostEl = null;
                 let activeHoverEl = null;
 
+                const sourceSlotEl = iconEl.closest('[data-drop-zone]');
                 const updateHoverHighlight = (targetEl) => {
-                    if (activeHoverEl === targetEl) return;
+                    const effectiveTarget = (targetEl && targetEl !== sourceSlotEl) ? targetEl : null;
+                    if (activeHoverEl === effectiveTarget) return;
                     if (activeHoverEl) activeHoverEl.classList.remove('drag-over');
-                    activeHoverEl = targetEl;
+                    activeHoverEl = effectiveTarget;
                     if (activeHoverEl) activeHoverEl.classList.add('drag-over');
                 };
 
@@ -5482,15 +5623,16 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
                     if (srcZone === 'home' && targetZone === 'home') {
                         if (targetSlot === srcSlot) return;
-                        const nextSlots = localConfig.homeAppSlots.slice();
-                        const targetApp = nextSlots[targetSlot];
-                        nextSlots[targetSlot] = srcApp;
-                        nextSlots[srcSlot] = targetApp || null;
-                        localConfig.homeAppSlots = nextSlots;
-                        localConfig.homeAppOrder = nextSlots.filter(Boolean);
+                        const nextOrder = localConfig.homeAppOrder.slice();
+                        const targetApp = nextOrder[targetSlot];
+                        if (!targetApp) return;
+                        nextOrder[targetSlot] = srcApp;
+                        nextOrder[srcSlot] = targetApp;
+                        localConfig.homeAppOrder = nextOrder;
+                        localConfig.homeAppSlots = nextOrder.slice();
                         saveLocalConfig();
                         renderCurrentApp();
-                        notifyIsland('已保存主屏幕图标位置');
+                        notifyIsland('已互换主屏幕图标位置');
                     } else if (srcZone === 'home' && targetZone === 'dock') {
                         const nextDock = localConfig.dockApps.slice();
                         const existIdx = nextDock.indexOf(srcApp);
@@ -5517,11 +5659,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         renderCurrentApp();
                         notifyIsland('已调整底栏图标顺序');
                     } else if (srcZone === 'dock' && targetZone === 'home') {
-                        const targetApp = localConfig.homeAppSlots[targetSlot];
-                        if (!targetApp) {
-                            notifyIsland('将主屏应用拖到底栏上即可替换对应位置');
-                            return;
-                        }
+                        const targetApp = localConfig.homeAppOrder[targetSlot];
+                        if (!targetApp) return;
                         const nextDock = localConfig.dockApps.slice();
                         const existIdx = nextDock.indexOf(targetApp);
                         if (existIdx >= 0) {
@@ -7994,6 +8133,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         const leftSet = new Set(localConfig.tgLeftGroups || []);
         const mutedSet = new Set(localConfig.tgMutedGroups || []);
         const deletedIds = localConfig.tgDeletedMsgIds || [];
+        const recalledIds = localConfig.tgRecalledMsgIds || [];
+        const getTgLocalFp = (groupId, msg) => `fp::${groupId}::${msg.type || 'TEXT'}::${msg.content || ''}`;
+        const isTgMsgRecalled = (groupId, msg) => Boolean(msg && (recalledIds.includes(msg.id) || recalledIds.includes(getTgLocalFp(groupId, msg))));
         const activeGroupIds = Object.keys(runtimeDB.tgGroups || {}).filter(gid => !leftSet.has(gid));
 
         // 汇总已有熟人名单，供新建群聊时快捷点选拉人
@@ -8053,17 +8195,21 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 const displayName = (localConfig.tgGroupNotes && localConfig.tgGroupNotes[gid]) || grp.name;
                 let previewText = grp.announcement || `${grp.members.length || 2} 位成员`;
                 if (lastMsg) {
-                    const parsedPreview = lastMsg.type === 'PHOTO'
-                        ? ('[图片] ' + parseSnapContent(lastMsg.content).scene)
-                        : (lastMsg.type === 'VOICE'
-                            ? (() => {
-                                const v = parseVoiceContent(parseTgQuote(lastMsg.content).body);
-                                return `[语音 ${v.duration}] ${v.text}`;
-                            })()
-                            : parseTgQuote(lastMsg.content).body);
-                    previewText = lastMsg.type === 'SYSTEM'
-                        ? parsedPreview
-                        : `${lastMsg.isMine ? '我' : lastMsg.sender}: ${parsedPreview}`;
+                    if (isTgMsgRecalled(gid, lastMsg)) {
+                        previewText = '↩️ 你撤回了一条消息';
+                    } else {
+                        const parsedPreview = lastMsg.type === 'PHOTO'
+                            ? ('[图片] ' + parseSnapContent(lastMsg.content).scene)
+                            : (lastMsg.type === 'VOICE'
+                                ? (() => {
+                                    const v = parseVoiceContent(parseTgQuote(lastMsg.content).body);
+                                    return `[语音 ${v.duration}] ${v.text}`;
+                                })()
+                                : parseTgQuote(lastMsg.content).body);
+                        previewText = lastMsg.type === 'SYSTEM'
+                            ? parsedPreview
+                            : `${lastMsg.isMine ? '我' : lastMsg.sender}: ${parsedPreview}`;
+                    }
                 }
                 return `
                     <div class="snap-thread-item" data-open-tg-group="${gid.replace(/"/g, '&quot;')}">
@@ -8205,6 +8351,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         let newDividerInserted = false;
 
         const renderTgMsgBubble = (m) => {
+            if (isTgMsgRecalled(gid, m)) {
+                return `<div class="tg-sys-pill">↩️ 你撤回了一条消息 · ${m.time}</div>`;
+            }
             if (m.type === 'SYSTEM') {
                 return `<div class="tg-sys-pill">${m.content} · ${m.time}</div>`;
             }
@@ -8236,6 +8385,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                     ? (() => { const v = parseVoiceContent(parsed.body); return `[语音 ${v.duration}] ${v.text}`; })()
                     : parsed.body);
             const safeSnippet = rawSnippet.slice(0, 36).replace(/"/g, '&quot;');
+            const recallLabel = m.type === 'PHOTO'
+                ? (() => {
+                    const p = parseSnapContent(parsed.body);
+                    return `图片（${p.scene}）${p.caption ? ' / ' + p.caption : ''}`;
+                })()
+                : (m.type === 'VOICE'
+                    ? (() => {
+                        const v = parseVoiceContent(parsed.body);
+                        return `语音(${v.duration})：${v.text}`;
+                    })()
+                    : parsed.body);
 
             if (isMe) {
                 return `
@@ -8244,7 +8404,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                             ${quoteHtml}
                             ${bodyContentHtml}
                             <div class="tg-bubble-meta">
-                                ${!inSelect ? `<button class="tg-inline-reply-btn" data-tg-reply-sender="${safeSender}" data-tg-reply-text="${safeSnippet}" title="引用回复"><i class="fas fa-reply"></i></button>` : ''}
+                                ${!inSelect ? `<button class="tg-inline-reply-btn tg-inline-recall-btn" data-tg-recall-id="${String(m.id).replace(/"/g, '&quot;')}" data-tg-recall-type="${String(m.type || 'TEXT').replace(/"/g, '&quot;')}" data-tg-recall-raw="${String(m.content || '').replace(/"/g, '&quot;')}" data-tg-recall-text="${recallLabel.replace(/"/g, '&quot;')}" title="撤回这条消息">撤回</button><button class="tg-inline-reply-btn" data-tg-reply-sender="${safeSender}" data-tg-reply-text="${safeSnippet}" title="引用回复"><i class="fas fa-reply"></i></button>` : ''}
                                 <span>${m.time}</span>
                                 <i class="fas fa-check-double" style="color:var(--tg-blue);"></i>
                             </div>
@@ -8560,6 +8720,41 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 }
             };
             renderCurrentApp();
+        });
+
+        // 撤回群聊消息（支持本地即时生效、同步酒馆上下文以及暂存撤销回滚）
+        viewport.querySelectorAll('[data-tg-recall-id]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const msgId = btn.getAttribute('data-tg-recall-id');
+                const msgType = btn.getAttribute('data-tg-recall-type') || 'TEXT';
+                const rawContent = btn.getAttribute('data-tg-recall-raw') || '';
+                const msgTxt = btn.getAttribute('data-tg-recall-text') || rawContent;
+                if (!msgId) return;
+                if (activeVoicePlay.id === msgId) stopActiveVoicePlayback(false);
+                if (!Array.isArray(localConfig.tgRecalledMsgIds)) localConfig.tgRecalledMsgIds = [];
+                const addedKeys = [];
+                if (!localConfig.tgRecalledMsgIds.includes(msgId)) {
+                    localConfig.tgRecalledMsgIds.push(msgId);
+                    addedKeys.push(msgId);
+                }
+                if (msgId.includes('_local_')) {
+                    const fpKey = `fp::${gid}::${msgType}::${rawContent}`;
+                    if (!localConfig.tgRecalledMsgIds.includes(fpKey)) {
+                        localConfig.tgRecalledMsgIds.push(fpKey);
+                        addedKeys.push(fpKey);
+                    }
+                }
+                saveLocalConfig();
+                renderCurrentApp();
+                sendToTavernChat(
+                    `【Telegram】我在群聊「${grp.name}」（群聊ID：${grp.id}）中撤回了一条消息（原内容：“${msgTxt}”）。`,
+                    '↩️ 已撤回群消息',
+                    () => {
+                        localConfig.tgRecalledMsgIds = (localConfig.tgRecalledMsgIds || []).filter(k => !addedKeys.includes(k));
+                    }
+                );
+            });
         });
 
         // 点击消息中的回复按钮 / 点击发送人姓名 @ 提及
@@ -9499,6 +9694,20 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         </div>
                     </div>
 
+                    <!-- 召唤小手机按钮显示状态（二选一） -->
+                    <div class="settings-group">
+                        <div class="settings-group-title">召唤小手机按钮显示状态</div>
+                        <div class="ig-mode-pill" style="width:100%;">
+                            <button class="ig-mode-btn ${localConfig.triggerMode !== 'button' ? 'active' : ''}" data-set-trigger-mode="orb" style="flex:1;padding:7px;">悬浮窗按钮</button>
+                            <button class="ig-mode-btn ${localConfig.triggerMode === 'button' ? 'active' : ''}" data-set-trigger-mode="button" style="flex:1;padding:7px;">快捷按钮</button>
+                        </div>
+                        <div style="font-size:11px;color:var(--ios-text-secondary);margin-top:8px;line-height:1.45;">
+                            ${localConfig.triggerMode === 'button'
+                                ? '当前已隐藏悬浮窗，仅在酒馆快捷按钮栏显示「📱手机」。'
+                                : '当前在屏幕侧边显示可拖拽的悬浮小手机按钮，快捷按钮已隐藏。'}
+                        </div>
+                    </div>
+
                     <!-- 壁纸自定义 -->
                     <div class="settings-group">
                         <div class="modal-field-label">自定义图片壁纸 URL（留空或点击恢复将使用默认日/夜壁纸）</div>
@@ -9585,6 +9794,18 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             btn.addEventListener('click', () => {
                 localConfig.theme = btn.getAttribute('data-set-theme');
                 saveLocalConfig();
+                renderCurrentApp();
+            });
+        });
+
+        viewport.querySelectorAll('[data-set-trigger-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const nextMode = btn.getAttribute('data-set-trigger-mode') === 'button' ? 'button' : 'orb';
+                if (localConfig.triggerMode === nextMode) return;
+                localConfig.triggerMode = nextMode;
+                saveLocalConfig();
+                applyTriggerMode();
+                notifyIsland(nextMode === 'button' ? '已切换为快捷按钮「📱手机」' : '已切换为悬浮窗按钮');
                 renderCurrentApp();
             });
         });
@@ -9853,6 +10074,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                     localConfig.tgLeftGroups = [];
                     localConfig.tgClearedGroups = {};
                     localConfig.tgDeletedMsgIds = [];
+                    localConfig.tgRecalledMsgIds = [];
                     localConfig.tgReadMsgCounts = {};
                     localConfig.tgMutedGroups = [];
                     localConfig.tgGroupNotes = {};
@@ -10570,17 +10792,82 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         modalRoot.innerHTML = '';
     };
 
-    // 14. 手机开关与拖拽交互引擎 (requestAnimationFrame 帧同步 + 边界保护)
+    // 14. 手机开关与拖拽交互引擎 (requestAnimationFrame 帧同步 + 自适配视口与边界保护)
+    const getViewportSize = () => {
+        const vv = hostWin.visualViewport;
+        const vw = (vv && vv.width) ? Math.min(hostWin.innerWidth || vv.width, vv.width) : (hostWin.innerWidth || 390);
+        const vh = (vv && vv.height) ? Math.min(hostWin.innerHeight || vv.height, vv.height) : (hostWin.innerHeight || 740);
+        return { vw, vh };
+    };
+
+    const adaptPhoneLayout = (recenter = false) => {
+        const { vw, vh } = getViewportSize();
+        const safeMarginY = vh < 680 ? 6 : 12;
+        const safeMarginX = vw < 420 ? 6 : 12;
+        const maxAvailH = Math.max(300, Math.floor(vh - safeMarginY * 2));
+        const maxAvailW = Math.max(280, Math.floor(vw - safeMarginX * 2));
+
+        // 按可用屏幕高度自动压缩整机长度（优先压缩主页 App 与底部之间的空白）
+        const targetH = Math.min(720, maxAvailH);
+        const targetW = Math.min(386, maxAvailW);
+
+        shellEl.style.height = targetH + 'px';
+        shellEl.style.maxHeight = maxAvailH + 'px';
+        shellEl.style.width = targetW + 'px';
+
+        shellEl.classList.toggle('compact-height', targetH < 640);
+        shellEl.classList.toggle('ultra-compact', targetH < 530);
+
+        const actualW = shellEl.offsetWidth || targetW;
+        const actualH = shellEl.offsetHeight || targetH;
+        const maxLeft = Math.max(safeMarginX, vw - actualW - safeMarginX);
+        const maxTop = Math.max(safeMarginY, vh - actualH - safeMarginY);
+
+        if (recenter) {
+            shellEl.style.left = Math.max(safeMarginX, Math.floor((vw - actualW) / 2)) + 'px';
+            shellEl.style.top = Math.max(safeMarginY, Math.floor((vh - actualH) / 2)) + 'px';
+        } else {
+            const curL = parseFloat(shellEl.style.left);
+            const curT = parseFloat(shellEl.style.top);
+            const nextL = isNaN(curL) ? Math.floor((vw - actualW) / 2) : curL;
+            const nextT = isNaN(curT) ? Math.floor((vh - actualH) / 2) : curT;
+            shellEl.style.left = Math.max(safeMarginX, Math.min(nextL, maxLeft)) + 'px';
+            shellEl.style.top = Math.max(safeMarginY, Math.min(nextT, maxTop)) + 'px';
+        }
+    };
+
     const enforceElementBounds = (element, isOrb) => {
         if (!element) return;
-        const w = element.offsetWidth || (isOrb ? 46 : 360);
-        const h = isOrb ? (element.offsetHeight || 46) : 60;
+        if (!isOrb && element === shellEl) {
+            adaptPhoneLayout(false);
+            return;
+        }
+        const { vw, vh } = getViewportSize();
+        const w = element.offsetWidth || 52;
+        const h = element.offsetHeight || 52;
         const curL = parseFloat(element.style.left) || 12;
         const curT = parseFloat(element.style.top) || 12;
-        const maxW = Math.max(10, hostWin.innerWidth - w - 10);
-        const maxH = Math.max(10, hostWin.innerHeight - h - 10);
+        const maxW = Math.max(10, vw - w - 10);
+        const maxH = Math.max(10, vh - h - 10);
         element.style.left = Math.max(10, Math.min(curL, maxW)) + 'px';
         element.style.top = Math.max(10, Math.min(curT, maxH)) + 'px';
+    };
+
+    const QUICK_BTN_NAME = '📱手机';
+    const applyTriggerMode = () => {
+        const isQuickBtn = localConfig.triggerMode === 'button';
+        if (isQuickBtn) {
+            orbEl.classList.add('force-hidden');
+        } else {
+            orbEl.classList.remove('force-hidden');
+            if (!uiState.isPhoneOpen) {
+                orbEl.classList.remove('hidden');
+                enforceElementBounds(orbEl, true);
+            }
+        }
+        if (typeof replaceScriptButtons === 'function') {
+            replaceScriptButtons(isQuickBtn ? [{ name: QUICK_BTN_NAME, visible: true }] : []);
+        }
     };
 
     const openPhone = (targetApp = null) => {
@@ -10589,7 +10876,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         uiState.isPhoneOpen = true;
         orbEl.classList.add('hidden');
         shellEl.classList.add('open');
-        enforceElementBounds(shellEl, false);
+        const needCenter = !shellEl.dataset.positioned;
+        adaptPhoneLayout(needCenter);
+        shellEl.dataset.positioned = '1';
         renderCurrentApp();
     };
 
@@ -10601,8 +10890,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         uiState.igActiveStoryIdx = 0;
         uiState.isPhoneOpen = false;
         shellEl.classList.remove('open');
-        orbEl.classList.remove('hidden');
-        enforceElementBounds(orbEl, true);
+        if (localConfig.triggerMode !== 'button') {
+            orbEl.classList.remove('hidden');
+            enforceElementBounds(orbEl, true);
+        }
         updateFloatingOrbBadge();
     };
 
@@ -10657,10 +10948,13 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
             if (rafId) cancelAnimationFrame(rafId);
             rafId = requestAnimationFrame(() => {
-                const maxW = Math.max(10, hostWin.innerWidth - element.offsetWidth - 10);
-                const maxH = Math.max(10, hostWin.innerHeight - (isOrb ? element.offsetHeight : 60) - 10);
-                const nextL = Math.max(10, Math.min(initLeft + dx, maxW));
-                const nextT = Math.max(10, Math.min(initTop + dy, maxH));
+                const { vw, vh } = getViewportSize();
+                const marginX = isOrb ? 10 : (vw < 420 ? 6 : 10);
+                const marginY = isOrb ? 10 : (vh < 680 ? 6 : 10);
+                const maxW = Math.max(marginX, vw - element.offsetWidth - marginX);
+                const maxH = Math.max(marginY, vh - element.offsetHeight - marginY);
+                const nextL = Math.max(marginX, Math.min(initLeft + dx, maxW));
+                const nextT = Math.max(marginY, Math.min(initTop + dy, maxH));
                 element.style.left = nextL + 'px';
                 element.style.top = nextT + 'px';
             });
@@ -10698,12 +10992,18 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     bindDraggableElement(orbEl, orbEl, true);
 
     const handleHostResize = () => {
-        if (uiState.isPhoneOpen) enforceElementBounds(shellEl, false);
-        else enforceElementBounds(orbEl, true);
+        if (uiState.isPhoneOpen) adaptPhoneLayout(false);
+        else if (localConfig.triggerMode !== 'button') enforceElementBounds(orbEl, true);
     };
     hostWin.addEventListener('resize', handleHostResize);
+    if (hostWin.visualViewport) {
+        hostWin.visualViewport.addEventListener('resize', handleHostResize);
+    }
     rootContainer._cleanup = () => {
         hostWin.removeEventListener('resize', handleHostResize);
+        if (hostWin.visualViewport) {
+            hostWin.visualViewport.removeEventListener('resize', handleHostResize);
+        }
     };
 
     // 15. 监听酒馆消息事件，自动唤起手机并跳转到对应 App
@@ -10822,10 +11122,14 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         });
     }
 
-    // 16. 清理旧版酒馆助手快捷按钮（已改为悬浮小手机按钮唤起）
-    if (typeof replaceScriptButtons === 'function') {
-        replaceScriptButtons([]);
+    // 16. 初始化召唤小手机按钮显示状态（悬浮窗按钮 / 快捷按钮「📱手机」二选一）
+    if (typeof eventOn === 'function' && typeof getButtonEvent === 'function') {
+        eventOn(getButtonEvent(QUICK_BTN_NAME), () => {
+            if (uiState.isPhoneOpen) closePhone();
+            else openPhone();
+        });
     }
+    applyTriggerMode();
 
     // 初始化首次同步
     syncDatabaseFromChatHistory();
