@@ -40,6 +40,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     // 3. 本地持久化配置读取与保存（主题、壁纸、自定义头像、Snapchat撤回/删除/拉黑记录、本地点赞等）
     const DEFAULT_DAY_WALLPAPER = 'https://img.baibai.cv/f/Xeb2Ud/%E9%A3%9E%E9%B8%9F.jpg';
     const DEFAULT_NIGHT_WALLPAPER = 'https://img.baibai.cv/f/oYLQtO/%E9%9B%A8%E5%A4%9C%E9%9C%93%E8%99%B9.png';
+    const CLOUD_AVATAR_URLS = [
+        'https://raw.githubusercontent.com/Seven2475/st-ios-phone/main/avatars.json',
+        'https://cdn.jsdelivr.net/gh/Seven2475/st-ios-phone@main/avatars.json'
+    ];
 
     const defaultLocalConfig = {
         theme: 'light', // 'light' | 'dark'
@@ -3639,6 +3643,44 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             text-transform: uppercase;
             margin-bottom: 10px;
         }
+        .settings-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .settings-title-row .settings-group-title {
+            margin-bottom: 0;
+        }
+        .settings-icon-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid var(--ios-border);
+            background: var(--ios-bg-primary);
+            color: var(--accent-blue);
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .settings-icon-btn:hover:not(:disabled) {
+            background: var(--accent-blue);
+            color: #ffffff;
+            border-color: var(--accent-blue);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-card);
+        }
+        .settings-icon-btn:active:not(:disabled) {
+            transform: scale(0.92);
+        }
+        .settings-icon-btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
         .wp-preset-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -3963,6 +4005,127 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         const kindAttr = isGroup ? ' data-avatar-kind="group"' : '';
         const titleText = isGroup ? `点击修改群聊「${safeAttr}」的群聊头像` : `点击修改 ${safeAttr} 的头像`;
         return `<div class="npc-avatar ${userCls} ${extraClass}" data-npc-avatar="${safeAttr}"${kindAttr} style="${ava.style}" title="${titleText}">${ava.content}</div>`;
+    };
+
+    // 10-2. 云端头像拉取与同步（平时静默补充缺失头像；设置页点击支持全量覆盖更新）
+    let isCloudAvatarSyncing = false;
+
+    const parseCloudAvatarMap = (parsed) => {
+        const result = {};
+        const sourceMap = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.customAvatars && typeof parsed.customAvatars === 'object')
+            ? parsed.customAvatars
+            : parsed;
+
+        const addEntry = (rawName, rawVal, customType, customBg) => {
+            const name = String(rawName || '').trim();
+            const val = String(rawVal || '').trim();
+            if (!name || !val) return;
+            const isUrl = customType ? customType === 'url' : /^https?:\/\/|^data:image\/|^\//i.test(val);
+            result[name] = isUrl
+                ? { type: 'url', value: val }
+                : { type: 'emoji', value: val, bg: customBg || presetColors[name.charCodeAt(0) % presetColors.length] };
+        };
+
+        if (Array.isArray(sourceMap)) {
+            sourceMap.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                addEntry(item.name || item.role, item.url || item.value || item.avatar, item.type, item.bg);
+            });
+        } else if (sourceMap && typeof sourceMap === 'object') {
+            Object.entries(sourceMap).forEach(([rawName, entry]) => {
+                if (!entry) return;
+                if (typeof entry === 'string') {
+                    addEntry(rawName, entry);
+                } else if (typeof entry === 'object' && entry.value) {
+                    addEntry(rawName, entry.value, entry.type, entry.bg);
+                } else if (typeof entry === 'object' && (entry.url || entry.avatar)) {
+                    addEntry(rawName, entry.url || entry.avatar, entry.type, entry.bg);
+                }
+            });
+        }
+        return result;
+    };
+
+    const fetchCloudAvatarsJson = async (bustCache = false) => {
+        let lastErr = null;
+        for (const baseUrl of CLOUD_AVATAR_URLS) {
+            const reqUrl = bustCache ? `${baseUrl}?t=${Date.now()}` : baseUrl;
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+            try {
+                const resp = await fetch(reqUrl, {
+                    method: 'GET',
+                    cache: bustCache ? 'no-store' : 'no-cache',
+                    signal: controller ? controller.signal : undefined
+                });
+                if (timer) clearTimeout(timer);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return await resp.json();
+            } catch (err) {
+                if (timer) clearTimeout(timer);
+                lastErr = err;
+            }
+        }
+        throw lastErr || new Error('云端头像拉取失败');
+    };
+
+    const syncCloudAvatars = async ({ overwrite = false, silent = false } = {}) => {
+        if (isCloudAvatarSyncing) {
+            if (!silent) notifyIsland('☁️ 正在同步云端头像，请稍候...');
+            return { ok: false, busy: true };
+        }
+        isCloudAvatarSyncing = true;
+        if (!silent) notifyIsland('☁️ 正在拉取云端头像...');
+
+        try {
+            const rawJson = await fetchCloudAvatarsJson(overwrite);
+            const cloudMap = parseCloudAvatarMap(rawJson);
+            const cloudNames = Object.keys(cloudMap);
+
+            if (cloudNames.length === 0) {
+                if (!silent) notifyIsland('☁️ 云端头像文件为空或格式无法识别');
+                return { ok: true, added: 0, updated: 0, total: 0 };
+            }
+
+            if (!localConfig.customAvatars || typeof localConfig.customAvatars !== 'object') {
+                localConfig.customAvatars = {};
+            }
+
+            let added = 0;
+            let updated = 0;
+            cloudNames.forEach(name => {
+                const existing = localConfig.customAvatars[name];
+                const incoming = cloudMap[name];
+                const hasLocal = Boolean(existing && existing.value);
+                if (!hasLocal) {
+                    localConfig.customAvatars[name] = incoming;
+                    added++;
+                } else if (overwrite) {
+                    const isChanged = existing.type !== incoming.type || existing.value !== incoming.value || existing.bg !== incoming.bg;
+                    localConfig.customAvatars[name] = incoming;
+                    if (isChanged) updated++;
+                }
+            });
+
+            if (added > 0 || updated > 0 || overwrite) {
+                saveLocalConfig();
+                if (uiState.isPhoneOpen) renderCurrentApp();
+            }
+
+            if (!silent) {
+                const detail = (added > 0 || updated > 0)
+                    ? `（新增 ${added}，更新 ${updated}）`
+                    : '（均已是最新）';
+                notifyIsland(`☁️ 已全量同步 ${cloudNames.length} 个云端头像${detail}`);
+            }
+            return { ok: true, added, updated, total: cloudNames.length };
+        } catch (err) {
+            console.warn('[iOS Phone] 拉取云端头像失败:', err);
+            if (!silent) notifyIsland('⚠️ 云端头像同步失败，请检查网络连接');
+            return { ok: false, error: err };
+        } finally {
+            isCloudAvatarSyncing = false;
+        }
     };
 
     // 11-0. 聊天记录兜底读取：getChatMessages 返回值异常时，改用 SillyTavern 上下文直接读取原始楼层
@@ -9275,11 +9438,16 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
                     <!-- 角色头像自定义 -->
                     <div class="settings-group">
-                        <div class="settings-group-title">角色头像自定义</div>
+                        <div class="settings-title-row">
+                            <div class="settings-group-title">角色头像自定义</div>
+                            <button class="settings-icon-btn" id="sync-cloud-avatars-btn" title="同步云端头像" aria-label="同步云端头像" ${isCloudAvatarSyncing ? 'disabled' : ''}>
+                                <i class="fas ${isCloudAvatarSyncing ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}"></i>
+                            </button>
+                        </div>
                         <div style="font-size:12px;color:var(--ios-text-secondary);margin-bottom:8px;">
                             可在聊天顶部标题栏、IG 个人主页或 Telegram 群资料弹窗内点击头像修改，也可在此输入角色名称直接配置：
                         </div>
-                        <div style="display:flex;gap:6px;margin-bottom:12px;">
+                        <div style="display:flex;gap:6px;margin-bottom:10px;">
                             <input class="modal-input" id="quick-avatar-name" placeholder="角色全名（如：Mason Cole）">
                             <button class="composer-send-btn" id="open-avatar-editor-btn" style="flex-shrink:0;">修改头像</button>
                         </div>
@@ -9374,6 +9542,19 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             uiState.avatarModalTarget = name;
             uiState.avatarModalIsGroup = false;
             renderCurrentApp();
+        });
+
+        viewport.querySelector('#sync-cloud-avatars-btn')?.addEventListener('click', async () => {
+            if (isCloudAvatarSyncing) return;
+            const btn = viewport.querySelector('#sync-cloud-avatars-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            }
+            await syncCloudAvatars({ overwrite: true, silent: false });
+            if (uiState.isPhoneOpen && uiState.currentApp === 'settings') {
+                renderCurrentApp();
+            }
         });
 
         // 批量解析并保存头像（支持「角色名 | 图床链接」多行格式 与 JSON 格式）
@@ -10542,6 +10723,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     // 初始化首次同步
     syncDatabaseFromChatHistory();
     renderCurrentApp();
+
+    // 启动时静默拉取云端头像，仅补充本地缺失的新角色头像
+    syncCloudAvatars({ overwrite: false, silent: true });
 
     // 真实时间兜底刷新：聊天中没有剧情时间时，状态栏与桌面时钟跟随系统时间
     setInterval(() => {
