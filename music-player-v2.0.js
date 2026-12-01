@@ -64,7 +64,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     faLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css';
     shadow.appendChild(faLink);
 
-    // 样式注入（紧凑极简黑白拍立得风格）
+    // 样式注入（紧凑极简黑白圆角风格）
     const style = targetDocument.createElement('style');
     style.textContent = `
         :host {
@@ -156,14 +156,14 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         @keyframes mbp-spin { 100% { transform: rotate(360deg); } }
 
-        /* === 播放器主面板（更紧凑的尺寸） === */
+        /* === 播放器主面板（柔和圆角） === */
         .mbp-panel-wrap {
             position: absolute;
             width: 236px;
             max-width: calc(100vw - 20px);
             background: var(--mbp-bg);
             border: 1px solid var(--mbp-border-outer);
-            border-radius: 4px;
+            border-radius: 14px;
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--mbp-ink);
@@ -233,16 +233,16 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         /* === 主体区域 === */
         .mbp-body {
-            padding: 4px 16px 14px;
+            padding: 4px 16px 12px;
         }
 
-        /* === 方形黑框封面区（缩小至精致的 144px 正方形，居中留白） === */
+        /* === 方形黑框封面区（柔和圆角） === */
         .mbp-cover-frame {
             width: 144px;
             height: 144px;
             margin: 2px auto 0;
             border: 1.25px solid var(--mbp-ink);
-            border-radius: 0;
+            border-radius: 8px;
             background: var(--mbp-cover-bg);
             position: relative;
             overflow: hidden;
@@ -471,9 +471,9 @@ const WIDGET_ID = 'st-mbp-float-widget';
             user-select: none;
         }
 
-        /* === 主控制行：左爱心 | 中 上一首 + 圆框播放/暂停 + 下一首 | 右音量 === */
+        /* === 主控制行：左音量 | 中 上一首 + 圆框播放/暂停 + 下一首 | 右播放模式 === */
         .mbp-controls-main {
-            margin-top: 6px;
+            margin-top: 8px;
             display: grid;
             grid-template-columns: 26px 1fr 26px;
             align-items: center;
@@ -503,14 +503,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
             transform: scale(0.95);
         }
 
-        .mbp-fav-btn {
-            font-size: 15px;
-            justify-self: start;
-        }
-        .mbp-fav-btn.liked {
-            color: var(--mbp-ink);
-        }
-
         .mbp-prev-btn,
         .mbp-next-btn {
             font-size: 16px;
@@ -529,10 +521,10 @@ const WIDGET_ID = 'st-mbp-float-widget';
             margin-left: 2px;
         }
 
-        /* === 音量弹出滑块 === */
+        /* === 左侧音量弹出滑块 === */
         .mbp-volume-wrap {
             position: relative;
-            justify-self: end;
+            justify-self: start;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -548,13 +540,13 @@ const WIDGET_ID = 'st-mbp-float-widget';
         .mbp-vol-popover {
             position: absolute;
             bottom: calc(100% + 8px);
-            right: -4px;
+            left: -4px;
             width: 26px;
             height: 86px;
             padding: 9px 0;
             background: var(--mbp-popover-bg);
             border: 1px solid var(--mbp-border-outer);
-            border-radius: 4px;
+            border-radius: 10px;
             box-shadow: var(--mbp-shadow);
             display: flex;
             align-items: center;
@@ -606,36 +598,15 @@ const WIDGET_ID = 'st-mbp-float-widget';
             background: var(--mbp-ink);
         }
 
-        /* === 底部左右角：随机播放 / 循环模式 === */
-        .mbp-controls-bottom {
-            margin-top: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            min-height: 20px;
-        }
-        .mbp-mode-icon {
-            font-size: 13.5px;
-            opacity: 0.38;
+        /* === 右侧播放模式切换 === */
+        .mbp-mode-btn {
+            font-size: 14px;
+            justify-self: end;
+            opacity: 0.72;
             padding: 2px;
         }
-        .mbp-mode-icon:hover {
-            opacity: 0.78;
-        }
-        .mbp-mode-icon.active {
+        .mbp-mode-btn:hover {
             opacity: 1;
-        }
-        .mbp-mode-icon.active::after {
-            content: '';
-            position: absolute;
-            bottom: -3px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 3px;
-            height: 3px;
-            border-radius: 50%;
-            background: var(--mbp-ink);
         }
         .mbp-repeat-one {
             position: absolute;
@@ -649,10 +620,16 @@ const WIDGET_ID = 'st-mbp-float-widget';
             padding: 0 1px;
         }
 
-        /* === 内联提示（居中于底部留白） === */
+        /* === 内联提示 === */
+        .mbp-toast-bar {
+            margin-top: 6px;
+            min-height: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
         .mbp-inline-toast {
-            flex: 1 1 0;
-            min-width: 0;
+            width: 100%;
             text-align: center;
             font-size: 10.5px;
             color: var(--mbp-ink-soft);
@@ -671,7 +648,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         /* === 展开子面板（搜索 / 播放列表） === */
         .mbp-sub-panel {
             display: none;
-            margin-top: 12px;
+            margin-top: 8px;
             padding-top: 10px;
             border-top: 1px solid var(--mbp-border-line);
             font-size: 11.5px;
@@ -718,7 +695,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             min-width: 0;
             background: var(--mbp-input-bg);
             border: 1px solid var(--mbp-border-line);
-            border-radius: 2px;
+            border-radius: 6px;
             padding: 5px 8px;
             color: var(--mbp-ink);
             font-size: 11.5px;
@@ -731,7 +708,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         .mbp-search-go {
             width: 28px;
             border: 1px solid var(--mbp-ink);
-            border-radius: 2px;
+            border-radius: 6px;
             font-size: 11.5px;
             flex-shrink: 0;
         }
@@ -747,7 +724,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             align-items: center;
             gap: 6px;
             padding: 5px 7px;
-            border-radius: 2px;
+            border-radius: 6px;
             margin-bottom: 2px;
             cursor: pointer;
             transition: background 0.16s;
@@ -856,12 +833,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
             </div>
 
             <div class="mbp-controls-main">
-                <button class="mbp-btn mbp-fav-btn" title="喜欢"><i class="far fa-heart"></i></button>
-                <div class="mbp-transport">
-                    <button class="mbp-btn mbp-prev-btn" title="上一首"><i class="fas fa-step-backward"></i></button>
-                    <button class="mbp-btn mbp-play-btn" title="播放/暂停"><i class="fas fa-play"></i></button>
-                    <button class="mbp-btn mbp-next-btn" title="下一首"><i class="fas fa-step-forward"></i></button>
-                </div>
                 <div class="mbp-volume-wrap">
                     <button class="mbp-btn mbp-vol-btn" title="静音/调节音量"><i class="fas fa-volume-up"></i></button>
                     <div class="mbp-vol-popover">
@@ -874,12 +845,16 @@ const WIDGET_ID = 'st-mbp-float-widget';
                         </div>
                     </div>
                 </div>
+                <div class="mbp-transport">
+                    <button class="mbp-btn mbp-prev-btn" title="上一首"><i class="fas fa-step-backward"></i></button>
+                    <button class="mbp-btn mbp-play-btn" title="播放/暂停"><i class="fas fa-play"></i></button>
+                    <button class="mbp-btn mbp-next-btn" title="下一首"><i class="fas fa-step-forward"></i></button>
+                </div>
+                <button class="mbp-btn mbp-mode-btn" title="切换播放模式"><i class="fas fa-retweet"></i></button>
             </div>
 
-            <div class="mbp-controls-bottom">
-                <button class="mbp-btn mbp-mode-icon mbp-shuffle-btn" title="随机播放"><i class="fas fa-random"></i></button>
+            <div class="mbp-toast-bar">
                 <div class="mbp-inline-toast"></div>
-                <button class="mbp-btn mbp-mode-icon mbp-repeat-btn" title="循环模式"><i class="fas fa-retweet"></i></button>
             </div>
 
             <div class="mbp-sub-panel mbp-search-panel">
@@ -925,9 +900,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const titleDupEl = panelBody.querySelector('.mbp-title-dup');
     const eqAnim = panelBody.querySelector('.mbp-eq');
     const playBtn = panelBody.querySelector('.mbp-play-btn');
-    const favBtn = panelBody.querySelector('.mbp-fav-btn');
-    const shuffleBtn = panelBody.querySelector('.mbp-shuffle-btn');
-    const repeatBtn = panelBody.querySelector('.mbp-repeat-btn');
+    const modeBtn = panelBody.querySelector('.mbp-mode-btn');
     const listPanel = panelBody.querySelector('.mbp-list-panel');
     const searchPanel = panelBody.querySelector('.mbp-search-panel');
     const playlistContainer = panelBody.querySelector('.mbp-playlist');
@@ -1020,19 +993,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const volBtn = panelBody.querySelector('.mbp-vol-btn');
     const volSlider = panelBody.querySelector('.mbp-volume-slider');
     const volFill = panelBody.querySelector('.mbp-vol-fill');
-
-    // --- 喜欢/收藏状态（本地持久化） ---
-    let favoriteKeys = new Set();
-    try {
-        const savedFavs = JSON.parse(localStorage.getItem('mbp_favorites') || '[]');
-        if (Array.isArray(savedFavs)) favoriteKeys = new Set(savedFavs);
-    } catch (e) {}
-
-    function saveFavorites() {
-        try {
-            localStorage.setItem('mbp_favorites', JSON.stringify(Array.from(favoriteKeys)));
-        } catch (e) {}
-    }
 
     // --- 日夜模式切换 ---
     function applyTheme() {
@@ -1148,7 +1108,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         const ballRect = ball.getBoundingClientRect();
         const panelW = panel.offsetWidth || 236;
-        const panelH = panel.offsetHeight || 360;
+        const panelH = panel.offsetHeight || 340;
         let pLeft = Math.max(CONFIG.SAFE_MARGIN, Math.min(ballRect.left - panelW + 40, targetWindow.innerWidth - panelW - CONFIG.SAFE_MARGIN));
         let pTop = Math.max(CONFIG.SAFE_MARGIN, Math.min(ballRect.top - 100, targetWindow.innerHeight - Math.min(panelH, targetWindow.innerHeight - 20) - CONFIG.SAFE_MARGIN));
         panel.style.left = pLeft + 'px';
@@ -1409,7 +1369,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
     };
 
-    // 全局状态初始化（音频实例与歌单跨重载保持，但每次重载都会刷新方法以支持新功能如封面加载）
+    // 全局状态初始化
     if (!targetWindow.MBP_State) {
         let initialVol = 0.8;
         let initialMuted = false;
@@ -1495,7 +1455,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
     const state = targetWindow.MBP_State;
 
-    // 每次脚本加载都更新保存与播放方法，确保热更新后立即生效封面拉取
     targetWindow.MBP_SavePlaylist = function() {
         try {
             const toSave = state.playlist.map(s => ({
@@ -1619,7 +1578,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
             targetWindow.MBP_SavePlaylist();
             targetWindow.dispatchEvent(new Event('mbp-update'));
 
-            // 如果当前歌曲仍无封面（例如旧缓存），异步补拉
             if (!song.pic) {
                 this.ensureCover(song);
             }
@@ -1905,43 +1863,11 @@ const WIDGET_ID = 'st-mbp-float-widget';
     playBtn.onclick = () => methods.togglePlay();
     panelBody.querySelector('.mbp-clear-btn').onclick = () => methods.clearAll();
 
-    favBtn.onclick = () => {
-        if (state.currentIndex < 0 || !state.playlist[state.currentIndex]) {
-            showInlineToast('当前暂无播放歌曲');
-            return;
-        }
-        const song = state.playlist[state.currentIndex];
-        const key = methods.getCacheKey(song);
-        if (favoriteKeys.has(key)) {
-            favoriteKeys.delete(key);
-            showInlineToast('已取消喜欢');
-        } else {
-            favoriteKeys.add(key);
-            showInlineToast('已加入喜欢');
-        }
-        saveFavorites();
-        renderUI();
-    };
-
-    // 底部左侧：随机播放切换；底部右侧：列表循环 / 单曲循环切换
-    shuffleBtn.onclick = () => {
-        if (state.mode === 2) {
-            methods.setMode(0);
-            showInlineToast('已切换为列表循环');
-        } else {
-            methods.setMode(2);
-            showInlineToast('已切换为随机播放');
-        }
-    };
-
-    repeatBtn.onclick = () => {
-        if (state.mode === 0) {
-            methods.setMode(1);
-            showInlineToast('已切换为单曲循环');
-        } else {
-            methods.setMode(0);
-            showInlineToast('已切换为列表循环');
-        }
+    // 右侧单键循环切换：列表循环(0) -> 单曲循环(1) -> 随机播放(2)
+    modeBtn.onclick = () => {
+        methods.toggleMode();
+        const modeNames = ['列表循环', '单曲循环', '随机播放'];
+        showInlineToast(`已切换为${modeNames[state.mode]}`);
     };
 
     lyricToggleBtn.onclick = function() {
@@ -2058,35 +1984,30 @@ const WIDGET_ID = 'st-mbp-float-widget';
             miniIcon.classList.remove('playing');
         }
 
-        // 播放模式按钮状态（随机 vs 列表循环/单曲循环）
-        shuffleBtn.classList.toggle('active', state.mode === 2);
-        repeatBtn.classList.toggle('active', state.mode === 0 || state.mode === 1);
+        // 播放模式按钮渲染
         if (state.mode === 1) {
-            repeatBtn.innerHTML = '<i class="fas fa-retweet"></i><span class="mbp-repeat-one">1</span>';
-            repeatBtn.title = '单曲循环（点击切回列表循环）';
+            modeBtn.innerHTML = '<i class="fas fa-retweet"></i><span class="mbp-repeat-one">1</span>';
+            modeBtn.title = '单曲循环（点击切换随机播放）';
+        } else if (state.mode === 2) {
+            modeBtn.innerHTML = '<i class="fas fa-random"></i>';
+            modeBtn.title = '随机播放（点击切换列表循环）';
         } else {
-            repeatBtn.innerHTML = '<i class="fas fa-retweet"></i>';
-            repeatBtn.title = state.mode === 0 ? '列表循环（点击切换单曲循环）' : '切换到列表循环';
+            modeBtn.innerHTML = '<i class="fas fa-retweet"></i>';
+            modeBtn.title = '列表循环（点击切换单曲循环）';
         }
 
-        // 当前歌曲信息、封面与喜欢状态
+        // 当前歌曲信息与封面
         let nextTitleText = '暂无歌曲';
         let nextCoverUrl = '';
-        let isLiked = false;
 
         if (state.currentIndex >= 0 && state.playlist[state.currentIndex]) {
             const currentSong = state.playlist[state.currentIndex];
             nextTitleText = getDisplayStr(currentSong.name, currentSong.artist);
             nextCoverUrl = normalizeImageUrl(currentSong.pic || '');
-            isLiked = favoriteKeys.has(methods.getCacheKey(currentSong));
             if (!nextCoverUrl && !currentSong._picFetching && !currentSong._picTried) {
                 methods.ensureCover(currentSong);
             }
         }
-
-        favBtn.classList.toggle('liked', isLiked);
-        favBtn.innerHTML = isLiked ? '<i class="fas fa-heart"></i>' : '<i class="far fa-heart"></i>';
-        favBtn.title = isLiked ? '取消喜欢' : '喜欢';
 
         if (nextCoverUrl !== lastRenderedCover) {
             lastRenderedCover = nextCoverUrl;
