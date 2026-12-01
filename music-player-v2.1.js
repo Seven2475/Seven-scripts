@@ -28,7 +28,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     let currentState = STATES.IDLE;
     let isWidgetVisible = true;
 
-    // 日夜模式状态（默认浅色以贴合极简白底黑线风格，仍支持持久化切换）
+    // 日夜模式状态（默认浅色，支持持久化切换）
     let isDarkMode = false;
     try {
         const savedTheme = localStorage.getItem('mbp_theme');
@@ -69,7 +69,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     faLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css';
     shadow.appendChild(faLink);
 
-    // 样式注入（紧凑极简黑白圆角风格）
+    // 样式注入（简约高透磨砂圆角风格）
     const style = targetDocument.createElement('style');
     style.textContent = `
         :host {
@@ -85,39 +85,41 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         .force-hide { display: none !important; }
 
-        /* === 主题变量 === */
+        /* === 主题变量（高透磨砂） === */
         .mbp-root.light {
-            --mbp-bg: #ffffff;
+            --mbp-bg: rgba(255, 255, 255, 0.36);
             --mbp-ink: #111111;
-            --mbp-ink-soft: rgba(17, 17, 17, 0.58);
-            --mbp-ink-faint: rgba(17, 17, 17, 0.22);
-            --mbp-border-outer: rgba(17, 17, 17, 0.14);
+            --mbp-ink-soft: rgba(17, 17, 17, 0.65);
+            --mbp-ink-faint: rgba(17, 17, 17, 0.28);
+            --mbp-border-outer: rgba(255, 255, 255, 0.55);
             --mbp-border-line: rgba(17, 17, 17, 0.12);
-            --mbp-cover-bg: #ffffff;
-            --mbp-track-bg: rgba(17, 17, 17, 0.16);
-            --mbp-input-bg: #f6f6f6;
-            --mbp-item-hover: rgba(17, 17, 17, 0.05);
-            --mbp-item-active: rgba(17, 17, 17, 0.09);
-            --mbp-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
-            --mbp-ball-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-            --mbp-popover-bg: #ffffff;
+            --mbp-frame-border: rgba(17, 17, 17, 0.28);
+            --mbp-cover-bg: rgba(255, 255, 255, 0.24);
+            --mbp-track-bg: rgba(17, 17, 17, 0.18);
+            --mbp-input-bg: rgba(255, 255, 255, 0.38);
+            --mbp-item-hover: rgba(17, 17, 17, 0.06);
+            --mbp-item-active: rgba(17, 17, 17, 0.11);
+            --mbp-shadow: 0 8px 28px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+            --mbp-ball-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            --mbp-popover-bg: rgba(255, 255, 255, 0.62);
             --mbp-danger: #d9363e;
         }
         .mbp-root.dark {
-            --mbp-bg: #141414;
-            --mbp-ink: #f2f2f2;
-            --mbp-ink-soft: rgba(242, 242, 242, 0.58);
-            --mbp-ink-faint: rgba(242, 242, 242, 0.24);
-            --mbp-border-outer: rgba(242, 242, 242, 0.18);
-            --mbp-border-line: rgba(242, 242, 242, 0.14);
-            --mbp-cover-bg: #141414;
-            --mbp-track-bg: rgba(242, 242, 242, 0.2);
-            --mbp-input-bg: #1f1f1f;
-            --mbp-item-hover: rgba(255, 255, 255, 0.07);
-            --mbp-item-active: rgba(255, 255, 255, 0.13);
-            --mbp-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
-            --mbp-ball-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-            --mbp-popover-bg: #1c1c1c;
+            --mbp-bg: rgba(18, 18, 18, 0.40);
+            --mbp-ink: #f5f5f5;
+            --mbp-ink-soft: rgba(245, 245, 245, 0.66);
+            --mbp-ink-faint: rgba(245, 245, 245, 0.28);
+            --mbp-border-outer: rgba(255, 255, 255, 0.18);
+            --mbp-border-line: rgba(255, 255, 255, 0.14);
+            --mbp-frame-border: rgba(255, 255, 255, 0.28);
+            --mbp-cover-bg: rgba(20, 20, 20, 0.26);
+            --mbp-track-bg: rgba(255, 255, 255, 0.22);
+            --mbp-input-bg: rgba(255, 255, 255, 0.08);
+            --mbp-item-hover: rgba(255, 255, 255, 0.09);
+            --mbp-item-active: rgba(255, 255, 255, 0.16);
+            --mbp-shadow: 0 10px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            --mbp-ball-shadow: 0 4px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            --mbp-popover-bg: rgba(24, 24, 24, 0.68);
             --mbp-danger: #ff6b6b;
         }
 
@@ -128,7 +130,9 @@ const WIDGET_ID = 'st-mbp-float-widget';
             height: 40px;
             border-radius: 50%;
             background: var(--mbp-bg);
-            border: 1.25px solid var(--mbp-ink);
+            backdrop-filter: blur(12px) saturate(130%);
+            -webkit-backdrop-filter: blur(12px) saturate(130%);
+            border: 1px solid var(--mbp-frame-border);
             color: var(--mbp-ink);
             display: flex;
             align-items: center;
@@ -161,12 +165,14 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         @keyframes mbp-spin { 100% { transform: rotate(360deg); } }
 
-        /* === 播放器主面板（柔和圆角） === */
+        /* === 播放器主面板（高透磨砂柔和圆角） === */
         .mbp-panel-wrap {
             position: absolute;
             width: 236px;
             max-width: calc(100vw - 20px);
             background: var(--mbp-bg);
+            backdrop-filter: blur(12px) saturate(130%);
+            -webkit-backdrop-filter: blur(12px) saturate(130%);
             border: 1px solid var(--mbp-border-outer);
             border-radius: 14px;
             padding: 0;
@@ -219,7 +225,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             color: var(--mbp-ink);
             cursor: pointer;
             font-size: 12px;
-            opacity: 0.45;
+            opacity: 0.55;
             transition: opacity 0.18s, transform 0.18s, color 0.18s;
             padding: 2px;
             display: inline-flex;
@@ -241,12 +247,12 @@ const WIDGET_ID = 'st-mbp-float-widget';
             padding: 4px 16px 12px;
         }
 
-        /* === 方形黑框封面区（柔和圆角） === */
+        /* === 方形封面区（柔和圆角） === */
         .mbp-cover-frame {
             width: 144px;
             height: 144px;
             margin: 2px auto 0;
-            border: 1.25px solid var(--mbp-ink);
+            border: 1px solid var(--mbp-frame-border);
             border-radius: 8px;
             background: var(--mbp-cover-bg);
             position: relative;
@@ -406,12 +412,12 @@ const WIDGET_ID = 'st-mbp-float-widget';
             color: var(--mbp-ink);
             font-size: 11px;
             font-weight: 500;
-            opacity: 0.9;
+            opacity: 0.94;
         }
         .mbp-lyric-line.next {
             color: var(--mbp-ink-soft);
             font-size: 10px;
-            opacity: 0.65;
+            opacity: 0.72;
         }
 
         /* === 进度条（线在上、时间在左右下方） === */
@@ -538,7 +544,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         .mbp-vol-btn {
             font-size: 13.5px;
-            opacity: 0.72;
+            opacity: 0.78;
         }
         .mbp-vol-btn:hover,
         .mbp-volume-wrap.expanded .mbp-vol-btn {
@@ -552,6 +558,8 @@ const WIDGET_ID = 'st-mbp-float-widget';
             height: 86px;
             padding: 9px 0;
             background: var(--mbp-popover-bg);
+            backdrop-filter: blur(12px) saturate(130%);
+            -webkit-backdrop-filter: blur(12px) saturate(130%);
             border: 1px solid var(--mbp-border-outer);
             border-radius: 10px;
             box-shadow: var(--mbp-shadow);
@@ -609,7 +617,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         .mbp-mode-btn {
             font-size: 14px;
             justify-self: end;
-            opacity: 0.72;
+            opacity: 0.78;
             padding: 2px;
         }
         .mbp-mode-btn:hover {
@@ -622,7 +630,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             font-size: 8px;
             font-weight: 700;
             line-height: 1;
-            background: var(--mbp-bg);
+            background: transparent;
             color: var(--mbp-ink);
             padding: 0 1px;
         }
@@ -714,7 +722,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         .mbp-search-go {
             width: 28px;
-            border: 1px solid var(--mbp-ink);
+            border: 1px solid var(--mbp-frame-border);
             border-radius: 6px;
             font-size: 11.5px;
             flex-shrink: 0;
@@ -754,7 +762,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         .mbp-item-actions {
             display: flex;
             gap: 8px;
-            opacity: 0.55;
+            opacity: 0.6;
             flex-shrink: 0;
         }
         .mbp-list-item:hover .mbp-item-actions { opacity: 1; }
