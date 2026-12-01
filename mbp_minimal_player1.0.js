@@ -16,14 +16,16 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const STATES = {
         IDLE: 'IDLE',
         BALL_DRAGGING: 'BALL_DRAGGING',
+        MINI_DRAGGING: 'MINI_DRAGGING',
         PANEL_OPEN: 'PANEL_OPEN',
         PANEL_DRAGGING: 'PANEL_DRAGGING'
     };
 
     let currentState = STATES.IDLE;
     let isWidgetVisible = true;
+    let isMiniBarMode = false;
 
-    // 日夜模式状态（默认浅色以贴合极简白底黑线风格，仍支持持久化切换）
+    // 日夜模式状态（默认浅色毛玻璃风格，仍支持持久化切换）
     let isDarkMode = false;
     try {
         const savedTheme = localStorage.getItem('mbp_theme');
@@ -64,7 +66,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     faLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css';
     shadow.appendChild(faLink);
 
-    // 样式注入（紧凑极简黑白拍立得风格）
+    // 样式注入（半透明柔和毛玻璃主面板 + 全透明极简迷你浮条）
     const style = targetDocument.createElement('style');
     style.textContent = `
         :host {
@@ -80,50 +82,60 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         .force-hide { display: none !important; }
 
-        /* === 主题变量 === */
+        /* === 主题变量（半透明毛玻璃） === */
         .mbp-root.light {
-            --mbp-bg: #ffffff;
-            --mbp-ink: #111111;
-            --mbp-ink-soft: rgba(17, 17, 17, 0.58);
-            --mbp-ink-faint: rgba(17, 17, 17, 0.22);
-            --mbp-border-outer: rgba(17, 17, 17, 0.14);
-            --mbp-border-line: rgba(17, 17, 17, 0.12);
-            --mbp-cover-bg: #ffffff;
-            --mbp-track-bg: rgba(17, 17, 17, 0.16);
-            --mbp-input-bg: #f6f6f6;
-            --mbp-item-hover: rgba(17, 17, 17, 0.05);
-            --mbp-item-active: rgba(17, 17, 17, 0.09);
-            --mbp-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
-            --mbp-ball-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-            --mbp-popover-bg: #ffffff;
+            --mbp-bg: rgba(255, 255, 255, 0.72);
+            --mbp-ball-bg: rgba(255, 255, 255, 0.76);
+            --mbp-ink: #161618;
+            --mbp-ink-soft: rgba(22, 22, 24, 0.56);
+            --mbp-ink-faint: rgba(22, 22, 24, 0.22);
+            --mbp-border-outer: rgba(255, 255, 255, 0.65);
+            --mbp-border-ring: rgba(22, 22, 24, 0.1);
+            --mbp-border-line: rgba(22, 22, 24, 0.1);
+            --mbp-cover-bg: rgba(255, 255, 255, 0.45);
+            --mbp-cover-border: rgba(22, 22, 24, 0.28);
+            --mbp-track-bg: rgba(22, 22, 24, 0.16);
+            --mbp-input-bg: rgba(255, 255, 255, 0.55);
+            --mbp-item-hover: rgba(22, 22, 24, 0.06);
+            --mbp-item-active: rgba(22, 22, 24, 0.11);
+            --mbp-shadow: 0 12px 34px rgba(15, 23, 42, 0.12), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+            --mbp-ball-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+            --mbp-popover-bg: rgba(255, 255, 255, 0.86);
+            --mbp-mini-glow: drop-shadow(0 1px 3px rgba(255, 255, 255, 0.65));
             --mbp-danger: #d9363e;
         }
         .mbp-root.dark {
-            --mbp-bg: #141414;
-            --mbp-ink: #f2f2f2;
-            --mbp-ink-soft: rgba(242, 242, 242, 0.58);
-            --mbp-ink-faint: rgba(242, 242, 242, 0.24);
-            --mbp-border-outer: rgba(242, 242, 242, 0.18);
-            --mbp-border-line: rgba(242, 242, 242, 0.14);
-            --mbp-cover-bg: #141414;
-            --mbp-track-bg: rgba(242, 242, 242, 0.2);
-            --mbp-input-bg: #1f1f1f;
-            --mbp-item-hover: rgba(255, 255, 255, 0.07);
-            --mbp-item-active: rgba(255, 255, 255, 0.13);
-            --mbp-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
-            --mbp-ball-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-            --mbp-popover-bg: #1c1c1c;
+            --mbp-bg: rgba(22, 22, 26, 0.72);
+            --mbp-ball-bg: rgba(28, 28, 32, 0.78);
+            --mbp-ink: #f3f3f5;
+            --mbp-ink-soft: rgba(243, 243, 245, 0.58);
+            --mbp-ink-faint: rgba(243, 243, 245, 0.24);
+            --mbp-border-outer: rgba(255, 255, 255, 0.14);
+            --mbp-border-ring: rgba(255, 255, 255, 0.12);
+            --mbp-border-line: rgba(255, 255, 255, 0.12);
+            --mbp-cover-bg: rgba(255, 255, 255, 0.04);
+            --mbp-cover-border: rgba(243, 243, 245, 0.26);
+            --mbp-track-bg: rgba(243, 243, 245, 0.2);
+            --mbp-input-bg: rgba(255, 255, 255, 0.08);
+            --mbp-item-hover: rgba(255, 255, 255, 0.08);
+            --mbp-item-active: rgba(255, 255, 255, 0.14);
+            --mbp-shadow: 0 14px 38px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+            --mbp-ball-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+            --mbp-popover-bg: rgba(30, 30, 36, 0.88);
+            --mbp-mini-glow: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.72));
             --mbp-danger: #ff6b6b;
         }
 
-        /* === 悬浮球 === */
+        /* === 悬浮球（未播放且面板收起时显示） === */
         .mbp-float-ball {
             position: absolute;
             width: 40px;
             height: 40px;
             border-radius: 50%;
-            background: var(--mbp-bg);
-            border: 1.25px solid var(--mbp-ink);
+            background: var(--mbp-ball-bg);
+            backdrop-filter: blur(16px) saturate(160%);
+            -webkit-backdrop-filter: blur(16px) saturate(160%);
+            border: 1px solid var(--mbp-border-ring);
             color: var(--mbp-ink);
             display: flex;
             align-items: center;
@@ -156,18 +168,125 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         @keyframes mbp-spin { 100% { transform: rotate(360deg); } }
 
-        /* === 播放器主面板（更紧凑的尺寸） === */
+        /* === 播放中退出主界面后的全透明极简浮条（还原参考图） === */
+        .mbp-mini-bar {
+            position: absolute;
+            width: 224px;
+            max-width: calc(100vw - 24px);
+            padding: 8px 6px;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            color: var(--mbp-ink);
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            cursor: grab;
+            user-select: none;
+            opacity: 0;
+            transform: scale(0.92);
+            pointer-events: none;
+            transition: opacity 0.24s ease, transform 0.24s ease;
+            z-index: 15;
+            filter: var(--mbp-mini-glow);
+        }
+        .mbp-mini-bar.show {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+        .mbp-mini-bar:active { cursor: grabbing; }
+        .mbp-mini-bar.dragging { transition: none; opacity: 0.85; }
+
+        .mbp-mini-progress-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        .mbp-mini-time {
+            font-size: 10.5px;
+            font-weight: 400;
+            color: var(--mbp-ink);
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            flex-shrink: 0;
+            user-select: none;
+        }
+        .mbp-mini-progress-bar {
+            flex: 1;
+            height: 14px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+        }
+        .mbp-mini-progress-track {
+            width: 100%;
+            height: 1.5px;
+            background: var(--mbp-ink);
+            border-radius: 99px;
+            position: relative;
+        }
+        .mbp-mini-progress-dot {
+            position: absolute;
+            left: 0%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 6.5px;
+            height: 6.5px;
+            border-radius: 50%;
+            background: var(--mbp-ink);
+            transition: left 0.1s linear, transform 0.15s ease;
+        }
+        .mbp-mini-progress-bar:hover .mbp-mini-progress-dot,
+        .mbp-mini-progress-bar.dragging .mbp-mini-progress-dot {
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+        .mbp-mini-progress-bar.dragging .mbp-mini-progress-dot {
+            transition: none;
+        }
+
+        .mbp-mini-controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 0 2px;
+        }
+        .mbp-mini-btn {
+            background: transparent;
+            border: none;
+            color: var(--mbp-ink);
+            cursor: pointer;
+            padding: 2px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.16s ease, opacity 0.16s ease;
+            position: relative;
+        }
+        .mbp-mini-btn:hover { transform: scale(1.12); }
+        .mbp-mini-btn:active { transform: scale(0.92); }
+        .mbp-mini-btn.sm { font-size: 12px; opacity: 0.88; }
+        .mbp-mini-btn.lg { font-size: 15px; }
+        .mbp-mini-btn.play { font-size: 17px; }
+
+        /* === 播放器主面板（柔和圆角 + 毛玻璃） === */
         .mbp-panel-wrap {
             position: absolute;
             width: 236px;
             max-width: calc(100vw - 20px);
             background: var(--mbp-bg);
+            backdrop-filter: blur(22px) saturate(165%);
+            -webkit-backdrop-filter: blur(22px) saturate(165%);
             border: 1px solid var(--mbp-border-outer);
-            border-radius: 4px;
+            box-shadow: var(--mbp-shadow), 0 0 0 1px var(--mbp-border-ring);
+            border-radius: 18px;
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--mbp-ink);
-            box-shadow: var(--mbp-shadow);
             opacity: 0;
             transform: scale(0.94) translateY(8px);
             pointer-events: none;
@@ -189,7 +308,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 8px 14px 4px;
+            padding: 10px 14px 4px;
             cursor: move;
             user-select: none;
             flex-shrink: 0;
@@ -214,7 +333,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             color: var(--mbp-ink);
             cursor: pointer;
             font-size: 12px;
-            opacity: 0.45;
+            opacity: 0.48;
             transition: opacity 0.18s, transform 0.18s, color 0.18s;
             padding: 2px;
             display: inline-flex;
@@ -236,13 +355,13 @@ const WIDGET_ID = 'st-mbp-float-widget';
             padding: 4px 16px 14px;
         }
 
-        /* === 方形黑框封面区（缩小至精致的 144px 正方形，居中留白） === */
+        /* === 柔和圆角方形封面区 === */
         .mbp-cover-frame {
             width: 144px;
             height: 144px;
             margin: 2px auto 0;
-            border: 1.25px solid var(--mbp-ink);
-            border-radius: 0;
+            border: 1px solid var(--mbp-cover-border);
+            border-radius: 12px;
             background: var(--mbp-cover-bg);
             position: relative;
             overflow: hidden;
@@ -283,10 +402,9 @@ const WIDGET_ID = 'st-mbp-float-widget';
             animation-play-state: running;
         }
 
-        /* === 留白信息区（歌名 + 极简歌词） === */
+        /* === 歌名与歌词信息区 === */
         .mbp-meta-zone {
             margin-top: 10px;
-            min-height: 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -401,7 +519,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             color: var(--mbp-ink);
             font-size: 11px;
             font-weight: 500;
-            opacity: 0.9;
+            opacity: 0.92;
         }
         .mbp-lyric-line.next {
             color: var(--mbp-ink-soft);
@@ -428,14 +546,14 @@ const WIDGET_ID = 'st-mbp-float-widget';
             width: 100%;
             height: 2.5px;
             background: var(--mbp-track-bg);
-            border-radius: 2px;
+            border-radius: 99px;
             position: relative;
             overflow: visible;
         }
         .mbp-progress-fill {
             height: 100%;
             background: var(--mbp-ink);
-            border-radius: 2px;
+            border-radius: 99px;
             width: 0%;
             transition: width 0.1s linear;
             position: relative;
@@ -465,17 +583,17 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         .mbp-time {
             font-size: 10px;
-            color: var(--mbp-ink);
+            color: var(--mbp-ink-soft);
             font-variant-numeric: tabular-nums;
             letter-spacing: 0.2px;
             user-select: none;
         }
 
-        /* === 主控制行：左爱心 | 中 上一首 + 圆框播放/暂停 + 下一首 | 右音量 === */
+        /* === 主控制行：左播放模式 | 中 上一首 + 圆框播放/暂停 + 下一首 | 右音量 === */
         .mbp-controls-main {
-            margin-top: 6px;
+            margin-top: 8px;
             display: grid;
-            grid-template-columns: 26px 1fr 26px;
+            grid-template-columns: 28px 1fr 28px;
             align-items: center;
         }
         .mbp-transport {
@@ -503,11 +621,23 @@ const WIDGET_ID = 'st-mbp-float-widget';
             transform: scale(0.95);
         }
 
-        .mbp-fav-btn {
-            font-size: 15px;
+        /* 左侧播放模式按钮（替换原爱心位置） */
+        .mbp-mode-btn {
+            font-size: 14px;
             justify-self: start;
+            opacity: 0.78;
+            padding: 2px;
         }
-        .mbp-fav-btn.liked {
+        .mbp-mode-btn:hover {
+            opacity: 1;
+        }
+        .mbp-repeat-one {
+            position: absolute;
+            top: -4px;
+            right: -5px;
+            font-size: 8px;
+            font-weight: 700;
+            line-height: 1;
             color: var(--mbp-ink);
         }
 
@@ -539,7 +669,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
         .mbp-vol-btn {
             font-size: 13.5px;
-            opacity: 0.72;
+            opacity: 0.76;
         }
         .mbp-vol-btn:hover,
         .mbp-volume-wrap.expanded .mbp-vol-btn {
@@ -549,12 +679,14 @@ const WIDGET_ID = 'st-mbp-float-widget';
             position: absolute;
             bottom: calc(100% + 8px);
             right: -4px;
-            width: 26px;
-            height: 86px;
+            width: 28px;
+            height: 88px;
             padding: 9px 0;
             background: var(--mbp-popover-bg);
-            border: 1px solid var(--mbp-border-outer);
-            border-radius: 4px;
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid var(--mbp-border-ring);
+            border-radius: 10px;
             box-shadow: var(--mbp-shadow);
             display: flex;
             align-items: center;
@@ -583,7 +715,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             width: 3px;
             height: 100%;
             background: var(--mbp-track-bg);
-            border-radius: 2px;
+            border-radius: 99px;
             position: relative;
             display: flex;
             align-items: flex-end;
@@ -592,7 +724,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             width: 100%;
             height: 80%;
             background: var(--mbp-ink);
-            border-radius: 2px;
+            border-radius: 99px;
             position: relative;
         }
         .mbp-vol-thumb {
@@ -606,72 +738,31 @@ const WIDGET_ID = 'st-mbp-float-widget';
             background: var(--mbp-ink);
         }
 
-        /* === 底部左右角：随机播放 / 循环模式 === */
-        .mbp-controls-bottom {
-            margin-top: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            min-height: 20px;
-        }
-        .mbp-mode-icon {
-            font-size: 13.5px;
-            opacity: 0.38;
-            padding: 2px;
-        }
-        .mbp-mode-icon:hover {
-            opacity: 0.78;
-        }
-        .mbp-mode-icon.active {
-            opacity: 1;
-        }
-        .mbp-mode-icon.active::after {
-            content: '';
-            position: absolute;
-            bottom: -3px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 3px;
-            height: 3px;
-            border-radius: 50%;
-            background: var(--mbp-ink);
-        }
-        .mbp-repeat-one {
-            position: absolute;
-            top: -4px;
-            right: -5px;
-            font-size: 8px;
-            font-weight: 700;
-            line-height: 1;
-            background: var(--mbp-bg);
-            color: var(--mbp-ink);
-            padding: 0 1px;
-        }
-
-        /* === 内联提示（居中于底部留白） === */
+        /* === 内联提示（无提示时零占位） === */
         .mbp-inline-toast {
-            flex: 1 1 0;
-            min-width: 0;
             text-align: center;
             font-size: 10.5px;
             color: var(--mbp-ink-soft);
             opacity: 0;
-            white-space: nowrap;
+            height: 0;
+            margin-top: 0;
             overflow: hidden;
+            white-space: nowrap;
             text-overflow: ellipsis;
-            transition: opacity 0.25s ease;
+            transition: opacity 0.25s ease, height 0.25s ease, margin-top 0.25s ease;
             pointer-events: none;
             user-select: none;
         }
         .mbp-inline-toast.visible {
             opacity: 1;
+            height: 16px;
+            margin-top: 6px;
         }
 
         /* === 展开子面板（搜索 / 播放列表） === */
         .mbp-sub-panel {
             display: none;
-            margin-top: 12px;
+            margin-top: 10px;
             padding-top: 10px;
             border-top: 1px solid var(--mbp-border-line);
             font-size: 11.5px;
@@ -679,7 +770,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             overflow-y: auto;
         }
         .mbp-sub-panel::-webkit-scrollbar { width: 3px; }
-        .mbp-sub-panel::-webkit-scrollbar-thumb { background: var(--mbp-ink-faint); border-radius: 2px; }
+        .mbp-sub-panel::-webkit-scrollbar-thumb { background: var(--mbp-ink-faint); border-radius: 99px; }
 
         .mbp-sub-panel-header {
             display: flex;
@@ -718,8 +809,8 @@ const WIDGET_ID = 'st-mbp-float-widget';
             min-width: 0;
             background: var(--mbp-input-bg);
             border: 1px solid var(--mbp-border-line);
-            border-radius: 2px;
-            padding: 5px 8px;
+            border-radius: 10px;
+            padding: 5px 10px;
             color: var(--mbp-ink);
             font-size: 11.5px;
             box-shadow: none !important;
@@ -730,8 +821,8 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         .mbp-search-go {
             width: 28px;
-            border: 1px solid var(--mbp-ink);
-            border-radius: 2px;
+            border: 1px solid var(--mbp-border-ring);
+            border-radius: 10px;
             font-size: 11.5px;
             flex-shrink: 0;
         }
@@ -746,8 +837,8 @@ const WIDGET_ID = 'st-mbp-float-widget';
             justify-content: space-between;
             align-items: center;
             gap: 6px;
-            padding: 5px 7px;
-            border-radius: 2px;
+            padding: 5px 8px;
+            border-radius: 8px;
             margin-bottom: 2px;
             cursor: pointer;
             transition: background 0.16s;
@@ -789,7 +880,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     root.className = 'mbp-root ' + (isDarkMode ? 'dark' : 'light');
     shadow.appendChild(root);
 
-    // 构建悬浮球
+    // 构建悬浮球（未播放时收起显示）
     const ball = targetDocument.createElement('div');
     ball.className = 'mbp-float-ball';
     ball.innerHTML = '<div class="mbp-mini-icon"><i class="fas fa-music"></i></div>';
@@ -797,7 +888,32 @@ const WIDGET_ID = 'st-mbp-float-widget';
     ball.style.top = (targetWindow.innerHeight * 0.45) + 'px';
     root.appendChild(ball);
 
-    // 构建面板
+    // 构建播放中收起后的全透明迷你浮条（完全对应参考图：时间+细线圆点进度条 / 5键控制行）
+    const miniBar = targetDocument.createElement('div');
+    miniBar.className = 'mbp-mini-bar';
+    miniBar.style.left = Math.max(CONFIG.SAFE_MARGIN, targetWindow.innerWidth - 238 - CONFIG.SAFE_MARGIN) + 'px';
+    miniBar.style.top = (targetWindow.innerHeight * 0.45) + 'px';
+    miniBar.innerHTML = `
+        <div class="mbp-mini-progress-row">
+            <span class="mbp-mini-time mbp-mini-time-current">00:00</span>
+            <div class="mbp-mini-progress-bar">
+                <div class="mbp-mini-progress-track">
+                    <div class="mbp-mini-progress-dot"></div>
+                </div>
+            </div>
+            <span class="mbp-mini-time mbp-mini-time-total">00:00</span>
+        </div>
+        <div class="mbp-mini-controls-row">
+            <button class="mbp-mini-btn sm mbp-mini-mode-btn" title="切换播放模式"><i class="fas fa-random"></i></button>
+            <button class="mbp-mini-btn lg mbp-mini-prev-btn" title="上一首"><i class="fas fa-backward"></i></button>
+            <button class="mbp-mini-btn play mbp-mini-play-btn" title="播放/暂停"><i class="fas fa-pause"></i></button>
+            <button class="mbp-mini-btn lg mbp-mini-next-btn" title="下一首"><i class="fas fa-forward"></i></button>
+            <button class="mbp-mini-btn sm mbp-mini-expand-btn" title="展开播放器"><i class="fas fa-list-ul"></i></button>
+        </div>
+    `;
+    root.appendChild(miniBar);
+
+    // 构建主面板
     const panel = targetDocument.createElement('div');
     panel.className = 'mbp-panel-wrap';
     panel.innerHTML = `
@@ -856,7 +972,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             </div>
 
             <div class="mbp-controls-main">
-                <button class="mbp-btn mbp-fav-btn" title="喜欢"><i class="far fa-heart"></i></button>
+                <button class="mbp-btn mbp-mode-btn" title="播放模式"><i class="fas fa-retweet"></i></button>
                 <div class="mbp-transport">
                     <button class="mbp-btn mbp-prev-btn" title="上一首"><i class="fas fa-step-backward"></i></button>
                     <button class="mbp-btn mbp-play-btn" title="播放/暂停"><i class="fas fa-play"></i></button>
@@ -876,11 +992,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
                 </div>
             </div>
 
-            <div class="mbp-controls-bottom">
-                <button class="mbp-btn mbp-mode-icon mbp-shuffle-btn" title="随机播放"><i class="fas fa-random"></i></button>
-                <div class="mbp-inline-toast"></div>
-                <button class="mbp-btn mbp-mode-icon mbp-repeat-btn" title="循环模式"><i class="fas fa-retweet"></i></button>
-            </div>
+            <div class="mbp-inline-toast"></div>
 
             <div class="mbp-sub-panel mbp-search-panel">
                 <div class="mbp-search-box">
@@ -901,9 +1013,10 @@ const WIDGET_ID = 'st-mbp-float-widget';
     `;
     root.appendChild(panel);
 
-    // 隔离面板与悬浮球的事件冒泡，避免误触宿主快捷键或页面点击
+    // 隔离面板、迷你浮条与悬浮球的事件冒泡
     ['keydown', 'keyup', 'keypress', 'click'].forEach(evtName => {
         panel.addEventListener(evtName, (e) => e.stopPropagation());
+        miniBar.addEventListener(evtName, (e) => e.stopPropagation());
     });
     ball.addEventListener('click', (e) => e.stopPropagation());
 
@@ -925,9 +1038,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const titleDupEl = panelBody.querySelector('.mbp-title-dup');
     const eqAnim = panelBody.querySelector('.mbp-eq');
     const playBtn = panelBody.querySelector('.mbp-play-btn');
-    const favBtn = panelBody.querySelector('.mbp-fav-btn');
-    const shuffleBtn = panelBody.querySelector('.mbp-shuffle-btn');
-    const repeatBtn = panelBody.querySelector('.mbp-repeat-btn');
+    const modeBtn = panelBody.querySelector('.mbp-mode-btn');
     const listPanel = panelBody.querySelector('.mbp-list-panel');
     const searchPanel = panelBody.querySelector('.mbp-search-panel');
     const playlistContainer = panelBody.querySelector('.mbp-playlist');
@@ -937,6 +1048,17 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const lyricLine1 = panelBody.querySelector('#mbp-lyric-1');
     const lyricLine2 = panelBody.querySelector('#mbp-lyric-2');
     const inlineToast = panelBody.querySelector('.mbp-inline-toast');
+
+    // 迷你浮条 DOM 引用
+    const miniTimeCurrent = miniBar.querySelector('.mbp-mini-time-current');
+    const miniTimeTotal = miniBar.querySelector('.mbp-mini-time-total');
+    const miniProgressBar = miniBar.querySelector('.mbp-mini-progress-bar');
+    const miniProgressDot = miniBar.querySelector('.mbp-mini-progress-dot');
+    const miniModeBtn = miniBar.querySelector('.mbp-mini-mode-btn');
+    const miniPrevBtn = miniBar.querySelector('.mbp-mini-prev-btn');
+    const miniPlayBtn = miniBar.querySelector('.mbp-mini-play-btn');
+    const miniNextBtn = miniBar.querySelector('.mbp-mini-next-btn');
+    const miniExpandBtn = miniBar.querySelector('.mbp-mini-expand-btn');
 
     // 封面加载事件
     let lastRenderedCover = '';
@@ -1021,19 +1143,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const volSlider = panelBody.querySelector('.mbp-volume-slider');
     const volFill = panelBody.querySelector('.mbp-vol-fill');
 
-    // --- 喜欢/收藏状态（本地持久化） ---
-    let favoriteKeys = new Set();
-    try {
-        const savedFavs = JSON.parse(localStorage.getItem('mbp_favorites') || '[]');
-        if (Array.isArray(savedFavs)) favoriteKeys = new Set(savedFavs);
-    } catch (e) {}
-
-    function saveFavorites() {
-        try {
-            localStorage.setItem('mbp_favorites', JSON.stringify(Array.from(favoriteKeys)));
-        } catch (e) {}
-    }
-
     // --- 日夜模式切换 ---
     function applyTheme() {
         root.className = 'mbp-root ' + (isDarkMode ? 'dark' : 'light');
@@ -1049,13 +1158,13 @@ const WIDGET_ID = 'st-mbp-float-widget';
     applyTheme();
 
     // --- 边界约束 ---
-    function enforceBounds(element, isBall) {
+    function enforceBounds(element, isCompact) {
         let curLeft = parseFloat(element.style.left) || 0;
         let curTop = parseFloat(element.style.top) || 0;
         const elW = element.offsetWidth;
         const elH = element.offsetHeight;
         const maxLeft = targetWindow.innerWidth - elW - CONFIG.SAFE_MARGIN;
-        const maxTop = targetWindow.innerHeight - (isBall ? elH : 60) - CONFIG.SAFE_MARGIN;
+        const maxTop = targetWindow.innerHeight - (isCompact ? elH : 60) - CONFIG.SAFE_MARGIN;
         element.style.left = Math.max(CONFIG.SAFE_MARGIN, Math.min(curLeft, maxLeft)) + 'px';
         element.style.top = Math.max(CONFIG.SAFE_MARGIN, Math.min(curTop, maxTop)) + 'px';
     }
@@ -1063,21 +1172,42 @@ const WIDGET_ID = 'st-mbp-float-widget';
     const onWindowResize = () => {
         if (!isWidgetVisible) return;
         if (currentState === STATES.PANEL_OPEN) enforceBounds(panel, false);
-        if (currentState === STATES.IDLE) enforceBounds(ball, true);
+        if (currentState === STATES.IDLE) {
+            if (isMiniBarMode) enforceBounds(miniBar, true);
+            else enforceBounds(ball, true);
+        }
         updateTitleScroll(false);
     };
     targetWindow.addEventListener('resize', onWindowResize);
 
-    // --- 拖拽引擎 ---
-    function makeDraggable(element, handle, isBall) {
+    // --- 同步收起态展示（播放中退出界面 -> 悬浮球消失，只显示透明迷你浮条；未播放 -> 显示悬浮球） ---
+    function syncCollapsedView() {
+        if (currentState === STATES.PANEL_OPEN || currentState === STATES.PANEL_DRAGGING) return;
+        if (state.isPlaying) {
+            isMiniBarMode = true;
+        }
+        if (isMiniBarMode) {
+            ball.classList.add('hidden');
+            miniBar.classList.add('show');
+            if (isWidgetVisible) enforceBounds(miniBar, true);
+        } else {
+            miniBar.classList.remove('show');
+            ball.classList.remove('hidden');
+            if (isWidgetVisible) enforceBounds(ball, true);
+        }
+    }
+
+    // --- 拖拽引擎（支持悬浮球、透明迷你浮条、主面板） ---
+    function makeDraggable(element, handle, modeType) {
         let startX, startY, initialLeft, initialTop;
         let isDragging = false;
         let rafId;
 
         const onDown = (e) => {
-            if (!isBall && e.target.closest('button')) return;
-            if (isBall && currentState !== STATES.IDLE) return;
-            if (!isBall && currentState !== STATES.PANEL_OPEN) return;
+            if (modeType !== 'ball' && e.target.closest('button, .mbp-mini-progress-bar')) return;
+            if (modeType === 'ball' && currentState !== STATES.IDLE) return;
+            if (modeType === 'mini' && currentState !== STATES.IDLE) return;
+            if (modeType === 'panel' && currentState !== STATES.PANEL_OPEN) return;
 
             const evt = e.type.includes('touch') ? e.touches[0] : e;
             startX = evt.clientX;
@@ -1102,7 +1232,9 @@ const WIDGET_ID = 'st-mbp-float-widget';
                 if (Math.sqrt(dx * dx + dy * dy) > CONFIG.CLICK_DIST_THRESHOLD) {
                     isDragging = true;
                     element.classList.add('dragging');
-                    currentState = isBall ? STATES.BALL_DRAGGING : STATES.PANEL_DRAGGING;
+                    currentState = modeType === 'ball'
+                        ? STATES.BALL_DRAGGING
+                        : (modeType === 'mini' ? STATES.MINI_DRAGGING : STATES.PANEL_DRAGGING);
                 } else return;
             }
             e.preventDefault();
@@ -1113,8 +1245,9 @@ const WIDGET_ID = 'st-mbp-float-widget';
                 let newTop = initialTop + dy;
                 const elW = element.offsetWidth;
                 const elH = element.offsetHeight;
+                const isCompact = modeType !== 'panel';
                 const maxLeft = targetWindow.innerWidth - elW - CONFIG.SAFE_MARGIN;
-                const maxTop = targetWindow.innerHeight - (isBall ? elH : 60) - CONFIG.SAFE_MARGIN;
+                const maxTop = targetWindow.innerHeight - (isCompact ? elH : 60) - CONFIG.SAFE_MARGIN;
                 element.style.left = Math.max(CONFIG.SAFE_MARGIN, Math.min(newLeft, maxLeft)) + 'px';
                 element.style.top = Math.max(CONFIG.SAFE_MARGIN, Math.min(newTop, maxTop)) + 'px';
             });
@@ -1128,11 +1261,16 @@ const WIDGET_ID = 'st-mbp-float-widget';
             if (rafId) cancelAnimationFrame(rafId);
 
             if (!isDragging) {
-                if (isBall) openPanel();
+                if (modeType === 'ball') openPanel(ball);
             } else {
                 element.classList.remove('dragging');
-                if (isBall) currentState = STATES.IDLE;
-                else { currentState = STATES.PANEL_OPEN; enforceBounds(element, false); }
+                if (modeType === 'panel') {
+                    currentState = STATES.PANEL_OPEN;
+                    enforceBounds(element, false);
+                } else {
+                    currentState = STATES.IDLE;
+                    enforceBounds(element, true);
+                }
             }
             isDragging = false;
         };
@@ -1141,16 +1279,17 @@ const WIDGET_ID = 'st-mbp-float-widget';
         handle.addEventListener('touchstart', onDown, { passive: true });
     }
 
-    function openPanel() {
+    function openPanel(anchorEl) {
+        const sourceRect = (anchorEl || (isMiniBarMode ? miniBar : ball)).getBoundingClientRect();
         currentState = STATES.PANEL_OPEN;
         ball.classList.add('hidden');
+        miniBar.classList.remove('show');
         panel.classList.add('show');
 
-        const ballRect = ball.getBoundingClientRect();
         const panelW = panel.offsetWidth || 236;
-        const panelH = panel.offsetHeight || 360;
-        let pLeft = Math.max(CONFIG.SAFE_MARGIN, Math.min(ballRect.left - panelW + 40, targetWindow.innerWidth - panelW - CONFIG.SAFE_MARGIN));
-        let pTop = Math.max(CONFIG.SAFE_MARGIN, Math.min(ballRect.top - 100, targetWindow.innerHeight - Math.min(panelH, targetWindow.innerHeight - 20) - CONFIG.SAFE_MARGIN));
+        const panelH = panel.offsetHeight || 340;
+        let pLeft = Math.max(CONFIG.SAFE_MARGIN, Math.min(sourceRect.left + sourceRect.width - panelW, targetWindow.innerWidth - panelW - CONFIG.SAFE_MARGIN));
+        let pTop = Math.max(CONFIG.SAFE_MARGIN, Math.min(sourceRect.top - 80, targetWindow.innerHeight - Math.min(panelH, targetWindow.innerHeight - 20) - CONFIG.SAFE_MARGIN));
         panel.style.left = pLeft + 'px';
         panel.style.top = pTop + 'px';
 
@@ -1158,15 +1297,27 @@ const WIDGET_ID = 'st-mbp-float-widget';
     }
 
     function closePanel() {
+        const panelRect = panel.getBoundingClientRect();
         currentState = STATES.IDLE;
         panel.classList.remove('show');
-        ball.classList.remove('hidden');
-        if (isWidgetVisible) enforceBounds(ball, true);
+
+        // 播放音乐时退出界面：按钮（悬浮球）消失，只显示全透明迷你浮条；未播放时恢复悬浮球
+        isMiniBarMode = Boolean(state.isPlaying);
+        if (isMiniBarMode) {
+            const miniW = miniBar.offsetWidth || 224;
+            const miniH = miniBar.offsetHeight || 56;
+            const targetLeft = Math.max(CONFIG.SAFE_MARGIN, Math.min(panelRect.left + (panelRect.width - miniW) / 2, targetWindow.innerWidth - miniW - CONFIG.SAFE_MARGIN));
+            const targetTop = Math.max(CONFIG.SAFE_MARGIN, Math.min(panelRect.top + panelRect.height - miniH, targetWindow.innerHeight - miniH - CONFIG.SAFE_MARGIN));
+            miniBar.style.left = targetLeft + 'px';
+            miniBar.style.top = targetTop + 'px';
+        }
+        syncCollapsedView();
     }
 
     panelClose.onclick = closePanel;
-    makeDraggable(ball, ball, true);
-    makeDraggable(panel, panelHeader, false);
+    makeDraggable(ball, ball, 'ball');
+    makeDraggable(miniBar, miniBar, 'mini');
+    makeDraggable(panel, panelHeader, 'panel');
 
     // --- 工具函数 ---
     function escapeHtml(str) {
@@ -1220,6 +1371,13 @@ const WIDGET_ID = 'st-mbp-float-widget';
         const m = Math.floor(seconds / 60);
         const s = Math.floor(seconds % 60);
         return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function formatMiniTime(seconds) {
+        if (!seconds || isNaN(seconds) || !isFinite(seconds)) return '00:00';
+        const m = Math.floor(seconds / 60);
+        const s = Math.floor(seconds % 60);
+        return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
     // --- GD音乐台 API 适配层 ---
@@ -1409,7 +1567,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
     };
 
-    // 全局状态初始化（音频实例与歌单跨重载保持，但每次重载都会刷新方法以支持新功能如封面加载）
+    // 全局状态初始化
     if (!targetWindow.MBP_State) {
         let initialVol = 0.8;
         let initialMuted = false;
@@ -1495,7 +1653,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
     const state = targetWindow.MBP_State;
 
-    // 每次脚本加载都更新保存与播放方法，确保热更新后立即生效封面拉取
+    // 每次脚本加载都更新保存与播放方法，确保热更新后立即生效
     targetWindow.MBP_SavePlaylist = function() {
         try {
             const toSave = state.playlist.map(s => ({
@@ -1619,7 +1777,6 @@ const WIDGET_ID = 'st-mbp-float-widget';
             targetWindow.MBP_SavePlaylist();
             targetWindow.dispatchEvent(new Event('mbp-update'));
 
-            // 如果当前歌曲仍无封面（例如旧缓存），异步补拉
             if (!song.pic) {
                 this.ensureCover(song);
             }
@@ -1656,16 +1813,12 @@ const WIDGET_ID = 'st-mbp-float-widget';
             this.play(prevIdx);
         },
 
-        setMode(nextMode) {
-            state.mode = nextMode;
+        toggleMode() {
+            state.mode = (state.mode + 1) % 3;
             try {
                 localStorage.setItem('mbp_mode', state.mode.toString());
             } catch (e) {}
             targetWindow.dispatchEvent(new Event('mbp-update'));
-        },
-
-        toggleMode() {
-            this.setMode((state.mode + 1) % 3);
         },
 
         setVolume(val) {
@@ -1829,7 +1982,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
     targetWindow.addEventListener('mbp-volume-update', renderVolumeUI);
     renderVolumeUI();
 
-    // --- 进度条逻辑 ---
+    // --- 进度条逻辑（主面板 + 全透明迷你浮条同步） ---
     let isProgressDragging = false;
 
     function updateProgress() {
@@ -1838,111 +1991,99 @@ const WIDGET_ID = 'st-mbp-float-widget';
         const duration = state.audio.duration || 0;
         const current = state.audio.currentTime || 0;
         const pct = duration > 0 ? (current / duration) * 100 : 0;
+
         progressFill.style.width = pct + '%';
         timeCurrent.textContent = formatTime(current);
         timeTotal.textContent = formatTime(duration);
+
+        miniProgressDot.style.left = pct + '%';
+        miniTimeCurrent.textContent = formatMiniTime(current);
+        miniTimeTotal.textContent = formatMiniTime(duration);
     }
 
     state.audio.addEventListener('timeupdate', updateProgress);
     state.audio.addEventListener('loadedmetadata', updateProgress);
     state.audio.addEventListener('durationchange', updateProgress);
 
-    function seekToPosition(e) {
-        const rect = progressBar.getBoundingClientRect();
-        const x = (e.type.includes('touch') ? e.touches[0].clientX : e.clientX) - rect.left;
-        const pct = Math.max(0, Math.min(1, x / rect.width));
-        const duration = state.audio.duration || 0;
-        if (duration > 0) {
-            progressFill.style.width = (pct * 100) + '%';
-            timeCurrent.textContent = formatTime(pct * duration);
-        }
-        return pct;
+    function bindProgressSeek(barEl, onPreview) {
+        let dragPct = 0;
+
+        const calcPct = (e) => {
+            const rect = barEl.getBoundingClientRect();
+            const x = (e.type.includes('touch') ? e.touches[0].clientX : e.clientX) - rect.left;
+            return Math.max(0, Math.min(1, x / rect.width));
+        };
+
+        const onDown = (e) => {
+            if (!state.audio.src || !state.audio.duration) return;
+            isProgressDragging = true;
+            barEl.classList.add('dragging');
+            dragPct = calcPct(e);
+            onPreview(dragPct);
+
+            targetDocument.addEventListener('mousemove', onMove, { passive: false });
+            targetDocument.addEventListener('touchmove', onMove, { passive: false });
+            targetDocument.addEventListener('mouseup', onUp);
+            targetDocument.addEventListener('touchend', onUp);
+            e.preventDefault();
+            e.stopPropagation();
+        };
+
+        const onMove = (e) => {
+            if (!isProgressDragging) return;
+            e.preventDefault();
+            dragPct = calcPct(e);
+            onPreview(dragPct);
+        };
+
+        const onUp = () => {
+            if (!isProgressDragging) return;
+            isProgressDragging = false;
+            barEl.classList.remove('dragging');
+            targetDocument.removeEventListener('mousemove', onMove);
+            targetDocument.removeEventListener('touchmove', onMove);
+            targetDocument.removeEventListener('mouseup', onUp);
+            targetDocument.removeEventListener('touchend', onUp);
+
+            const duration = state.audio.duration || 0;
+            if (duration > 0) {
+                state.audio.currentTime = dragPct * duration;
+            }
+        };
+
+        barEl.addEventListener('mousedown', onDown);
+        barEl.addEventListener('touchstart', onDown, { passive: false });
     }
 
-    let progressPct = 0;
-
-    const progressDown = (e) => {
-        if (!state.audio.src || !state.audio.duration) return;
-        isProgressDragging = true;
-        progressBar.classList.add('dragging');
-        progressPct = seekToPosition(e);
-
-        targetDocument.addEventListener('mousemove', progressMove, { passive: false });
-        targetDocument.addEventListener('touchmove', progressMove, { passive: false });
-        targetDocument.addEventListener('mouseup', progressUp);
-        targetDocument.addEventListener('touchend', progressUp);
-        e.preventDefault();
-        e.stopPropagation();
-    };
-
-    const progressMove = (e) => {
-        if (!isProgressDragging) return;
-        e.preventDefault();
-        progressPct = seekToPosition(e);
-    };
-
-    const progressUp = () => {
-        if (!isProgressDragging) return;
-        isProgressDragging = false;
-        progressBar.classList.remove('dragging');
-        targetDocument.removeEventListener('mousemove', progressMove);
-        targetDocument.removeEventListener('touchmove', progressMove);
-        targetDocument.removeEventListener('mouseup', progressUp);
-        targetDocument.removeEventListener('touchend', progressUp);
-
+    bindProgressSeek(progressBar, (pct) => {
         const duration = state.audio.duration || 0;
-        if (duration > 0) {
-            state.audio.currentTime = progressPct * duration;
-        }
-    };
+        progressFill.style.width = (pct * 100) + '%';
+        timeCurrent.textContent = formatTime(pct * duration);
+    });
 
-    progressBar.addEventListener('mousedown', progressDown);
-    progressBar.addEventListener('touchstart', progressDown, { passive: false });
+    bindProgressSeek(miniProgressBar, (pct) => {
+        const duration = state.audio.duration || 0;
+        miniProgressDot.style.left = (pct * 100) + '%';
+        miniTimeCurrent.textContent = formatMiniTime(pct * duration);
+    });
 
-    // --- 按钮绑定 ---
+    // --- 按钮绑定（主面板 + 透明迷你浮条） ---
     panelBody.querySelector('.mbp-prev-btn').onclick = () => methods.prev();
     panelBody.querySelector('.mbp-next-btn').onclick = () => methods.next();
     playBtn.onclick = () => methods.togglePlay();
+    modeBtn.onclick = () => {
+        methods.toggleMode();
+        const modeNames = ['列表循环', '单曲循环', '随机播放'];
+        showInlineToast(`播放模式：${modeNames[state.mode]}`);
+    };
     panelBody.querySelector('.mbp-clear-btn').onclick = () => methods.clearAll();
 
-    favBtn.onclick = () => {
-        if (state.currentIndex < 0 || !state.playlist[state.currentIndex]) {
-            showInlineToast('当前暂无播放歌曲');
-            return;
-        }
-        const song = state.playlist[state.currentIndex];
-        const key = methods.getCacheKey(song);
-        if (favoriteKeys.has(key)) {
-            favoriteKeys.delete(key);
-            showInlineToast('已取消喜欢');
-        } else {
-            favoriteKeys.add(key);
-            showInlineToast('已加入喜欢');
-        }
-        saveFavorites();
-        renderUI();
-    };
-
-    // 底部左侧：随机播放切换；底部右侧：列表循环 / 单曲循环切换
-    shuffleBtn.onclick = () => {
-        if (state.mode === 2) {
-            methods.setMode(0);
-            showInlineToast('已切换为列表循环');
-        } else {
-            methods.setMode(2);
-            showInlineToast('已切换为随机播放');
-        }
-    };
-
-    repeatBtn.onclick = () => {
-        if (state.mode === 0) {
-            methods.setMode(1);
-            showInlineToast('已切换为单曲循环');
-        } else {
-            methods.setMode(0);
-            showInlineToast('已切换为列表循环');
-        }
-    };
+    // 迷你浮条 5 键绑定
+    miniModeBtn.onclick = () => methods.toggleMode();
+    miniPrevBtn.onclick = () => methods.prev();
+    miniPlayBtn.onclick = () => methods.togglePlay();
+    miniNextBtn.onclick = () => methods.next();
+    miniExpandBtn.onclick = () => openPanel(miniBar);
 
     lyricToggleBtn.onclick = function() {
         this.classList.toggle('active');
@@ -2044,8 +2185,10 @@ const WIDGET_ID = 'st-mbp-float-widget';
 
         if (state.isLoading) {
             playBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            miniPlayBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         } else {
             playBtn.innerHTML = state.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+            miniPlayBtn.innerHTML = state.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
         }
 
         if (state.isPlaying) {
@@ -2058,35 +2201,32 @@ const WIDGET_ID = 'st-mbp-float-widget';
             miniIcon.classList.remove('playing');
         }
 
-        // 播放模式按钮状态（随机 vs 列表循环/单曲循环）
-        shuffleBtn.classList.toggle('active', state.mode === 2);
-        repeatBtn.classList.toggle('active', state.mode === 0 || state.mode === 1);
-        if (state.mode === 1) {
-            repeatBtn.innerHTML = '<i class="fas fa-retweet"></i><span class="mbp-repeat-one">1</span>';
-            repeatBtn.title = '单曲循环（点击切回列表循环）';
-        } else {
-            repeatBtn.innerHTML = '<i class="fas fa-retweet"></i>';
-            repeatBtn.title = state.mode === 0 ? '列表循环（点击切换单曲循环）' : '切换到列表循环';
-        }
+        // 左侧单按钮循环切换三种播放模式（主面板与迷你浮条同步）
+        const modeIcons = [
+            '<i class="fas fa-retweet"></i>',
+            '<i class="fas fa-retweet"></i><span class="mbp-repeat-one">1</span>',
+            '<i class="fas fa-random"></i>'
+        ];
+        const modeTitles = ['列表循环', '单曲循环', '随机播放'];
+        const curModeIcon = modeIcons[state.mode] || modeIcons[0];
+        const curModeTitle = modeTitles[state.mode] || modeTitles[0];
+        modeBtn.innerHTML = curModeIcon;
+        modeBtn.title = curModeTitle;
+        miniModeBtn.innerHTML = curModeIcon;
+        miniModeBtn.title = `播放模式：${curModeTitle}`;
 
-        // 当前歌曲信息、封面与喜欢状态
+        // 当前歌曲信息与封面
         let nextTitleText = '暂无歌曲';
         let nextCoverUrl = '';
-        let isLiked = false;
 
         if (state.currentIndex >= 0 && state.playlist[state.currentIndex]) {
             const currentSong = state.playlist[state.currentIndex];
             nextTitleText = getDisplayStr(currentSong.name, currentSong.artist);
             nextCoverUrl = normalizeImageUrl(currentSong.pic || '');
-            isLiked = favoriteKeys.has(methods.getCacheKey(currentSong));
             if (!nextCoverUrl && !currentSong._picFetching && !currentSong._picTried) {
                 methods.ensureCover(currentSong);
             }
         }
-
-        favBtn.classList.toggle('liked', isLiked);
-        favBtn.innerHTML = isLiked ? '<i class="fas fa-heart"></i>' : '<i class="far fa-heart"></i>';
-        favBtn.title = isLiked ? '取消喜欢' : '喜欢';
 
         if (nextCoverUrl !== lastRenderedCover) {
             lastRenderedCover = nextCoverUrl;
@@ -2139,6 +2279,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             });
         }
 
+        syncCollapsedView();
         updateProgress();
     };
 
@@ -2271,10 +2412,12 @@ const WIDGET_ID = 'st-mbp-float-widget';
             isWidgetVisible = !isWidgetVisible;
             if (isWidgetVisible) {
                 ball.classList.remove('force-hide');
+                miniBar.classList.remove('force-hide');
                 panel.classList.remove('force-hide');
                 requestAnimationFrame(() => updateTitleScroll(false));
             } else {
                 ball.classList.add('force-hide');
+                miniBar.classList.add('force-hide');
                 panel.classList.add('force-hide');
             }
         });
