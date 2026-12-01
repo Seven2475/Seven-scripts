@@ -13,6 +13,11 @@ const WIDGET_ID = 'st-mbp-float-widget';
         TITLE_PAUSE_RATIO: 0.18
     };
 
+    const ICONS = {
+        PLAY: '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6.5,4 20,12 6.5,20"/></svg>',
+        PAUSE: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4" width="4.2" height="16"/><rect x="14.3" y="4" width="4.2" height="16"/></svg>'
+    };
+
     const STATES = {
         IDLE: 'IDLE',
         BALL_DRAGGING: 'BALL_DRAGGING',
@@ -471,7 +476,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             user-select: none;
         }
 
-        /* === 主控制行：左音量 | 中 上一首 + 圆框播放/暂停 + 下一首 | 右播放模式 === */
+        /* === 主控制行：左音量 | 中 上一首 + 无框播放/暂停 + 下一首 | 右播放模式 === */
         .mbp-controls-main {
             margin-top: 8px;
             display: grid;
@@ -482,7 +487,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 18px;
+            gap: 20px;
         }
         .mbp-btn {
             background: transparent;
@@ -509,16 +514,18 @@ const WIDGET_ID = 'st-mbp-float-widget';
         }
 
         .mbp-play-btn {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            border: 1.25px solid var(--mbp-ink);
-            font-size: 16px;
+            width: 34px;
+            height: 34px;
+            border: none;
             background: transparent;
             color: var(--mbp-ink);
+            font-size: 16px;
         }
-        .mbp-play-btn .fa-play {
-            margin-left: 2px;
+        .mbp-play-btn svg {
+            width: 21px;
+            height: 21px;
+            fill: currentColor;
+            display: block;
         }
 
         /* === 左侧音量弹出滑块 === */
@@ -847,7 +854,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
                 </div>
                 <div class="mbp-transport">
                     <button class="mbp-btn mbp-prev-btn" title="上一首"><i class="fas fa-step-backward"></i></button>
-                    <button class="mbp-btn mbp-play-btn" title="播放/暂停"><i class="fas fa-play"></i></button>
+                    <button class="mbp-btn mbp-play-btn" title="播放/暂停">${ICONS.PLAY}</button>
                     <button class="mbp-btn mbp-next-btn" title="下一首"><i class="fas fa-step-forward"></i></button>
                 </div>
                 <button class="mbp-btn mbp-mode-btn" title="切换播放模式"><i class="fas fa-retweet"></i></button>
@@ -1971,7 +1978,7 @@ const WIDGET_ID = 'st-mbp-float-widget';
         if (state.isLoading) {
             playBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         } else {
-            playBtn.innerHTML = state.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+            playBtn.innerHTML = state.isPlaying ? ICONS.PAUSE : ICONS.PLAY;
         }
 
         if (state.isPlaying) {
