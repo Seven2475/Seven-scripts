@@ -957,82 +957,102 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 26%, rgba(255, 255, 255, 0.10) 74%, rgba(255, 255, 255, 0.24) 100%);
         }
 
-        /* 沉浸式聊天背景：顶部状态栏与底部 Home 横条随壁纸明暗自适应 */
+        /* 沉浸式聊天背景：顶部状态栏与底部 Home 横条均保持完全透明，文字随壁纸明暗自适应 */
         .phone-screen.has-chat-bg .status-header {
-            backdrop-filter: blur(18px) saturate(160%);
-            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
         .phone-screen.has-chat-bg.chat-bg-on-dark .status-header {
-            background: rgba(15, 23, 42, 0.28);
+            background: transparent;
             color: #ffffff;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
         }
         .phone-screen.has-chat-bg.chat-bg-on-light .status-header {
-            background: rgba(255, 255, 255, 0.36);
+            background: transparent;
             color: #111827;
-            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45);
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6);
         }
         .phone-screen.has-chat-bg .home-bar-wrap {
-            backdrop-filter: blur(18px) saturate(160%);
-            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
         .phone-screen.has-chat-bg.chat-bg-on-dark .home-bar-wrap {
-            background: rgba(15, 23, 42, 0.32);
+            background: transparent;
         }
         .phone-screen.has-chat-bg.chat-bg-on-dark .home-bar-pill {
             background: #ffffff;
             opacity: 0.72;
         }
         .phone-screen.has-chat-bg.chat-bg-on-light .home-bar-wrap {
-            background: rgba(255, 255, 255, 0.44);
+            background: transparent;
         }
         .phone-screen.has-chat-bg.chat-bg-on-light .home-bar-pill {
             background: #111827;
             opacity: 0.42;
         }
 
-        /* 沉浸式聊天背景：Snapchat 聊天内页通透化与可读性增强 */
+        /* 沉浸式聊天背景：Snapchat 聊天内页顶部与底部保持一致的完全透明悬浮状态 */
         .phone-screen.has-chat-bg .snap-container {
             background: transparent;
         }
         .phone-screen.has-chat-bg .snap-header {
-            backdrop-filter: blur(18px) saturate(160%);
-            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            background: transparent;
+            border-bottom-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
         .phone-screen.has-chat-bg.chat-bg-on-dark .snap-header {
-            background: rgba(15, 23, 42, 0.28);
-            border-bottom-color: rgba(255, 255, 255, 0.16);
+            background: transparent;
+            border-bottom-color: transparent;
             color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
             --ios-text-primary: #ffffff;
-            --ios-text-secondary: rgba(255, 255, 255, 0.82);
-            --ios-text-muted: rgba(255, 255, 255, 0.72);
+            --ios-text-secondary: rgba(255, 255, 255, 0.86);
+            --ios-text-muted: rgba(255, 255, 255, 0.76);
             --ios-border: rgba(255, 255, 255, 0.24);
-            --ios-bg-primary: rgba(255, 255, 255, 0.16);
+            --ios-bg-primary: rgba(15, 23, 42, 0.36);
         }
         .phone-screen.has-chat-bg.chat-bg-on-light .snap-header {
-            background: rgba(255, 255, 255, 0.36);
-            border-bottom-color: rgba(17, 24, 39, 0.12);
+            background: transparent;
+            border-bottom-color: transparent;
             color: #111827;
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6);
             --ios-text-primary: #111827;
-            --ios-text-secondary: rgba(17, 24, 39, 0.72);
-            --ios-text-muted: rgba(17, 24, 39, 0.56);
+            --ios-text-secondary: rgba(17, 24, 39, 0.78);
+            --ios-text-muted: rgba(17, 24, 39, 0.62);
             --ios-border: rgba(17, 24, 39, 0.16);
-            --ios-bg-primary: rgba(255, 255, 255, 0.58);
+            --ios-bg-primary: rgba(255, 255, 255, 0.56);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-container .snap-camera-btn {
+            background: rgba(15, 23, 42, 0.42);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-container .snap-camera-btn {
+            background: rgba(255, 255, 255, 0.62);
+            color: #111827;
+            border-color: rgba(17, 24, 39, 0.14);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
         .phone-screen.has-chat-bg .snap-msg-card {
-            background: rgba(255, 255, 255, 0.84);
-            backdrop-filter: blur(12px) saturate(140%);
-            -webkit-backdrop-filter: blur(12px) saturate(140%);
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(12px) saturate(145%);
+            -webkit-backdrop-filter: blur(12px) saturate(145%);
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
         }
         .phone-screen.has-chat-bg .snap-msg-card.is-me {
-            background: linear-gradient(135deg, rgba(255, 242, 245, 0.88), rgba(246, 240, 255, 0.88));
+            background: linear-gradient(135deg, rgba(255, 242, 245, 0.76), rgba(246, 240, 255, 0.76));
         }
         .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-msg-card {
-            background: rgba(24, 24, 30, 0.82);
+            background: rgba(20, 22, 28, 0.70);
         }
         .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-msg-card.is-me {
-            background: linear-gradient(135deg, rgba(64, 24, 36, 0.86), rgba(45, 28, 66, 0.86));
+            background: linear-gradient(135deg, rgba(64, 24, 36, 0.74), rgba(45, 28, 66, 0.74));
         }
         .phone-screen.has-chat-bg .snap-sys-notice {
             background: rgba(15, 23, 42, 0.52);
@@ -1041,22 +1061,63 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
         }
-        .phone-screen.has-chat-bg .bottom-composer,
+        .phone-screen.has-chat-bg .snap-container .bottom-composer {
+            background: transparent;
+            border-top-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
         .phone-screen.has-chat-bg .snap-compose-sheet,
         .phone-screen.has-chat-bg .snap-select-bar {
-            background: rgba(255, 255, 255, 0.72);
             backdrop-filter: blur(18px) saturate(160%);
             -webkit-backdrop-filter: blur(18px) saturate(160%);
-            border-top-color: rgba(255, 255, 255, 0.32);
         }
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .bottom-composer,
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-compose-sheet,
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-select-bar {
-            background: rgba(20, 22, 28, 0.72);
-            border-top-color: rgba(255, 255, 255, 0.12);
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-compose-sheet,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-select-bar {
+            background: rgba(15, 23, 42, 0.32);
+            border-top-color: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            --ios-text-primary: #ffffff;
+            --ios-text-secondary: rgba(255, 255, 255, 0.8);
+            --ios-border: rgba(255, 255, 255, 0.22);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-compose-sheet,
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-select-bar {
+            background: rgba(255, 255, 255, 0.42);
+            border-top-color: rgba(17, 24, 39, 0.12);
+            color: #111827;
+            --ios-text-primary: #111827;
+            --ios-text-secondary: rgba(17, 24, 39, 0.72);
+            --ios-border: rgba(17, 24, 39, 0.15);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-container .composer-input,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-compose-sheet .modal-input {
+            background: rgba(15, 23, 42, 0.30);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-container .composer-input::placeholder,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-compose-sheet .modal-input::placeholder {
+            color: rgba(255, 255, 255, 0.72);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-container .composer-input,
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-compose-sheet .modal-input {
+            background: rgba(255, 255, 255, 0.40);
+            border-color: rgba(17, 24, 39, 0.16);
+            color: #111827;
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.58);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-container .composer-input::placeholder,
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-compose-sheet .modal-input::placeholder {
+            color: rgba(17, 24, 39, 0.56);
         }
 
-        /* 沉浸式聊天背景：Telegram 群聊内页通透化与顶栏自适应 */
+        /* 沉浸式聊天背景：Telegram 群聊内页顶部与底部保持一致的完全透明悬浮状态 */
         .phone-screen.has-chat-bg .tg-container,
         .phone-screen.has-chat-bg .tg-chat-stage {
             background: transparent;
@@ -1064,44 +1125,159 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .phone-screen.has-chat-bg .tg-chat-stage::before {
             opacity: 0;
         }
-        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-header,
+        .phone-screen.has-chat-bg .tg-header {
+            background: transparent;
+            border-bottom-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-header {
+            background: transparent;
+            border-bottom-color: transparent;
+            color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+            --ios-text-primary: #ffffff;
+            --ios-text-secondary: rgba(255, 255, 255, 0.86);
+            --ios-text-muted: rgba(255, 255, 255, 0.76);
+            --tg-blue: #ffffff;
+            --tg-icon-muted: rgba(255, 255, 255, 0.86);
+            --tg-bar-border: transparent;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-header {
+            background: transparent;
+            border-bottom-color: transparent;
+            color: #111827;
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6);
+            --ios-text-primary: #111827;
+            --ios-text-secondary: rgba(17, 24, 39, 0.78);
+            --ios-text-muted: rgba(17, 24, 39, 0.62);
+            --tg-blue: #007aff;
+            --tg-icon-muted: rgba(17, 24, 39, 0.72);
+            --tg-bar-border: transparent;
+        }
         .phone-screen.has-chat-bg.chat-bg-on-dark .tg-announce-bar {
             background: rgba(15, 23, 42, 0.28);
-            border-bottom-color: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.2);
             color: #ffffff;
             --ios-text-primary: #ffffff;
-            --ios-text-secondary: rgba(255, 255, 255, 0.82);
-            --ios-text-muted: rgba(255, 255, 255, 0.72);
-            --tg-blue: #ffffff;
-            --tg-icon-muted: rgba(255, 255, 255, 0.82);
-            --tg-bar-border: rgba(255, 255, 255, 0.16);
+            --ios-text-secondary: rgba(255, 255, 255, 0.84);
+            --tg-blue: #7dd3fc;
+            --tg-icon-muted: rgba(255, 255, 255, 0.8);
         }
-        .phone-screen.has-chat-bg.chat-bg-on-light .tg-header,
         .phone-screen.has-chat-bg.chat-bg-on-light .tg-announce-bar {
-            background: rgba(255, 255, 255, 0.36);
-            border-bottom-color: rgba(17, 24, 39, 0.12);
+            background: rgba(255, 255, 255, 0.42);
+            border-color: rgba(17, 24, 39, 0.14);
+            color: #111827;
+            --ios-text-primary: #111827;
+            --ios-text-secondary: rgba(17, 24, 39, 0.74);
+            --tg-blue: #007aff;
+            --tg-icon-muted: rgba(17, 24, 39, 0.68);
+        }
+        .phone-screen.has-chat-bg .tg-composer {
+            background: transparent;
+            border-top-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-reply-preview-bar,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-compose-drawer {
+            background: rgba(15, 23, 42, 0.32);
+            border-top-color: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            --ios-text-primary: #ffffff;
+            --ios-text-secondary: rgba(255, 255, 255, 0.8);
+            --ios-text-muted: rgba(255, 255, 255, 0.72);
+            --ios-border: rgba(255, 255, 255, 0.22);
+            --tg-blue: #7dd3fc;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-reply-preview-bar,
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-compose-drawer {
+            background: rgba(255, 255, 255, 0.42);
+            border-top-color: rgba(17, 24, 39, 0.12);
             color: #111827;
             --ios-text-primary: #111827;
             --ios-text-secondary: rgba(17, 24, 39, 0.72);
             --ios-text-muted: rgba(17, 24, 39, 0.56);
+            --ios-border: rgba(17, 24, 39, 0.15);
             --tg-blue: #007aff;
-            --tg-icon-muted: rgba(17, 24, 39, 0.68);
-            --tg-bar-border: rgba(17, 24, 39, 0.12);
         }
-        .phone-screen.has-chat-bg .tg-composer,
-        .phone-screen.has-chat-bg .tg-reply-preview-bar,
-        .phone-screen.has-chat-bg .tg-compose-drawer {
-            background: rgba(255, 255, 255, 0.72);
-            border-top-color: rgba(255, 255, 255, 0.3);
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-input-pill,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-compose-drawer .modal-input {
+            background: rgba(15, 23, 42, 0.30);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-composer,
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-reply-preview-bar,
-        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-compose-drawer {
-            background: rgba(20, 28, 38, 0.74);
-            border-top-color: rgba(255, 255, 255, 0.12);
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-input-field {
+            color: #ffffff;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-input-field::placeholder,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-compose-drawer .modal-input::placeholder {
+            color: rgba(255, 255, 255, 0.72);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-mic-inline-btn {
+            color: rgba(255, 255, 255, 0.86);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-attach-btn {
+            background: rgba(15, 23, 42, 0.48);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-input-pill,
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-compose-drawer .modal-input {
+            background: rgba(255, 255, 255, 0.40);
+            border-color: rgba(17, 24, 39, 0.16);
+            color: #111827;
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.58);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-input-field {
+            color: #111827;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-input-field::placeholder,
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-compose-drawer .modal-input::placeholder {
+            color: rgba(17, 24, 39, 0.56);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-mic-inline-btn {
+            color: rgba(17, 24, 39, 0.72);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-attach-btn {
+            background: rgba(255, 255, 255, 0.68);
+            color: #111827;
+            border: 1px solid rgba(17, 24, 39, 0.14);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
         .phone-screen.has-chat-bg .tg-bubble {
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+            backdrop-filter: blur(12px) saturate(140%);
+            -webkit-backdrop-filter: blur(12px) saturate(140%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+        }
+        .phone-screen.has-chat-bg .tg-msg-row.is-other .tg-bubble {
+            background: rgba(255, 255, 255, 0.76);
+            border-color: rgba(255, 255, 255, 0.42);
+            margin-left: 0;
+        }
+        .phone-screen.has-chat-bg .tg-msg-row.is-me .tg-bubble {
+            background: linear-gradient(180deg, rgba(239, 253, 222, 0.80) 0%, rgba(225, 248, 203, 0.78) 100%);
+            border-color: rgba(79, 174, 78, 0.24);
+            margin-right: 0;
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-msg-row.is-other .tg-bubble {
+            background: rgba(24, 37, 51, 0.74);
+            border-color: rgba(255, 255, 255, 0.10);
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-msg-row.is-me .tg-bubble {
+            background: linear-gradient(180deg, rgba(47, 91, 135, 0.78) 0%, rgba(43, 82, 120, 0.76) 100%);
+            border-color: rgba(120, 185, 240, 0.22);
+        }
+        .phone-screen.has-chat-bg .tg-msg-row .tg-bubble::after {
+            display: none;
         }
 
         /* 聊天背景设置弹窗预览卡片 */
@@ -1216,6 +1392,35 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .phone-screen.in-tg .status-header {
             background: var(--tg-bar-bg);
             color: var(--ios-text-primary);
+        }
+        /* Telegram 与 Snapchat 聊天内页：默认状态下顶部状态栏与底部 Home 条同样透明无断层 */
+        .phone-screen.in-tg-chat {
+            background: var(--tg-chat-bg);
+        }
+        .phone-screen.in-tg-chat::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: var(--tg-chat-pattern-opacity);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='%232e5b49' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 24l18-7-6 18-4-7-8-4z'/%3E%3Ccircle cx='86' cy='22' r='7'/%3E%3Cpath d='M82 22h8M86 18v8'/%3E%3Cpath d='M48 56c0-5 4-9 9-9s9 4 9 9-4 9-9 9h-9v-9z'/%3E%3Cpath d='M18 88c0-6 5-10 11-10 4 0 8 2 9 6 3 0 6 3 6 6s-3 6-6 6H23c-3 0-5-3-5-8z'/%3E%3Cpath d='M86 78l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1 4-8z'/%3E%3Ccircle cx='56' cy='18' r='2.5'/%3E%3Ccircle cx='104' cy='54' r='2.5'/%3E%3Ccircle cx='62' cy='102' r='2.5'/%3E%3C/svg%3E");
+            background-size: 120px 120px;
+            z-index: 0;
+        }
+        .phone-shell.theme-dark .phone-screen.in-tg-chat::before {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='%236fa8dc' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 24l18-7-6 18-4-7-8-4z'/%3E%3Ccircle cx='86' cy='22' r='7'/%3E%3Cpath d='M82 22h8M86 18v8'/%3E%3Cpath d='M48 56c0-5 4-9 9-9s9 4 9 9-4 9-9 9h-9v-9z'/%3E%3Cpath d='M18 88c0-6 5-10 11-10 4 0 8 2 9 6 3 0 6 3 6 6s-3 6-6 6H23c-3 0-5-3-5-8z'/%3E%3Cpath d='M86 78l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1 4-8z'/%3E%3Ccircle cx='56' cy='18' r='2.5'/%3E%3Ccircle cx='104' cy='54' r='2.5'/%3E%3Ccircle cx='62' cy='102' r='2.5'/%3E%3C/svg%3E");
+        }
+        .phone-screen.in-tg-chat.has-chat-bg::before {
+            opacity: 0;
+        }
+        .phone-screen.in-snap-chat {
+            background: var(--ios-bg-secondary);
+        }
+        .phone-screen.in-tg-chat .status-header,
+        .phone-screen.in-snap-chat .status-header {
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
         .status-time {   
             font-size: 14px;
@@ -1334,6 +1539,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .phone-screen.in-tg .home-bar-wrap {
             background: var(--tg-bar-bg);
+        }
+        .phone-screen.in-tg-chat .home-bar-wrap,
+        .phone-screen.in-snap-chat .home-bar-wrap {
+            background: transparent;
         }
         .home-bar-pill {    
             width: 120px;    
@@ -2415,6 +2624,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             justify-content: space-between;
             flex-shrink: 0;
         }
+        .snap-container.is-chat {
+            background: transparent;
+        }
+        .snap-container.is-chat .snap-header {
+            background: transparent;
+            border-bottom-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
         .snap-title-row {
             display: flex;
             align-items: center;
@@ -2560,40 +2778,42 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
         /* Snapchat 聊天内页 (现代左侧彩条风格) */
         .snap-chat-feed {
-            padding: 12px 14px;
+            padding: 8px 12px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 7px;
         }
-        .snap-msg-card {  
-            padding: 6px 10px;   
-            border-left: 3px solid var(--snap-blue);   
-            background: var(--ios-bg-primary);   
-            border-radius: 0 10px 10px 0;   
+        .snap-msg-card {
+            padding: 5px 9px;
+            border-left: 2.5px solid var(--snap-blue);
+            background: var(--ios-bg-primary);
+            border-radius: 0 10px 10px 0;
             position: relative;
-            max-width: 92%;
+            width: fit-content;
+            min-width: 104px;
+            max-width: 78%;
             align-self: flex-start;
-            width: 100%;
         }
-        .snap-msg-card.is-me {  
+        .snap-msg-card.is-me {
             border-left: none;
-            border-right: 3px solid var(--snap-red); 
+            border-right: 2.5px solid var(--snap-red);
             border-radius: 10px 0 0 10px;
             background: linear-gradient(135deg, rgba(242, 60, 87, 0.1), rgba(155, 81, 224, 0.08));
             align-self: flex-end;
         }
-        .snap-msg-top { 
+        .snap-msg-top {
             display: flex;
-            align-items: center;    
-            justify-content: space-between;    
-            margin-bottom: 3px; 
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 2px;
         }
-        .snap-sender-label {    
-            font-size: 11px;
-            font-weight: 800;    
-            letter-spacing: 0.4px;    
-            text-transform: uppercase;  
-            color: var(--snap-blue);   
+        .snap-sender-label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
+            color: var(--snap-blue);
         }
         .snap-msg-card.is-me .snap-sender-label {   
             color: var(--snap-red);
@@ -2640,29 +2860,30 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             border-color: var(--accent-red);
         }
         .snap-msg-body {
-            font-size: 13.5px;
-            line-height: 1.45;
+            font-size: 12.5px;
+            line-height: 1.4;
             word-break: break-word;
         }
         .snap-photo-box {
-            margin-top: 4px;
-            padding: 12px;
+            margin-top: 3px;
+            padding: 9px 10px;
             border-radius: 10px;
             background: linear-gradient(135deg, rgba(155, 81, 224, 0.14), rgba(14, 173, 255, 0.14));
             border: 1px solid rgba(155, 81, 224, 0.3);
-            font-size: 12.5px;
-            line-height: 1.5;
+            font-size: 11.5px;
+            line-height: 1.44;
         }
         /* Snapchat Voice Note 语音条样式 */
         .snap-voice-box {
-            margin-top: 4px;
-            padding: 8px 10px;
-            border-radius: 12px;
+            margin-top: 3px;
+            padding: 6px 8px;
+            border-radius: 10px;
             background: var(--ios-bg-secondary);
             border: 1px solid var(--ios-border);
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: 5px;
+            min-width: 176px;
         }
         .snap-msg-card.is-me .snap-voice-box {
             background: rgba(242, 60, 87, 0.08);
@@ -2671,11 +2892,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .snap-voice-controls {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
         .snap-voice-play-btn {
-            width: 30px;
-            height: 30px;
+            width: 26px;
+            height: 26px;
             border-radius: 50%;
             border: none;
             background: var(--snap-blue);
@@ -2683,7 +2904,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 11px;
+            font-size: 10px;
             cursor: pointer;
             flex-shrink: 0;
             transition: var(--transition-base);
@@ -2701,10 +2922,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .snap-voice-wave {
             flex: 1;
             min-width: 0;
-            height: 24px;
+            height: 20px;
             display: flex;
             align-items: center;
-            gap: 2.5px;
+            gap: 2px;
             cursor: pointer;
         }
         .snap-voice-bar {
@@ -2799,8 +3020,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             color: var(--snap-red);
         }
         .snap-voice-text {
-            font-size: 12.5px;
-            line-height: 1.48;
+            font-size: 11.5px;
+            line-height: 1.4;
             color: var(--ios-text-primary);
             word-break: break-word;
         }
@@ -2818,11 +3039,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .snap-sys-notice {
             align-self: center;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 600;
             color: var(--ios-text-secondary);
             background: var(--ios-bg-primary);
-            padding: 4px 12px;
+            padding: 3px 10px;
             border-radius: 999px;
             border: 1px solid var(--ios-border);
         }
@@ -3410,6 +3631,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             gap: 8px;
             flex-shrink: 0;
         }
+        .snap-container .bottom-composer {
+            background: transparent;
+            border-top-color: transparent;
+        }
         .composer-input {
             flex: 1;
             min-width: 0;
@@ -3420,6 +3645,23 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             color: var(--ios-text-primary);
             font-size: 13px;
             outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .snap-container .composer-input {
+            background: rgba(242, 242, 247, 0.56);
+            backdrop-filter: blur(16px) saturate(160%);
+            -webkit-backdrop-filter: blur(16px) saturate(160%);
+            border-color: rgba(17, 24, 39, 0.12);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+        }
+        .phone-shell.theme-dark .snap-container .composer-input {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .snap-container .composer-input:focus {
+            border-color: var(--snap-blue);
+            box-shadow: 0 0 0 2px rgba(14, 173, 255, 0.16);
         }
         .composer-send-btn {
             padding: 7px 14px;
@@ -4059,23 +4301,47 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             background: var(--ios-text-muted);
             opacity: 0.72;
         }
-        /* 仿 Telegram 置顶消息横幅 */
+        /* Telegram 群聊内页：容器、顶栏与聊天底纹融为一体，顶栏保持与底栏一致的完全透明 */
+        .tg-container.is-chat {
+            background: transparent;
+        }
+        .tg-container.is-chat .tg-header {
+            background: transparent;
+            border-bottom-color: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .tg-container.is-chat .tg-chat-stage {
+            background: transparent;
+        }
+        .tg-container.is-chat .tg-chat-stage::before {
+            opacity: 0;
+        }
+        /* 仿 Telegram 置顶消息横幅（聊天内页以悬浮轻透毛玻璃胶囊呈现，与底部输入框呼应） */
         .tg-announce-bar {
-            padding: 6px 12px;
-            background: var(--tg-bar-glass);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border-bottom: 1px solid var(--tg-bar-border);
+            margin: 2px 10px 4px;
+            padding: 6px 11px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.46);
+            backdrop-filter: blur(16px) saturate(160%);
+            -webkit-backdrop-filter: blur(16px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.56);
+            box-shadow: 0 2px 8px rgba(15, 35, 52, 0.06);
             display: flex;
             align-items: center;
             gap: 9px;
             cursor: pointer;
             flex-shrink: 0;
             z-index: 15;
-            transition: background 0.18s ease;
+            transition: background 0.18s ease, transform 0.18s ease;
+        }
+        .phone-shell.theme-dark .tg-announce-bar {
+            background: rgba(23, 33, 43, 0.5);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
         }
         .tg-announce-bar:hover {
-            background: var(--tg-list-hover);
+            filter: brightness(1.03);
         }
         .tg-pin-indicator {
             width: 2.5px;
@@ -4137,49 +4403,49 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             position: relative;
             z-index: 1;
             flex: 1;
-            padding: 10px 10px 12px;
+            padding: 8px 9px 10px;
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: 5px;
         }
         .tg-sys-pill {
             align-self: center;
-            padding: 3px 11px;
+            padding: 2px 9px;
             border-radius: 999px;
             background: var(--tg-sys-bg);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             color: var(--tg-sys-text);
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 600;
             text-align: center;
-            max-width: 86%;
+            max-width: 84%;
             word-break: break-word;
-            margin: 3px 0;
+            margin: 2px 0;
         }
         .tg-new-divider {
             align-self: stretch;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 4px 0;
+            margin: 3px 0;
             user-select: none;
         }
         .tg-new-divider-pill {
-            padding: 3px 12px;
+            padding: 2px 10px;
             border-radius: 999px;
             background: var(--tg-sys-bg);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             color: var(--tg-sys-text);
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.2px;
         }
         .tg-msg-row {
             display: flex;
             align-items: flex-end;
-            gap: 6px;
+            gap: 5px;
             width: 100%;
         }
         .tg-msg-row.is-me {
@@ -4190,17 +4456,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             padding-left: 2px;
         }
         .tg-msg-row .tg-mini-ava {
-            width: 28px;
-            height: 28px;
-            font-size: 10.5px;
+            width: 24px;
+            height: 24px;
+            font-size: 9.5px;
             border: none;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
         }
         .tg-bubble {
-            max-width: 82%;
-            min-width: 72px;
-            padding: 7px 10px 5px;
-            border-radius: 17px;
+            max-width: 74%;
+            min-width: 60px;
+            padding: 5px 9px 4px;
+            border-radius: 14px;
             box-shadow: var(--tg-bubble-shadow);
             word-break: break-word;
             position: relative;
@@ -4251,9 +4517,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             margin-bottom: 2px;
         }
         .tg-sender-name {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
-            line-height: 1.25;
+            line-height: 1.2;
             cursor: pointer;
             transition: opacity 0.16s ease;
         }
@@ -4261,13 +4527,13 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             opacity: 0.78;
         }
         .tg-reply-quote {
-            border-left: 2.5px solid var(--tg-blue);
+            border-left: 2px solid var(--tg-blue);
             background: rgba(42, 171, 238, 0.11);
             border-radius: 6px;
-            padding: 4px 8px;
-            margin-bottom: 5px;
-            font-size: 11px;
-            line-height: 1.32;
+            padding: 3px 7px;
+            margin-bottom: 3px;
+            font-size: 10.5px;
+            line-height: 1.28;
             color: var(--ios-text-secondary);
         }
         .tg-msg-row.is-me .tg-reply-quote {
@@ -4284,45 +4550,45 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             color: var(--tg-bubble-me-accent);
         }
         .tg-msg-text {
-            font-size: 13.5px;
-            line-height: 1.44;
+            font-size: 12.5px;
+            line-height: 1.38;
             white-space: pre-wrap;
         }
         .tg-photo-card {
             margin-top: 2px;
-            padding: 11px 12px;
-            border-radius: 12px;
+            padding: 8px 10px;
+            border-radius: 10px;
             background: linear-gradient(135deg, rgba(42, 171, 238, 0.15), rgba(59, 130, 246, 0.12));
             border: 1px solid rgba(42, 171, 238, 0.28);
-            font-size: 12.5px;
-            line-height: 1.5;
+            font-size: 11.5px;
+            line-height: 1.44;
             position: relative;
         }
         .tg-photo-badge {
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 700;
             color: var(--tg-blue);
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
         /* Telegram 语音气泡组件（波形 + 未听点 + 倍速 + →A 语音转文字，区分己方绿/对方蓝） */
         .tg-voice-box {
             display: flex;
             flex-direction: column;
-            gap: 6px;
-            min-width: 196px;
-            margin-top: 2px;
+            gap: 4px;
+            min-width: 170px;
+            margin-top: 1px;
         }
         .tg-voice-top {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
         .tg-voice-play-btn {
-            width: 38px;
-            height: 38px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
             border: none;
             background: var(--tg-blue);
@@ -4330,7 +4596,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 13px;
+            font-size: 11px;
             cursor: pointer;
             flex-shrink: 0;
             box-shadow: 0 2px 6px rgba(42, 171, 238, 0.28);
@@ -4352,10 +4618,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
         .tg-voice-wave {
-            height: 22px;
+            height: 18px;
             display: flex;
             align-items: center;
             gap: 2px;
@@ -4483,8 +4749,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             color: var(--tg-bubble-me-accent);
         }
         .tg-voice-text {
-            font-size: 12.5px;
-            line-height: 1.46;
+            font-size: 11.5px;
+            line-height: 1.4;
             word-break: break-word;
             white-space: pre-wrap;
         }
@@ -4493,8 +4759,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             align-items: center;
             justify-content: flex-end;
             gap: 5px;
-            margin-top: 3px;
-            font-size: 10px;
+            margin-top: 2px;
+            font-size: 9.5px;
             line-height: 1;
             color: var(--tg-bubble-other-meta);
         }
@@ -4528,16 +4794,21 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         /* 仿 iOS Telegram 底部输入栏与回复条 */
         .tg-reply-preview-bar {
+            position: relative;
+            z-index: 2;
             padding: 7px 12px;
-            background: var(--tg-bar-glass);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            background: rgba(255, 255, 255, 0.56);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
             border-top: 1px solid var(--tg-bar-border);
             display: flex;
             align-items: center;
             gap: 9px;
             font-size: 11.5px;
             flex-shrink: 0;
+        }
+        .phone-shell.theme-dark .tg-reply-preview-bar {
+            background: rgba(23, 33, 43, 0.58);
         }
         .tg-reply-preview-icon {
             color: var(--tg-blue);
@@ -4552,35 +4823,45 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             flex-shrink: 0;
         }
         .tg-composer {
+            position: relative;
+            z-index: 2;
             padding: 7px 10px;
-            background: var(--tg-bar-glass);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-top: 1px solid var(--tg-bar-border);
+            background: transparent;
+            border-top: 1px solid transparent;
             display: flex;
             align-items: center;
             gap: 7px;
             flex-shrink: 0;
         }
+        .tg-chat-stage .snap-select-bar {
+            position: relative;
+            z-index: 2;
+        }
         .tg-attach-btn {
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            border: none;
-            background: transparent;
+            border: 1px solid var(--tg-input-pill-border);
+            background: rgba(255, 255, 255, 0.72);
             color: var(--tg-icon-muted);
-            font-size: 17px;
+            font-size: 16px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             flex-shrink: 0;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             transition: var(--transition-base);
+        }
+        .phone-shell.theme-dark .tg-attach-btn {
+            background: rgba(23, 33, 43, 0.78);
         }
         .tg-attach-btn:hover,
         .tg-attach-btn.active {
             color: var(--tg-blue);
-            background: rgba(42, 171, 238, 0.12);
+            border-color: var(--tg-blue);
+            background: rgba(42, 171, 238, 0.16);
         }
         .tg-attach-btn:active {
             transform: scale(0.9);
@@ -4593,9 +4874,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             gap: 4px;
             padding: 3px 5px 3px 13px;
             border-radius: 999px;
-            background: var(--tg-input-pill-bg);
-            border: 1px solid var(--tg-input-pill-border);
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            background: rgba(255, 255, 255, 0.56);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            box-shadow: 0 2px 10px rgba(15, 35, 52, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .phone-shell.theme-dark .tg-input-pill {
+            background: rgba(23, 33, 43, 0.52);
+            border-color: rgba(255, 255, 255, 0.16);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         }
         .tg-input-pill:focus-within {
             border-color: var(--tg-blue);
@@ -4664,13 +4953,20 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             transform: scale(0.9);
         }
         .tg-compose-drawer {
+            position: relative;
+            z-index: 2;
             padding: 10px 12px;
-            background: var(--tg-bar-bg);
+            background: rgba(255, 255, 255, 0.58);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
             border-top: 1px solid var(--tg-bar-border);
             display: flex;
             flex-direction: column;
             gap: 7px;
             flex-shrink: 0;
+        }
+        .phone-shell.theme-dark .tg-compose-drawer {
+            background: rgba(23, 33, 43, 0.62);
         }
         .tg-member-chips {
             display: flex;
@@ -4911,10 +5207,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .gen-img-slot.is-snap .gen-img-text-wrap,
         .gen-img-slot.is-tg .gen-img-text-wrap {
-            padding: 12px;
+            padding: 8px 10px;
             text-align: left;
-            font-size: 12.5px;
-            line-height: 1.5;
+            font-size: 11.5px;
+            line-height: 1.42;
         }
         .gen-img-slot.is-tinder .gen-img-text-wrap {
             padding: 22px 14px 16px;
@@ -4954,7 +5250,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .gen-img-slot.is-snap .gen-img-picture,
         .gen-img-slot.is-tg .gen-img-picture {
-            max-height: 260px;
+            max-height: 200px;
         }
         .gen-img-toolbar {
             position: absolute;
@@ -7413,10 +7709,14 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         } catch (e) {}
         const screenEl = shadow.getElementById('phone-screen');  
         if (screenEl) {
+            const inSnapChat = uiState.currentApp === 'snap' && Boolean(uiState.snapActiveThread && runtimeDB.snapThreads[uiState.snapActiveThread]);
+            const inTgChat = uiState.currentApp === 'tg' && Boolean(uiState.tgActiveGroupId && runtimeDB.tgGroups[uiState.tgActiveGroupId]);
             screenEl.classList.toggle('on-home', uiState.currentApp === 'home');  
             screenEl.classList.toggle('in-anon', uiState.currentApp === 'ig' && uiState.igMode === 'anon');
             screenEl.classList.toggle('in-call', uiState.currentApp === 'phone' && Boolean(uiState.phoneActiveTarget));
             screenEl.classList.toggle('in-tg', uiState.currentApp === 'tg');
+            screenEl.classList.toggle('in-snap-chat', inSnapChat);
+            screenEl.classList.toggle('in-tg-chat', inTgChat);
         }
         updateChatBackgroundLayer();
     };
@@ -10489,7 +10789,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         ` : '';    
 
         viewport.innerHTML = `
-            <div class="snap-container" style="position:relative;">
+            <div class="snap-container is-chat" style="position:relative;">
                 <div class="snap-header">
                     <div class="snap-title-row">
                         <i class="fas fa-chevron-left" id="snap-back-list" style="cursor:pointer;font-size:15px;margin-right:4px;"></i>
@@ -11747,7 +12047,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         const pinnedNoticeText = headerNoticeMeta.noticeBody || (headerNoticeMeta.statusPrefix ? '' : (grp.announcement || ''));
 
         viewport.innerHTML = `
-            <div class="tg-container">
+            <div class="tg-container is-chat">
                 <div class="tg-header is-chat-nav">
                     <button class="tg-back-btn" id="tg-back-list" title="返回群列表" aria-label="返回群列表">
                         <i class="fas fa-chevron-left"></i>
@@ -11783,68 +12083,68 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                     <div class="scroll-y tg-chat-area" id="tg-chat-scroll">
                         ${msgsHtml}
                     </div>
-                </div>
 
-                ${inSelect ? `
-                    <div class="snap-select-bar">
-                        <button class="modal-btn cancel" id="tg-sel-cancel">取消</button>
-                        <button class="modal-btn cancel" id="tg-sel-all">${selectedCount === allMsgIds.length && allMsgIds.length > 0 ? '取消全选' : '全选'}</button>
-                        <button class="modal-btn danger" id="tg-sel-delete" ${selectedCount === 0 ? 'disabled' : ''}>删除选中 (${selectedCount})</button>
-                    </div>
-                ` : `
-                    ${uiState.tgReplyTarget ? `
-                        <div class="tg-reply-preview-bar">
-                            <i class="fas fa-reply tg-reply-preview-icon"></i>
-                            <span class="tg-reply-preview-line"></span>
-                            <div style="flex:1;min-width:0;">
-                                <div style="font-weight:700;color:var(--tg-blue);font-size:11px;">Reply to ${uiState.tgReplyTarget.sender}</div>
-                                <div style="font-size:11px;color:var(--ios-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uiState.tgReplyTarget.content}</div>
-                            </div>
-                            <i class="fas fa-xmark" id="tg-cancel-reply" style="cursor:pointer;color:var(--ios-text-muted);padding:4px;"></i>
+                    ${inSelect ? `
+                        <div class="snap-select-bar">
+                            <button class="modal-btn cancel" id="tg-sel-cancel">取消</button>
+                            <button class="modal-btn cancel" id="tg-sel-all">${selectedCount === allMsgIds.length && allMsgIds.length > 0 ? '取消全选' : '全选'}</button>
+                            <button class="modal-btn danger" id="tg-sel-delete" ${selectedCount === 0 ? 'disabled' : ''}>删除选中 (${selectedCount})</button>
                         </div>
-                    ` : ''}
-                    ${uiState.tgPhotoComposeOpen ? `
-                        <div class="tg-compose-drawer">
-                            <div class="snap-compose-header" style="color:var(--tg-blue);">
-                                <span><i class="fas fa-paperclip"></i> 发送群聊图片描述</span>
-                                <span id="tg-close-photo-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
+                    ` : `
+                        ${uiState.tgReplyTarget ? `
+                            <div class="tg-reply-preview-bar">
+                                <i class="fas fa-reply tg-reply-preview-icon"></i>
+                                <span class="tg-reply-preview-line"></span>
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-weight:700;color:var(--tg-blue);font-size:11px;">Reply to ${uiState.tgReplyTarget.sender}</div>
+                                    <div style="font-size:11px;color:var(--ios-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uiState.tgReplyTarget.content}</div>
+                                </div>
+                                <i class="fas fa-xmark" id="tg-cancel-reply" style="cursor:pointer;color:var(--ios-text-muted);padding:4px;"></i>
                             </div>
-                            <input class="modal-input" id="tg-photo-desc-input" placeholder="描述图片画面（如：刚点的冰美式与窗外雨景）...">
-                            <div style="display:flex;gap:6px;align-items:center;">
-                                <input class="modal-input" id="tg-photo-caption-input" placeholder="附带配文（选填）..." style="flex:1;">
-                                <button class="composer-send-btn" id="tg-photo-submit-btn" style="background:var(--tg-blue);flex-shrink:0;padding:8px 14px;">发送图片</button>
+                        ` : ''}
+                        ${uiState.tgPhotoComposeOpen ? `
+                            <div class="tg-compose-drawer">
+                                <div class="snap-compose-header" style="color:var(--tg-blue);">
+                                    <span><i class="fas fa-paperclip"></i> 发送群聊图片描述</span>
+                                    <span id="tg-close-photo-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
+                                </div>
+                                <input class="modal-input" id="tg-photo-desc-input" placeholder="描述图片画面（如：刚点的冰美式与窗外雨景）...">
+                                <div style="display:flex;gap:6px;align-items:center;">
+                                    <input class="modal-input" id="tg-photo-caption-input" placeholder="附带配文（选填）..." style="flex:1;">
+                                    <button class="composer-send-btn" id="tg-photo-submit-btn" style="background:var(--tg-blue);flex-shrink:0;padding:8px 14px;">发送图片</button>
+                                </div>
                             </div>
-                        </div>
-                    ` : ''}
-                    ${uiState.tgVoiceComposeOpen ? `
-                        <div class="tg-compose-drawer">
-                            <div class="snap-compose-header" style="color:var(--tg-blue);">
-                                <span style="display:inline-flex;align-items:center;gap:6px;"><span class="voice-rec-dot"></span> 录制 Telegram 群语音消息</span>
-                                <span id="tg-close-voice-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
+                        ` : ''}
+                        ${uiState.tgVoiceComposeOpen ? `
+                            <div class="tg-compose-drawer">
+                                <div class="snap-compose-header" style="color:var(--tg-blue);">
+                                    <span style="display:inline-flex;align-items:center;gap:6px;"><span class="voice-rec-dot"></span> 录制 Telegram 群语音消息</span>
+                                    <span id="tg-close-voice-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
+                                </div>
+                                <input class="modal-input" id="tg-voice-text-input" placeholder="说出群语音内容（如：我已经在楼下了，快出来！）...">
+                                <div style="display:flex;gap:6px;align-items:center;">
+                                    <input class="modal-input" id="tg-voice-tone-input" placeholder="声音状态/环境音（选填，如：边走边说，有车流声）..." style="flex:1;">
+                                    <input class="modal-input" id="tg-voice-dur-input" placeholder="时长" title="选填，如 0:10，留空自动估算" style="width:58px;flex-shrink:0;text-align:center;padding:8px 4px;">
+                                    <button class="composer-send-btn" id="tg-voice-submit-btn" style="background:var(--tg-blue);flex-shrink:0;padding:8px 12px;">发送语音</button>
+                                </div>
                             </div>
-                            <input class="modal-input" id="tg-voice-text-input" placeholder="说出群语音内容（如：我已经在楼下了，快出来！）...">
-                            <div style="display:flex;gap:6px;align-items:center;">
-                                <input class="modal-input" id="tg-voice-tone-input" placeholder="声音状态/环境音（选填，如：边走边说，有车流声）..." style="flex:1;">
-                                <input class="modal-input" id="tg-voice-dur-input" placeholder="时长" title="选填，如 0:10，留空自动估算" style="width:58px;flex-shrink:0;text-align:center;padding:8px 4px;">
-                                <button class="composer-send-btn" id="tg-voice-submit-btn" style="background:var(--tg-blue);flex-shrink:0;padding:8px 12px;">发送语音</button>
+                        ` : ''}
+                        <div class="tg-composer">
+                            <button class="tg-attach-btn ${uiState.tgPhotoComposeOpen ? 'active' : ''}" id="tg-toggle-photo-btn" title="发送群图片描述" aria-label="发送图片">
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                            <div class="tg-input-pill">
+                                <input class="tg-input-field" id="tg-chat-input" placeholder="Message">
+                                <button class="tg-mic-inline-btn ${uiState.tgVoiceComposeOpen ? 'active' : ''}" id="tg-toggle-voice-btn" title="录制并发送 Telegram 群语音消息" aria-label="发送语音">
+                                    <i class="fas fa-microphone"></i>
+                                </button>
                             </div>
-                        </div>
-                    ` : ''}
-                    <div class="tg-composer">
-                        <button class="tg-attach-btn ${uiState.tgPhotoComposeOpen ? 'active' : ''}" id="tg-toggle-photo-btn" title="发送群图片描述" aria-label="发送图片">
-                            <i class="fas fa-paperclip"></i>
-                        </button>
-                        <div class="tg-input-pill">
-                            <input class="tg-input-field" id="tg-chat-input" placeholder="Message">
-                            <button class="tg-mic-inline-btn ${uiState.tgVoiceComposeOpen ? 'active' : ''}" id="tg-toggle-voice-btn" title="录制并发送 Telegram 群语音消息" aria-label="发送语音">
-                                <i class="fas fa-microphone"></i>
+                            <button class="tg-send-circle-btn" id="tg-chat-send" title="发送" aria-label="发送">
+                                <i class="fas fa-paper-plane"></i>
                             </button>
                         </div>
-                        <button class="tg-send-circle-btn" id="tg-chat-send" title="发送" aria-label="发送">
-                            <i class="fas fa-paper-plane"></i>
-                        </button>
-                    </div>
-                `}
+                    `}
+                </div>
             </div>
         `;
 
