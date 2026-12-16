@@ -171,6 +171,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         theme: 'light', // 'light' | 'dark'
         wallpaper: 'default-theme-wp', // 默认跟随日夜主题壁纸 或 预设名 或 自定义 URL
         customWallpaperUrl: '',
+        snapChatBgGlobal: '', // Snapchat 统一聊天背景图 URL
+        snapChatBgMap: {},    // { "好友名": "图片URL" } 单独设置优先于统一
+        tgChatBgGlobal: '',   // Telegram 统一聊天背景图 URL
+        tgChatBgMap: {},      // { "groupId": "图片URL" } 单独设置优先于统一
+        chatBgToneOverrides: {}, // { "图片URL": "light" | "dark" } 留空则按壁纸顶部明暗自动判断
         customAvatars: {}, // { "角色名": { type: 'url'|'emoji', value: '...', bg: '...' } }
         snapDeletedFriends: [], // ["名字"]   
         snapBlockedFriends: [], // ["名字"]
@@ -234,6 +239,28 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             writeToChat: true,
             temperature: '',
             maxTokens: 4096
+        },
+        imageGenConfig: {
+            enabled: false,
+            protocol: 'openai_images', // 'openai_images' | 'openai_chat' | 'sd_webui' | 'novelai'
+            apiUrl: '',
+            apiKey: '',
+            model: '',
+            steps: 28,
+            cfgScale: 6,
+            sampler: '',
+            seed: -1,
+            stylePrompt: 'candid smartphone photo, natural lighting, authentic texture, slight film grain',
+            negativePrompt: '',
+            translateWithSubModel: false,
+            autoApps: {
+                ig: false,
+                igStory: false,
+                snap: false,
+                tinder: false,
+                tg: false
+            },
+            characterAppearances: {}
         }
     };
 
@@ -248,12 +275,31 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 defaultLocalConfig.subModelConfig,
                 (parsed && parsed.subModelConfig && typeof parsed.subModelConfig === 'object') ? parsed.subModelConfig : {}
             );
+            const rawImgCfg = (parsed && parsed.imageGenConfig && typeof parsed.imageGenConfig === 'object') ? parsed.imageGenConfig : {};
+            localConfig.imageGenConfig = Object.assign(
+                {},
+                defaultLocalConfig.imageGenConfig,
+                rawImgCfg,
+                {
+                    autoApps: Object.assign(
+                        {},
+                        defaultLocalConfig.imageGenConfig.autoApps,
+                        (rawImgCfg.autoApps && typeof rawImgCfg.autoApps === 'object') ? rawImgCfg.autoApps : {}
+                    ),
+                    characterAppearances: (rawImgCfg.characterAppearances && typeof rawImgCfg.characterAppearances === 'object')
+                        ? Object.assign({}, rawImgCfg.characterAppearances)
+                        : {}
+                }
+            );
             if (localConfig.wallpaper !== 'custom' || !localConfig.customWallpaperUrl) {
                 localConfig.wallpaper = 'default-theme-wp';
             }
             if (localConfig.triggerMode !== 'button') {
                 localConfig.triggerMode = 'orb';
             }
+            if (!localConfig.snapChatBgMap || typeof localConfig.snapChatBgMap !== 'object') localConfig.snapChatBgMap = {};
+            if (!localConfig.tgChatBgMap || typeof localConfig.tgChatBgMap !== 'object') localConfig.tgChatBgMap = {};
+            if (!localConfig.chatBgToneOverrides || typeof localConfig.chatBgToneOverrides !== 'object') localConfig.chatBgToneOverrides = {};
         }
     } catch (e) {    
         console.warn('[iOS Phone] 读取本地配置失败，使用默认值');
@@ -414,10 +460,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         avatarModalIsGroup: false,   // 当前头像编辑弹窗是否为 Telegram 群聊头像
         snapNoteModalTarget: null,   // 当前正在修改 Snapchat 备注的好友名
         phoneNoteModalTarget: null,  // 当前正在修改电话备注的联系人名
+        chatBgModal: null,           // { app: 'snap'|'tg', targetId, targetLabel } 聊天背景设置弹窗
         confirmModalConfig: null,    // { title, desc, confirmText, isDanger, onConfirm }
         subModelPanelExpanded: false,
         subModelFetchedModels: [],
-        subModelBusy: false
+        subModelBusy: false,
+        imgGenPanelExpanded: false,
+        imgGenFetchedModels: [],
+        imgShowTextKeys: [],
+        imgPreviewModal: null,
+        imgTweakModal: null,
+        igPostPhotoIdxMap: {}
     };
 
     // 5. 创建宿主挂载容器与 Shadow DOM
@@ -474,15 +527,33 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             --tinder-composer-bg: #f6f7f9;
             --tg-blue: #2aabee;
             --tg-blue-dark: #229ed9;
-            --tg-gradient: linear-gradient(180deg, #2aabee 0%, #229ed9 100%);
-            --tg-chat-bg: #e7eff6;
-            --tg-bubble-me-bg: #e3f2fd;
-            --tg-bubble-me-border: rgba(42, 171, 238, 0.28);
-            --tg-bubble-me-text: #0f172a;
+            --tg-gradient: linear-gradient(180deg, #37aee2 0%, #1e96c8 100%);
+            --tg-bar-bg: #f7f8fa;
+            --tg-bar-glass: rgba(247, 248, 250, 0.88);
+            --tg-bar-border: rgba(15, 23, 42, 0.09);
+            --tg-list-bg: #ffffff;
+            --tg-list-hover: #f2f4f7;
+            --tg-chat-bg: linear-gradient(150deg, #d7e8c9 0%, #c8e1cc 48%, #d9e9c7 100%);
+            --tg-chat-pattern-opacity: 0.22;
+            --tg-bubble-me-bg: linear-gradient(180deg, #effdde 0%, #e1f8cb 100%);
+            --tg-bubble-me-tail: #e1f8cb;
+            --tg-bubble-me-border: rgba(79, 174, 78, 0.18);
+            --tg-bubble-me-text: #111827;
+            --tg-bubble-me-meta: #4fae4e;
+            --tg-bubble-me-quote-bar: #4fae4e;
+            --tg-bubble-me-quote-bg: rgba(79, 174, 78, 0.13);
+            --tg-bubble-me-accent: #4fae4e;
+            --tg-bubble-me-wave: rgba(79, 174, 78, 0.34);
             --tg-bubble-other-bg: #ffffff;
+            --tg-bubble-other-border: rgba(15, 23, 42, 0.06);
             --tg-bubble-other-text: #111827;
-            --tg-sys-bg: rgba(15, 23, 42, 0.12);
-            --tg-sys-text: #334155;
+            --tg-bubble-other-meta: #8e98a4;
+            --tg-bubble-shadow: 0 1px 2px rgba(15, 35, 52, 0.12);
+            --tg-sys-bg: rgba(54, 92, 74, 0.34);
+            --tg-sys-text: #ffffff;
+            --tg-input-pill-bg: #ffffff;
+            --tg-input-pill-border: rgba(15, 23, 42, 0.14);
+            --tg-icon-muted: #7b8794;
 
             /* 排版与尺寸阶梯 */
             --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
@@ -534,14 +605,32 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             --tinder-chip-bg: rgba(254, 60, 114, 0.16);
             --tinder-chip-border: rgba(254, 60, 114, 0.34);
             --tinder-composer-bg: #1c1e24;
-            --tg-chat-bg: #0e1621;
-            --tg-bubble-me-bg: #2b5278;
-            --tg-bubble-me-border: rgba(82, 165, 224, 0.32);
+            --tg-bar-bg: #17212b;
+            --tg-bar-glass: rgba(23, 33, 43, 0.9);
+            --tg-bar-border: rgba(255, 255, 255, 0.07);
+            --tg-list-bg: #17212b;
+            --tg-list-hover: #202b36;
+            --tg-chat-bg: linear-gradient(160deg, #0e1621 0%, #101b29 52%, #0c141f 100%);
+            --tg-chat-pattern-opacity: 0.12;
+            --tg-bubble-me-bg: linear-gradient(180deg, #2f5b87 0%, #2b5278 100%);
+            --tg-bubble-me-tail: #2b5278;
+            --tg-bubble-me-border: rgba(120, 185, 240, 0.16);
             --tg-bubble-me-text: #f8fafc;
+            --tg-bubble-me-meta: #7db8ec;
+            --tg-bubble-me-quote-bar: #6ab3f3;
+            --tg-bubble-me-quote-bg: rgba(106, 179, 243, 0.16);
+            --tg-bubble-me-accent: #6ab3f3;
+            --tg-bubble-me-wave: rgba(255, 255, 255, 0.28);
             --tg-bubble-other-bg: #182533;
+            --tg-bubble-other-border: rgba(255, 255, 255, 0.05);
             --tg-bubble-other-text: #f1f5f9;
-            --tg-sys-bg: rgba(255, 255, 255, 0.12);
-            --tg-sys-text: #cbd5e1;
+            --tg-bubble-other-meta: #7e92a6;
+            --tg-bubble-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
+            --tg-sys-bg: rgba(24, 37, 51, 0.78);
+            --tg-sys-text: #e2ecf5;
+            --tg-input-pill-bg: #0e1621;
+            --tg-input-pill-border: rgba(255, 255, 255, 0.1);
+            --tg-icon-muted: #7f91a4;
         }
 
         /* 简洁悬浮小手机按钮（无外框，仅保留手机图标） */
@@ -841,6 +930,243 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             opacity: 0;
             pointer-events: none;
         }
+
+        /* 全屏沉浸式聊天背景层（仅 Snapchat 与 Telegram 聊天内页激活） */
+        .chat-bg-layer {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.28s ease;
+            z-index: 1;
+        }
+        .chat-bg-layer.active {
+            opacity: 1;
+        }
+        .chat-bg-layer::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.12) 26%, rgba(0, 0, 0, 0.12) 74%, rgba(0, 0, 0, 0.26) 100%);
+            transition: background 0.28s ease;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .chat-bg-layer::after {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 26%, rgba(255, 255, 255, 0.10) 74%, rgba(255, 255, 255, 0.24) 100%);
+        }
+
+        /* 沉浸式聊天背景：顶部状态栏与底部 Home 横条随壁纸明暗自适应 */
+        .phone-screen.has-chat-bg .status-header {
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .status-header {
+            background: rgba(15, 23, 42, 0.28);
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .status-header {
+            background: rgba(255, 255, 255, 0.36);
+            color: #111827;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45);
+        }
+        .phone-screen.has-chat-bg .home-bar-wrap {
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .home-bar-wrap {
+            background: rgba(15, 23, 42, 0.32);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .home-bar-pill {
+            background: #ffffff;
+            opacity: 0.72;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .home-bar-wrap {
+            background: rgba(255, 255, 255, 0.44);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .home-bar-pill {
+            background: #111827;
+            opacity: 0.42;
+        }
+
+        /* 沉浸式聊天背景：Snapchat 聊天内页通透化与可读性增强 */
+        .phone-screen.has-chat-bg .snap-container {
+            background: transparent;
+        }
+        .phone-screen.has-chat-bg .snap-header {
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .snap-header {
+            background: rgba(15, 23, 42, 0.28);
+            border-bottom-color: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            --ios-text-primary: #ffffff;
+            --ios-text-secondary: rgba(255, 255, 255, 0.82);
+            --ios-text-muted: rgba(255, 255, 255, 0.72);
+            --ios-border: rgba(255, 255, 255, 0.24);
+            --ios-bg-primary: rgba(255, 255, 255, 0.16);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .snap-header {
+            background: rgba(255, 255, 255, 0.36);
+            border-bottom-color: rgba(17, 24, 39, 0.12);
+            color: #111827;
+            --ios-text-primary: #111827;
+            --ios-text-secondary: rgba(17, 24, 39, 0.72);
+            --ios-text-muted: rgba(17, 24, 39, 0.56);
+            --ios-border: rgba(17, 24, 39, 0.16);
+            --ios-bg-primary: rgba(255, 255, 255, 0.58);
+        }
+        .phone-screen.has-chat-bg .snap-msg-card {
+            background: rgba(255, 255, 255, 0.84);
+            backdrop-filter: blur(12px) saturate(140%);
+            -webkit-backdrop-filter: blur(12px) saturate(140%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+        }
+        .phone-screen.has-chat-bg .snap-msg-card.is-me {
+            background: linear-gradient(135deg, rgba(255, 242, 245, 0.88), rgba(246, 240, 255, 0.88));
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-msg-card {
+            background: rgba(24, 24, 30, 0.82);
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-msg-card.is-me {
+            background: linear-gradient(135deg, rgba(64, 24, 36, 0.86), rgba(45, 28, 66, 0.86));
+        }
+        .phone-screen.has-chat-bg .snap-sys-notice {
+            background: rgba(15, 23, 42, 0.52);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .phone-screen.has-chat-bg .bottom-composer,
+        .phone-screen.has-chat-bg .snap-compose-sheet,
+        .phone-screen.has-chat-bg .snap-select-bar {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border-top-color: rgba(255, 255, 255, 0.32);
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .bottom-composer,
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-compose-sheet,
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .snap-select-bar {
+            background: rgba(20, 22, 28, 0.72);
+            border-top-color: rgba(255, 255, 255, 0.12);
+        }
+
+        /* 沉浸式聊天背景：Telegram 群聊内页通透化与顶栏自适应 */
+        .phone-screen.has-chat-bg .tg-container,
+        .phone-screen.has-chat-bg .tg-chat-stage {
+            background: transparent;
+        }
+        .phone-screen.has-chat-bg .tg-chat-stage::before {
+            opacity: 0;
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-header,
+        .phone-screen.has-chat-bg.chat-bg-on-dark .tg-announce-bar {
+            background: rgba(15, 23, 42, 0.28);
+            border-bottom-color: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            --ios-text-primary: #ffffff;
+            --ios-text-secondary: rgba(255, 255, 255, 0.82);
+            --ios-text-muted: rgba(255, 255, 255, 0.72);
+            --tg-blue: #ffffff;
+            --tg-icon-muted: rgba(255, 255, 255, 0.82);
+            --tg-bar-border: rgba(255, 255, 255, 0.16);
+        }
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-header,
+        .phone-screen.has-chat-bg.chat-bg-on-light .tg-announce-bar {
+            background: rgba(255, 255, 255, 0.36);
+            border-bottom-color: rgba(17, 24, 39, 0.12);
+            color: #111827;
+            --ios-text-primary: #111827;
+            --ios-text-secondary: rgba(17, 24, 39, 0.72);
+            --ios-text-muted: rgba(17, 24, 39, 0.56);
+            --tg-blue: #007aff;
+            --tg-icon-muted: rgba(17, 24, 39, 0.68);
+            --tg-bar-border: rgba(17, 24, 39, 0.12);
+        }
+        .phone-screen.has-chat-bg .tg-composer,
+        .phone-screen.has-chat-bg .tg-reply-preview-bar,
+        .phone-screen.has-chat-bg .tg-compose-drawer {
+            background: rgba(255, 255, 255, 0.72);
+            border-top-color: rgba(255, 255, 255, 0.3);
+        }
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-composer,
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-reply-preview-bar,
+        .phone-shell.theme-dark .phone-screen.has-chat-bg .tg-compose-drawer {
+            background: rgba(20, 28, 38, 0.74);
+            border-top-color: rgba(255, 255, 255, 0.12);
+        }
+        .phone-screen.has-chat-bg .tg-bubble {
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+        }
+
+        /* 聊天背景设置弹窗预览卡片 */
+        .chat-bg-preview {
+            height: 82px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--ios-border);
+            background: var(--ios-bg-primary);
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding: 8px 10px;
+        }
+        .chat-bg-preview::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.42));
+            pointer-events: none;
+        }
+        .chat-bg-preview.is-empty::before {
+            display: none;
+        }
+        .chat-bg-preview-pill {
+            position: relative;
+            z-index: 2;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.62);
+            color: #ffffff;
+            font-size: var(--fs-xs);
+            font-weight: 700;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .chat-bg-input-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .chat-bg-clear-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--ios-border);
+            background: var(--ios-bg-primary);
+            color: var(--ios-text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .chat-bg-clear-btn:hover {
+            color: var(--accent-red);
+            border-color: var(--accent-red);
+        }
+        .chat-bg-clear-btn:active {
+            transform: scale(0.92);
+        }
         .wallpaper-layer.preset-aurora {
             background: radial-gradient(circle at 20% 20%, #a855f7 0%, transparent 45%),
                         radial-gradient(circle at 80% 30%, #3b82f6 0%, transparent 50%),
@@ -886,6 +1212,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .phone-screen.in-call .status-header {
             background: #0f172a;
             color: #ffffff;
+        }
+        .phone-screen.in-tg .status-header {
+            background: var(--tg-bar-bg);
+            color: var(--ios-text-primary);
         }
         .status-time {   
             font-size: 14px;
@@ -1001,6 +1331,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .phone-screen.in-call .home-bar-wrap {
             background: #090d16;
+        }
+        .phone-screen.in-tg .home-bar-wrap {
+            background: var(--tg-bar-bg);
         }
         .home-bar-pill {    
             width: 120px;    
@@ -3491,74 +3824,222 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
 
         /* ====================================================================
-           Telegram 群聊 App (群列表 / 群气泡 / 引用回复 / 群成员 / 退群)
+           Telegram 群聊 App (仿 iOS Telegram 原生视觉：三栏顶栏 / 经典底纹 / 气泡尾巴 / 胶囊底栏)
            ==================================================================== */
         .tg-container {
             flex: 1;
             display: flex;
             flex-direction: column;
-            background: var(--ios-bg-secondary);
+            background: var(--tg-list-bg);
             color: var(--ios-text-primary);
             overflow: hidden;
             position: relative;
         }
+        /* 列表页与群聊页顶栏 */
         .tg-header {
-            padding: 10px 14px;
-            background: var(--ios-bg-secondary);
-            border-bottom: 1px solid var(--ios-border);
+            position: relative;
+            min-height: 46px;
+            padding: 6px 12px;
+            background: var(--tg-bar-glass);
+            backdrop-filter: blur(20px) saturate(160%);
+            -webkit-backdrop-filter: blur(20px) saturate(160%);
+            border-bottom: 1px solid var(--tg-bar-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
             flex-shrink: 0;
+            z-index: 20;
         }
-        .tg-header-left {
-            display: flex;
+        .tg-header.is-chat-nav {
+            display: grid;
+            grid-template-columns: minmax(56px, 1fr) minmax(0, 2.2fr) minmax(56px, 1fr);
             align-items: center;
-            gap: 9px;
-            min-width: 0;
-            flex: 1;
+            gap: 6px;
+            padding: 6px 10px;
         }
-        .tg-title-block {
-            min-width: 0;
+        .tg-header.is-list-nav {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+        }
+        .tg-back-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--tg-blue);
             cursor: pointer;
+            padding: 0;
+            justify-self: start;
+            transition: var(--transition-base);
+        }
+        .tg-back-btn i {
+            font-size: 16px;
+        }
+        .tg-back-btn:hover {
+            background: rgba(42, 171, 238, 0.12);
+        }
+        .tg-back-btn:active {
+            transform: scale(0.94);
+        }
+        .tg-list-brand {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            font-weight: 700;
+            font-size: 16px;
+            letter-spacing: -0.2px;
+        }
+        .tg-title-center {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 8px;
+            transition: var(--transition-base);
+        }
+        .tg-title-center:hover {
+            background: rgba(42, 171, 238, 0.08);
         }
         .tg-group-title {
-            font-size: var(--fs-md);
-            font-weight: 800;
-            display: flex;
+            max-width: 100%;
+            font-size: 14.5px;
+            font-weight: 700;
+            line-height: 1.2;
+            display: inline-flex;
             align-items: center;
-            gap: 5px;
+            justify-content: center;
+            gap: 4px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
         .tg-group-sub {
-            font-size: var(--fs-xs);
+            max-width: 100%;
+            font-size: 11px;
+            line-height: 1.25;
             color: var(--ios-text-secondary);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            margin-top: 1px;
         }
         .tg-header-actions {
             display: flex;
             align-items: center;
-            gap: 12px;
+            justify-content: flex-end;
+            gap: 8px;
             flex-shrink: 0;
+        }
+        .tg-nav-avatar {
+            width: 32px;
+            height: 32px;
+            font-size: 12px;
+            border-width: 1px;
         }
         .tg-icon-action {
             cursor: pointer;
             color: var(--tg-blue);
             font-size: 15px;
-            padding: 3px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             transition: var(--transition-base);
         }
         .tg-icon-action:hover {
-            opacity: 0.78;
-            transform: scale(1.08);
+            background: rgba(42, 171, 238, 0.12);
+            transform: scale(1.06);
         }
         .tg-icon-action:active {
-            transform: scale(0.92);
+            transform: scale(0.9);
+        }
+        /* 仿 Telegram 群聊列表项 */
+        .tg-list-item {
+            padding: 9px 14px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            cursor: pointer;
+            background: var(--tg-list-bg);
+            position: relative;
+            transition: background 0.18s ease;
+        }
+        .tg-list-item::after {
+            content: '';
+            position: absolute;
+            left: 73px;
+            right: 0;
+            bottom: 0;
+            height: 1px;
+            background: var(--tg-bar-border);
+        }
+        .tg-list-item:hover {
+            background: var(--tg-list-hover);
+        }
+        .tg-list-ava {
+            width: 48px;
+            height: 48px;
+            font-size: 17px;
+            border: none;
+        }
+        .tg-list-body {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .tg-list-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .tg-list-name {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--ios-text-primary);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+        }
+        .tg-list-time {
+            font-size: 11.5px;
+            color: var(--ios-text-muted);
+            flex-shrink: 0;
+        }
+        .tg-list-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .tg-list-preview {
+            font-size: 12.5px;
+            color: var(--ios-text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0;
+        }
+        .tg-list-sender-hi {
+            color: var(--ios-text-primary);
+            font-weight: 600;
         }
         .tg-unread-badge {
             min-width: 20px;
@@ -3567,8 +4048,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             border-radius: 999px;
             background: var(--tg-blue);
             color: #ffffff;
-            font-size: 10.5px;
-            font-weight: 800;
+            font-size: 11px;
+            font-weight: 700;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -3576,125 +4057,262 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
         .tg-unread-badge.muted {
             background: var(--ios-text-muted);
+            opacity: 0.72;
         }
-        .tg-chat-area {
-            flex: 1;
-            background: var(--tg-chat-bg);
-            padding: 12px 10px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
+        /* 仿 Telegram 置顶消息横幅 */
         .tg-announce-bar {
-            padding: 7px 12px;
-            background: var(--ios-bg-secondary);
-            border-bottom: 1px solid var(--ios-border);
-            font-size: var(--fs-xs);
-            color: var(--ios-text-secondary);
+            padding: 6px 12px;
+            background: var(--tg-bar-glass);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--tg-bar-border);
             display: flex;
             align-items: center;
-            gap: 7px;
+            gap: 9px;
             cursor: pointer;
             flex-shrink: 0;
+            z-index: 15;
+            transition: background 0.18s ease;
         }
-        .tg-announce-bar i {
-            color: var(--tg-blue);
+        .tg-announce-bar:hover {
+            background: var(--tg-list-hover);
+        }
+        .tg-pin-indicator {
+            width: 2.5px;
+            height: 26px;
+            border-radius: 99px;
+            background: var(--tg-blue);
             flex-shrink: 0;
         }
+        .tg-pin-content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .tg-pin-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--tg-blue);
+            line-height: 1.2;
+        }
         .tg-announce-text {
+            font-size: 12px;
+            color: var(--ios-text-secondary);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            line-height: 1.25;
+        }
+        .tg-pin-icon {
+            color: var(--tg-icon-muted);
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        /* 仿 Telegram 经典涂鸦壁纸聊天视口 */
+        .tg-chat-stage {
+            position: relative;
             flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--tg-chat-bg);
+            overflow: hidden;
+        }
+        .tg-chat-stage::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: var(--tg-chat-pattern-opacity);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='%232e5b49' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 24l18-7-6 18-4-7-8-4z'/%3E%3Ccircle cx='86' cy='22' r='7'/%3E%3Cpath d='M82 22h8M86 18v8'/%3E%3Cpath d='M48 56c0-5 4-9 9-9s9 4 9 9-4 9-9 9h-9v-9z'/%3E%3Cpath d='M18 88c0-6 5-10 11-10 4 0 8 2 9 6 3 0 6 3 6 6s-3 6-6 6H23c-3 0-5-3-5-8z'/%3E%3Cpath d='M86 78l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1 4-8z'/%3E%3Ccircle cx='56' cy='18' r='2.5'/%3E%3Ccircle cx='104' cy='54' r='2.5'/%3E%3Ccircle cx='62' cy='102' r='2.5'/%3E%3C/svg%3E");
+            background-size: 120px 120px;
+            z-index: 0;
+        }
+        .phone-shell.theme-dark .tg-chat-stage::before {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='%236fa8dc' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 24l18-7-6 18-4-7-8-4z'/%3E%3Ccircle cx='86' cy='22' r='7'/%3E%3Cpath d='M82 22h8M86 18v8'/%3E%3Cpath d='M48 56c0-5 4-9 9-9s9 4 9 9-4 9-9 9h-9v-9z'/%3E%3Cpath d='M18 88c0-6 5-10 11-10 4 0 8 2 9 6 3 0 6 3 6 6s-3 6-6 6H23c-3 0-5-3-5-8z'/%3E%3Cpath d='M86 78l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1 4-8z'/%3E%3Ccircle cx='56' cy='18' r='2.5'/%3E%3Ccircle cx='104' cy='54' r='2.5'/%3E%3Ccircle cx='62' cy='102' r='2.5'/%3E%3C/svg%3E");
+        }
+        .tg-chat-area {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+            padding: 10px 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
         }
         .tg-sys-pill {
             align-self: center;
-            padding: 4px 12px;
+            padding: 3px 11px;
             border-radius: 999px;
             background: var(--tg-sys-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
             color: var(--tg-sys-text);
-            font-size: var(--fs-xs);
+            font-size: 11px;
             font-weight: 600;
             text-align: center;
-            max-width: 88%;
+            max-width: 86%;
             word-break: break-word;
+            margin: 3px 0;
+        }
+        .tg-new-divider {
+            align-self: stretch;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 4px 0;
+            user-select: none;
+        }
+        .tg-new-divider-pill {
+            padding: 3px 12px;
+            border-radius: 999px;
+            background: var(--tg-sys-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: var(--tg-sys-text);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
         }
         .tg-msg-row {
             display: flex;
             align-items: flex-end;
-            gap: 7px;
+            gap: 6px;
             width: 100%;
         }
         .tg-msg-row.is-me {
             justify-content: flex-end;
+            padding-right: 4px;
+        }
+        .tg-msg-row.is-other {
+            padding-left: 2px;
         }
         .tg-msg-row .tg-mini-ava {
-            width: 30px;
-            height: 30px;
-            font-size: 11px;
+            width: 28px;
+            height: 28px;
+            font-size: 10.5px;
+            border: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
         }
         .tg-bubble {
-            max-width: 80%;
-            padding: 8px 11px 6px;
-            border-radius: 16px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            max-width: 82%;
+            min-width: 72px;
+            padding: 7px 10px 5px;
+            border-radius: 17px;
+            box-shadow: var(--tg-bubble-shadow);
             word-break: break-word;
             position: relative;
         }
         .tg-msg-row.is-other .tg-bubble {
             background: var(--tg-bubble-other-bg);
             color: var(--tg-bubble-other-text);
+            border: 1px solid var(--tg-bubble-other-border);
             border-bottom-left-radius: 5px;
+            margin-left: 3px;
+        }
+        .tg-msg-row.is-other .tg-bubble::after {
+            content: '';
+            position: absolute;
+            left: -6px;
+            bottom: -1px;
+            width: 11px;
+            height: 15px;
+            background: var(--tg-bubble-other-bg);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 15'%3E%3Cpath d='M11 0v15H0c4.8-1.4 7.5-5.6 7.8-15H11z'/%3E%3C/svg%3E") no-repeat center / contain;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 15'%3E%3Cpath d='M11 0v15H0c4.8-1.4 7.5-5.6 7.8-15H11z'/%3E%3C/svg%3E") no-repeat center / contain;
+            pointer-events: none;
         }
         .tg-msg-row.is-me .tg-bubble {
             background: var(--tg-bubble-me-bg);
             color: var(--tg-bubble-me-text);
             border: 1px solid var(--tg-bubble-me-border);
             border-bottom-right-radius: 5px;
+            margin-right: 3px;
+        }
+        .tg-msg-row.is-me .tg-bubble::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            bottom: -1px;
+            width: 11px;
+            height: 15px;
+            background: var(--tg-bubble-me-tail);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 15'%3E%3Cpath d='M0 0v15h11c-4.8-1.4-7.5-5.6-7.8-15H0z'/%3E%3C/svg%3E") no-repeat center / contain;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 15'%3E%3Cpath d='M0 0v15h11c-4.8-1.4-7.5-5.6-7.8-15H0z'/%3E%3C/svg%3E") no-repeat center / contain;
+            pointer-events: none;
         }
         .tg-sender-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
         }
         .tg-sender-name {
-            font-size: 11.5px;
-            font-weight: 800;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.25;
             cursor: pointer;
+            transition: opacity 0.16s ease;
+        }
+        .tg-sender-name:hover {
+            opacity: 0.78;
         }
         .tg-reply-quote {
             border-left: 2.5px solid var(--tg-blue);
-            background: rgba(42, 171, 238, 0.1);
-            border-radius: 0 6px 6px 0;
+            background: rgba(42, 171, 238, 0.11);
+            border-radius: 6px;
             padding: 4px 8px;
             margin-bottom: 5px;
             font-size: 11px;
-            line-height: 1.35;
+            line-height: 1.32;
             color: var(--ios-text-secondary);
         }
+        .tg-msg-row.is-me .tg-reply-quote {
+            border-left-color: var(--tg-bubble-me-quote-bar);
+            background: var(--tg-bubble-me-quote-bg);
+            color: var(--tg-bubble-me-text);
+            opacity: 0.92;
+        }
+        .tg-reply-quote-author {
+            font-weight: 700;
+            color: var(--tg-blue);
+        }
+        .tg-msg-row.is-me .tg-reply-quote-author {
+            color: var(--tg-bubble-me-accent);
+        }
         .tg-msg-text {
-            font-size: var(--fs-md);
-            line-height: 1.48;
+            font-size: 13.5px;
+            line-height: 1.44;
             white-space: pre-wrap;
         }
         .tg-photo-card {
-            margin-top: 3px;
-            padding: 10px 12px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, rgba(42, 171, 238, 0.16), rgba(99, 102, 241, 0.14));
-            border: 1px dashed rgba(42, 171, 238, 0.42);
+            margin-top: 2px;
+            padding: 11px 12px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(42, 171, 238, 0.15), rgba(59, 130, 246, 0.12));
+            border: 1px solid rgba(42, 171, 238, 0.28);
             font-size: 12.5px;
             line-height: 1.5;
-            font-style: italic;
+            position: relative;
         }
-        /* Telegram 语音气泡组件（波形 + 未听蓝点 + 倍速 + →A 语音转文字） */
+        .tg-photo-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--tg-blue);
+            margin-bottom: 4px;
+        }
+        /* Telegram 语音气泡组件（波形 + 未听点 + 倍速 + →A 语音转文字，区分己方绿/对方蓝） */
         .tg-voice-box {
             display: flex;
             flex-direction: column;
             gap: 6px;
-            min-width: 192px;
+            min-width: 196px;
             margin-top: 2px;
         }
         .tg-voice-top {
@@ -3703,20 +4321,24 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             gap: 8px;
         }
         .tg-voice-play-btn {
-            width: 36px;
-            height: 36px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
             border: none;
-            background: var(--tg-gradient);
+            background: var(--tg-blue);
             color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 12px;
+            font-size: 13px;
             cursor: pointer;
             flex-shrink: 0;
-            box-shadow: 0 3px 8px rgba(42, 171, 238, 0.32);
+            box-shadow: 0 2px 6px rgba(42, 171, 238, 0.28);
             transition: var(--transition-base);
+        }
+        .tg-msg-row.is-me .tg-voice-play-btn {
+            background: var(--tg-bubble-me-accent);
+            box-shadow: 0 2px 6px rgba(79, 174, 78, 0.25);
         }
         .tg-voice-play-btn:hover {
             transform: scale(1.06);
@@ -3749,6 +4371,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .tg-voice-bar.played {
             background: var(--tg-blue);
         }
+        .tg-msg-row.is-me .tg-voice-bar {
+            background: var(--tg-bubble-me-wave);
+        }
+        .tg-msg-row.is-me .tg-voice-bar.played {
+            background: var(--tg-bubble-me-accent);
+        }
         .tg-voice-box.is-playing .tg-voice-bar.active-pulse {
             transform: scaleY(1.22);
         }
@@ -3756,8 +4384,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 10px;
-            color: var(--ios-text-secondary);
+            font-size: 10.5px;
+            color: var(--tg-bubble-other-meta);
+        }
+        .tg-msg-row.is-me .tg-voice-subrow {
+            color: var(--tg-bubble-me-meta);
         }
         .tg-voice-unread-dot {
             width: 6px;
@@ -3765,6 +4396,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             border-radius: 50%;
             background: var(--tg-blue);
             flex-shrink: 0;
+        }
+        .tg-msg-row.is-me .tg-voice-unread-dot {
+            background: var(--tg-bubble-me-accent);
         }
         .tg-voice-unread-dot.listened {
             display: none;
@@ -3780,16 +4414,20 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             cursor: pointer;
             transition: var(--transition-base);
         }
+        .tg-msg-row.is-me .tg-voice-speed-btn {
+            background: var(--tg-bubble-me-quote-bg);
+            color: var(--tg-bubble-me-accent);
+        }
         .tg-voice-speed-btn:hover {
-            background: rgba(42, 171, 238, 0.24);
+            filter: brightness(0.95);
         }
         .tg-voice-speed-btn:active {
             transform: scale(0.92);
         }
         .tg-voice-transcribe-btn {
-            height: 26px;
+            height: 25px;
             padding: 0 7px;
-            border-radius: 8px;
+            border-radius: 7px;
             border: 1px solid rgba(42, 171, 238, 0.36);
             background: rgba(42, 171, 238, 0.1);
             color: var(--tg-blue);
@@ -3802,8 +4440,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             flex-shrink: 0;
             transition: var(--transition-base);
         }
+        .tg-msg-row.is-me .tg-voice-transcribe-btn {
+            border-color: var(--tg-bubble-me-border);
+            background: var(--tg-bubble-me-quote-bg);
+            color: var(--tg-bubble-me-accent);
+        }
         .tg-voice-transcribe-btn:hover {
-            background: rgba(42, 171, 238, 0.22);
             transform: translateY(-1px);
         }
         .tg-voice-transcribe-btn:active {
@@ -3814,9 +4456,14 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             border-color: var(--tg-blue);
             color: #ffffff;
         }
+        .tg-msg-row.is-me .tg-voice-transcribe-btn.active {
+            background: var(--tg-bubble-me-accent);
+            border-color: var(--tg-bubble-me-accent);
+            color: #ffffff;
+        }
         .tg-voice-transcript {
             padding-top: 6px;
-            border-top: 1px solid var(--ios-border);
+            border-top: 1px dashed var(--ios-border);
             display: flex;
             flex-direction: column;
             gap: 3px;
@@ -3832,54 +4479,37 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             align-items: center;
             gap: 5px;
         }
+        .tg-msg-row.is-me .tg-voice-tone {
+            color: var(--tg-bubble-me-accent);
+        }
         .tg-voice-text {
             font-size: 12.5px;
             line-height: 1.46;
             word-break: break-word;
             white-space: pre-wrap;
         }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-bar {
-            background: rgba(255, 255, 255, 0.26);
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-bar.played {
-            background: #7dd3fc;
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-subrow {
-            color: rgba(248, 250, 252, 0.78);
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-tone {
-            color: #93c5fd;
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-speed-btn {
-            background: rgba(255, 255, 255, 0.16);
-            color: #e0f2fe;
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-transcribe-btn {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.28);
-            color: #e0f2fe;
-        }
-        .phone-shell.theme-dark .tg-msg-row.is-me .tg-voice-transcribe-btn.active {
-            background: #38bdf8;
-            border-color: #38bdf8;
-            color: #0f172a;
-        }
         .tg-bubble-meta {
             display: flex;
             align-items: center;
             justify-content: flex-end;
-            gap: 6px;
-            margin-top: 4px;
+            gap: 5px;
+            margin-top: 3px;
             font-size: 10px;
-            color: var(--ios-text-muted);
+            line-height: 1;
+            color: var(--tg-bubble-other-meta);
         }
         .tg-msg-row.is-me .tg-bubble-meta {
-            opacity: 0.85;
+            color: var(--tg-bubble-me-meta);
+        }
+        .tg-check-icon {
+            font-size: 10px;
+            color: var(--tg-bubble-me-meta);
         }
         .tg-inline-reply-btn {
             border: none;
             background: transparent;
-            color: var(--ios-text-muted);
+            color: inherit;
+            opacity: 0.72;
             font-size: 10px;
             cursor: pointer;
             padding: 1px 4px;
@@ -3887,28 +4517,159 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             transition: var(--transition-base);
         }
         .tg-inline-reply-btn:hover {
+            opacity: 1;
             color: var(--tg-blue);
             background: rgba(42, 171, 238, 0.12);
         }
         .tg-inline-recall-btn:hover {
+            opacity: 1;
             color: var(--accent-red);
             background: rgba(255, 59, 48, 0.12);
         }
+        /* 仿 iOS Telegram 底部输入栏与回复条 */
         .tg-reply-preview-bar {
-            padding: 6px 12px;
-            background: var(--ios-bg-primary);
-            border-top: 1px solid var(--ios-border);
+            padding: 7px 12px;
+            background: var(--tg-bar-glass);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-top: 1px solid var(--tg-bar-border);
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
             font-size: 11.5px;
             flex-shrink: 0;
         }
+        .tg-reply-preview-icon {
+            color: var(--tg-blue);
+            font-size: 14px;
+            flex-shrink: 0;
+        }
         .tg-reply-preview-line {
-            width: 3px;
+            width: 2.5px;
             height: 26px;
             border-radius: 99px;
             background: var(--tg-blue);
+            flex-shrink: 0;
+        }
+        .tg-composer {
+            padding: 7px 10px;
+            background: var(--tg-bar-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--tg-bar-border);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+        .tg-attach-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--tg-icon-muted);
+            font-size: 17px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .tg-attach-btn:hover,
+        .tg-attach-btn.active {
+            color: var(--tg-blue);
+            background: rgba(42, 171, 238, 0.12);
+        }
+        .tg-attach-btn:active {
+            transform: scale(0.9);
+        }
+        .tg-input-pill {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 5px 3px 13px;
+            border-radius: 999px;
+            background: var(--tg-input-pill-bg);
+            border: 1px solid var(--tg-input-pill-border);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tg-input-pill:focus-within {
+            border-color: var(--tg-blue);
+            box-shadow: 0 0 0 2px rgba(42, 171, 238, 0.14);
+        }
+        .tg-input-field {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            color: var(--ios-text-primary);
+            font-size: 13.5px;
+            padding: 5px 0;
+            outline: none;
+        }
+        .tg-input-field::placeholder {
+            color: var(--ios-text-muted);
+        }
+        .tg-mic-inline-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--tg-icon-muted);
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .tg-mic-inline-btn:hover,
+        .tg-mic-inline-btn.active {
+            color: var(--tg-blue);
+            background: rgba(42, 171, 238, 0.12);
+        }
+        .tg-mic-inline-btn:active {
+            transform: scale(0.9);
+        }
+        .tg-send-circle-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: var(--tg-gradient);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(42, 171, 238, 0.35);
+            transition: var(--transition-base);
+        }
+        .tg-send-circle-btn i {
+            transform: translate(-1px, 1px);
+        }
+        .tg-send-circle-btn:hover {
+            transform: translateY(-1px) scale(1.04);
+            box-shadow: 0 4px 12px rgba(42, 171, 238, 0.45);
+        }
+        .tg-send-circle-btn:active {
+            transform: scale(0.9);
+        }
+        .tg-compose-drawer {
+            padding: 10px 12px;
+            background: var(--tg-bar-bg);
+            border-top: 1px solid var(--tg-bar-border);
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
             flex-shrink: 0;
         }
         .tg-member-chips {
@@ -4090,6 +4851,325 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         .pending-queue-bar.is-submodel .pending-queue-num {
             color: var(--accent-green);
         }
+
+        /* ====================================================================
+           生图引擎画布槽位、悬浮工具栏与全屏预览弹窗
+           ==================================================================== */
+        .gen-img-slot {
+            position: relative;
+            width: 100%;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            transition: var(--transition-base);
+        }
+        .gen-img-slot.is-ig-post {
+            min-height: 170px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(236, 72, 153, 0.08));
+            border: 1px dashed var(--ios-border);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .gen-img-slot.is-ig-post.has-img {
+            border-style: solid;
+            min-height: 120px;
+            background: #0b0d14;
+        }
+        .gen-img-slot.is-snap {
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(155, 81, 224, 0.14), rgba(14, 173, 255, 0.14));
+            border: 1px solid rgba(155, 81, 224, 0.3);
+        }
+        .gen-img-slot.is-tg {
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(42, 171, 238, 0.15), rgba(59, 130, 246, 0.12));
+            border: 1px solid rgba(42, 171, 238, 0.28);
+        }
+        .gen-img-slot.is-tinder {
+            border-radius: var(--radius-md);
+            background: rgba(0, 0, 0, 0.38);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .gen-img-slot.is-ig-story {
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.36);
+            pointer-events: auto;
+            z-index: 4;
+        }
+        .gen-img-text-wrap {
+            padding: 20px 16px 16px;
+            text-align: center;
+            word-break: break-word;
+            width: 100%;
+        }
+        .gen-img-slot.is-snap .gen-img-text-wrap,
+        .gen-img-slot.is-tg .gen-img-text-wrap {
+            padding: 12px;
+            text-align: left;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+        .gen-img-slot.is-tinder .gen-img-text-wrap {
+            padding: 22px 14px 16px;
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: #ffffff;
+        }
+        .gen-img-slot.is-ig-story .gen-img-text-wrap {
+            padding: 24px 18px 20px;
+            color: #ffffff;
+        }
+        .gen-img-picture-wrap {
+            position: relative;
+            width: 100%;
+            background: #0a0c12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .gen-img-picture {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            max-height: 360px;
+            object-fit: cover;
+            cursor: zoom-in;
+        }
+        .gen-img-slot.is-tinder .gen-img-picture {
+            max-height: 280px;
+            cursor: pointer;
+        }
+        .gen-img-slot.is-ig-story .gen-img-picture {
+            max-height: 390px;
+            object-fit: contain;
+        }
+        .gen-img-slot.is-snap .gen-img-picture,
+        .gen-img-slot.is-tg .gen-img-picture {
+            max-height: 260px;
+        }
+        .gen-img-toolbar {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 6;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .gen-img-badge-left {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 6;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.58);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            pointer-events: none;
+        }
+        .gen-img-pill-btn {
+            height: 26px;
+            padding: 0 9px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba(15, 23, 42, 0.62);
+            color: #ffffff;
+            font-size: 10.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: var(--transition-base);
+        }
+        .gen-img-pill-btn.icon-only {
+            width: 26px;
+            padding: 0;
+        }
+        .gen-img-pill-btn:hover:not(:disabled) {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            transform: translateY(-1px);
+        }
+        .gen-img-pill-btn:active:not(:disabled) {
+            transform: scale(0.92);
+        }
+        .gen-img-pill-btn:disabled {
+            opacity: 0.72;
+            cursor: wait;
+        }
+        .gen-img-loading-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 8;
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .gen-img-multi-stack {
+            margin: 0 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ig-carousel-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 2px 0;
+            user-select: none;
+        }
+        .ig-carousel-dots {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+        .ig-carousel-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            border: none;
+            padding: 0;
+            background: var(--ios-text-muted);
+            opacity: 0.42;
+            cursor: pointer;
+            transition: var(--transition-base);
+        }
+        .ig-carousel-dot:hover {
+            opacity: 0.78;
+        }
+        .ig-carousel-dot:active {
+            transform: scale(0.9);
+        }
+        .ig-carousel-dot.active {
+            width: 20px;
+            background: var(--accent-blue);
+            opacity: 1;
+        }
+        .img-ratio-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+        .img-ratio-pill {
+            padding: 6px 6px;
+            border-radius: 10px;
+            border: 1px solid var(--ios-border);
+            background: var(--ios-bg-primary);
+            color: var(--ios-text-secondary);
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition-base);
+        }
+        .img-ratio-pill:hover {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+        }
+        .img-ratio-pill.active {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            color: #ffffff;
+        }
+        .gen-style-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .gen-style-chip {
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--ios-border);
+            background: var(--ios-bg-primary);
+            color: var(--ios-text-secondary);
+            font-size: 10.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-base);
+        }
+        .gen-style-chip:hover {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+        }
+        .gen-auto-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            padding: 6px 8px;
+            border-radius: 10px;
+            background: var(--ios-bg-primary);
+            border: 1px solid var(--ios-border);
+        }
+        .img-preview-sheet {
+            width: 100%;
+            max-height: 92%;
+            background: var(--ios-bg-secondary);
+            color: var(--ios-text-primary);
+            border-radius: var(--radius-lg);
+            padding: 14px;
+            box-shadow: var(--shadow-float);
+            border: 1px solid var(--ios-border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+        .img-preview-stage {
+            width: 100%;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background: #0a0c12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .img-preview-stage img {
+            max-width: 100%;
+            max-height: 380px;
+            height: auto;
+            display: block;
+            object-fit: contain;
+        }
+        .img-preview-desc {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--ios-text-secondary);
+            background: var(--ios-bg-primary);
+            border: 1px solid var(--ios-border);
+            border-radius: 10px;
+            padding: 8px 10px;
+            word-break: break-word;
+            max-height: 92px;
+            overflow-y: auto;
+        }
     `;
     shadow.appendChild(styleEl);
 
@@ -4125,6 +5205,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         <div class="phone-screen on-home" id="phone-screen">
             <div class="screenshot-flash" id="screenshot-flash"></div>
             <div class="wallpaper-layer" id="wallpaper-layer"></div>
+            <div class="chat-bg-layer" id="chat-bg-layer"></div>
 
             <!-- 顶部状态栏与灵动岛 -->
             <div class="status-header" id="status-drag-handle">
@@ -6335,12 +7416,958 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             screenEl.classList.toggle('on-home', uiState.currentApp === 'home');  
             screenEl.classList.toggle('in-anon', uiState.currentApp === 'ig' && uiState.igMode === 'anon');
             screenEl.classList.toggle('in-call', uiState.currentApp === 'phone' && Boolean(uiState.phoneActiveTarget));
+            screenEl.classList.toggle('in-tg', uiState.currentApp === 'tg');
+        }
+        updateChatBackgroundLayer();
+    };
+
+    // 聊天背景图解析与壁纸顶部明暗自动检测（仅 Snapchat 与 Telegram 聊天内页生效，单独背景优先于统一背景）
+    const chatBgAutoToneCache = {};
+    const chatBgTonePending = new Set();
+
+    const getEffectiveChatBgInfo = (app, targetId) => {
+        if (app === 'snap') {
+            const perUrl = (localConfig.snapChatBgMap && targetId) ? String(localConfig.snapChatBgMap[targetId] || '').trim() : '';
+            const globalUrl = String(localConfig.snapChatBgGlobal || '').trim();
+            if (perUrl) return { url: perUrl, source: 'single' };
+            if (globalUrl) return { url: globalUrl, source: 'global' };
+            return { url: '', source: 'default' };
+        }
+        if (app === 'tg') {
+            const perUrl = (localConfig.tgChatBgMap && targetId) ? String(localConfig.tgChatBgMap[targetId] || '').trim() : '';
+            const globalUrl = String(localConfig.tgChatBgGlobal || '').trim();
+            if (perUrl) return { url: perUrl, source: 'single' };
+            if (globalUrl) return { url: globalUrl, source: 'global' };
+            return { url: '', source: 'default' };
+        }
+        return { url: '', source: 'default' };
+    };
+
+    const getActiveChatBgInfo = () => {
+        if (uiState.currentApp === 'snap' && uiState.snapActiveThread && runtimeDB.snapThreads[uiState.snapActiveThread]) {
+            return getEffectiveChatBgInfo('snap', uiState.snapActiveThread);
+        }
+        if (uiState.currentApp === 'tg' && uiState.tgActiveGroupId && runtimeDB.tgGroups[uiState.tgActiveGroupId]) {
+            return getEffectiveChatBgInfo('tg', uiState.tgActiveGroupId);
+        }
+        return { url: '', source: 'default' };
+    };
+
+    const detectWallpaperTopTone = (url) => {
+        if (!url || chatBgAutoToneCache[url] || chatBgTonePending.has(url)) return;
+        chatBgTonePending.add(url);
+        try {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            const done = (tone) => {
+                chatBgTonePending.delete(url);
+                if (tone) {
+                    chatBgAutoToneCache[url] = tone;
+                    updateChatBackgroundLayer();
+                }
+            };
+            const timer = setTimeout(() => done(null), 6000);
+            img.onload = () => {
+                clearTimeout(timer);
+                try {
+                    const canvas = hostDoc.createElement('canvas');
+                    const w = 32;
+                    const h = 32;
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (!ctx) return done(null);
+                    // 按 cover 裁剪方式映射到顶部区域，采样顶部 30% 感知亮度决定顶栏文字黑白
+                    const iw = img.naturalWidth || w;
+                    const ih = img.naturalHeight || h;
+                    const scale = Math.max(w / iw, h / ih);
+                    const dw = iw * scale;
+                    const dh = ih * scale;
+                    const dx = (w - dw) / 2;
+                    const dy = (h - dh) / 2;
+                    ctx.drawImage(img, dx, dy, dw, dh);
+                    const sampleRows = 10;
+                    const data = ctx.getImageData(0, 0, w, sampleRows).data;
+                    let lumSum = 0;
+                    let count = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const a = data[i + 3] / 255;
+                        if (a <= 0.05) continue;
+                        lumSum += (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+                        count++;
+                    }
+                    const avgLum = count > 0 ? (lumSum / count) : 120;
+                    done(avgLum >= 145 ? 'light' : 'dark');
+                } catch (err) {
+                    done(null);
+                }
+            };
+            img.onerror = () => {
+                clearTimeout(timer);
+                done(null);
+            };
+            img.src = url;
+        } catch (e) {
+            chatBgTonePending.delete(url);
         }
     };
 
-    const renderCurrentApp = () => {  
-        updateClockAndWallpaper(); 
-        const viewport = shadow.getElementById('app-viewport');  
+    const resolveChatBgHeaderTone = (url) => {
+        if (!url) return null;
+        const override = localConfig.chatBgToneOverrides && localConfig.chatBgToneOverrides[url];
+        if (override === 'light' || override === 'dark') return override;
+        if (chatBgAutoToneCache[url]) return chatBgAutoToneCache[url];
+        detectWallpaperTopTone(url);
+        return localConfig.theme === 'dark' ? 'dark' : 'light';
+    };
+
+    const updateChatBackgroundLayer = () => {
+        const screenEl = shadow.getElementById('phone-screen');
+        const bgLayer = shadow.getElementById('chat-bg-layer');
+        if (!screenEl || !bgLayer) return;
+        const { url } = getActiveChatBgInfo();
+        if (!url) {
+            bgLayer.classList.remove('active');
+            bgLayer.style.backgroundImage = '';
+            screenEl.classList.remove('has-chat-bg', 'chat-bg-on-dark', 'chat-bg-on-light');
+            return;
+        }
+        const safeUrl = url.replace(/'/g, "\\'");
+        bgLayer.style.backgroundImage = `url('${safeUrl}')`;
+        bgLayer.classList.add('active');
+        const tone = resolveChatBgHeaderTone(url);
+        screenEl.classList.add('has-chat-bg');
+        screenEl.classList.toggle('chat-bg-on-dark', tone === 'dark');
+        screenEl.classList.toggle('chat-bg-on-light', tone === 'light');
+    };
+
+    // ===== 生图模型引擎 + IndexedDB 图片缓存系统 =====
+    const IMG_IDB_NAME = 'st_ios18_phone_img_cache_v1';
+    const IMG_IDB_STORE = 'images';
+    const imgCacheMemory = new Map(); // key -> { dataUrl, size, updatedAt }
+    const imgGenPendingSet = new Set(); // 正在生成的图片 key
+    const imgAutoTriedKeys = new Set(); // 已触发过自动生图的 key（防循环重试）
+    let imgAutoQueue = [];
+    let imgAutoRunning = false;
+    let imgIdbPromise = null;
+
+    const getImgCfg = () => {
+        const base = defaultLocalConfig.imageGenConfig;
+        const cur = (localConfig && localConfig.imageGenConfig) || {};
+        return Object.assign({}, base, cur, {
+            autoApps: Object.assign({}, base.autoApps, cur.autoApps || {}),
+            characterAppearances: Object.assign({}, cur.characterAppearances || {})
+        });
+    };
+
+    const isImgGenReady = () => {
+        const cfg = getImgCfg();
+        if (!cfg.enabled || !String(cfg.apiUrl || '').trim()) return false;
+        if (cfg.protocol === 'sd_webui') return true;
+        return Boolean(String(cfg.model || '').trim());
+    };
+
+    const hashImgString = (str) => {
+        const s = String(str || '');
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0).toString(36);
+    };
+
+    const buildImgCacheKey = (appType, slotId, sceneText) => {
+        return `${currentChatKey}::${appType}::${slotId}::${hashImgString(sceneText)}`;
+    };
+
+    const openImageCacheDB = () => {
+        if (imgIdbPromise) return imgIdbPromise;
+        if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+        imgIdbPromise = new Promise((resolve) => {
+            try {
+                const req = indexedDB.open(IMG_IDB_NAME, 1);
+                req.onupgradeneeded = (evt) => {
+                    const db = evt.target.result;
+                    if (!db.objectStoreNames.contains(IMG_IDB_STORE)) {
+                        const store = db.createObjectStore(IMG_IDB_STORE, { keyPath: 'key' });
+                        store.createIndex('chatKey', 'chatKey', { unique: false });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch (e) {
+                resolve(null);
+            }
+        });
+        return imgIdbPromise;
+    };
+
+    const loadChatImageCache = async () => {
+        imgCacheMemory.clear();
+        imgAutoTriedKeys.clear();
+        const db = await openImageCacheDB();
+        if (!db) return;
+        await new Promise((resolve) => {
+            try {
+                const tx = db.transaction(IMG_IDB_STORE, 'readonly');
+                const store = tx.objectStore(IMG_IDB_STORE);
+                const idx = store.index('chatKey');
+                const req = idx.getAll(currentChatKey);
+                req.onsuccess = () => {
+                    const list = Array.isArray(req.result) ? req.result : [];
+                    list.forEach(item => {
+                        if (item && item.key && item.dataUrl) {
+                            imgCacheMemory.set(item.key, {
+                                dataUrl: item.dataUrl,
+                                size: item.size || item.dataUrl.length,
+                                updatedAt: item.updatedAt || Date.now()
+                            });
+                        }
+                    });
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            } catch (e) {
+                resolve();
+            }
+        });
+        if (uiState.isPhoneOpen) renderCurrentApp();
+    };
+
+    const saveImageToCache = async (key, dataUrl) => {
+        if (!key || !dataUrl) return;
+        const record = {
+            key,
+            chatKey: currentChatKey,
+            dataUrl,
+            size: dataUrl.length,
+            updatedAt: Date.now()
+        };
+        imgCacheMemory.set(key, { dataUrl: record.dataUrl, size: record.size, updatedAt: record.updatedAt });
+        const db = await openImageCacheDB();
+        if (!db) return;
+        await new Promise((resolve) => {
+            try {
+                const tx = db.transaction(IMG_IDB_STORE, 'readwrite');
+                tx.objectStore(IMG_IDB_STORE).put(record);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            } catch (e) {
+                resolve();
+            }
+        });
+    };
+
+    const clearChatImageCache = async (currentOnly = true) => {
+        if (currentOnly) {
+            Array.from(imgCacheMemory.keys()).forEach(k => {
+                if (k.startsWith(currentChatKey + '::')) imgCacheMemory.delete(k);
+            });
+        } else {
+            imgCacheMemory.clear();
+        }
+        imgAutoTriedKeys.clear();
+        const db = await openImageCacheDB();
+        if (!db) return;
+        await new Promise((resolve) => {
+            try {
+                const tx = db.transaction(IMG_IDB_STORE, 'readwrite');
+                const store = tx.objectStore(IMG_IDB_STORE);
+                if (!currentOnly) {
+                    store.clear();
+                } else {
+                    const idx = store.index('chatKey');
+                    const curReq = idx.openKeyCursor(currentChatKey);
+                    curReq.onsuccess = (evt) => {
+                        const cursor = evt.target.result;
+                        if (cursor) {
+                            store.delete(cursor.primaryKey);
+                            cursor.continue();
+                        }
+                    };
+                }
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            } catch (e) {
+                resolve();
+            }
+        });
+    };
+
+    const getChatImageCacheStats = () => {
+        let count = 0;
+        let bytes = 0;
+        imgCacheMemory.forEach((v) => {
+            count++;
+            bytes += Number(v && v.size) || 0;
+        });
+        const kb = Math.round(bytes / 1024);
+        const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+        return { count, sizeLabel };
+    };
+
+    // 将外链或大图压缩为适中分辨率 DataURL（防临时外链失效并节省缓存体积）
+    const compressImageToDataUrl = (srcUrl, maxEdge = 1024, quality = 0.85) => {
+        return new Promise((resolve) => {
+            if (!srcUrl) return resolve('');
+            try {
+                const img = new Image();
+                if (!srcUrl.startsWith('data:')) img.crossOrigin = 'anonymous';
+                const timer = setTimeout(() => resolve(srcUrl), 8000);
+                img.onload = () => {
+                    clearTimeout(timer);
+                    try {
+                        const iw = img.naturalWidth || 512;
+                        const ih = img.naturalHeight || 512;
+                        const scale = Math.min(1, maxEdge / Math.max(iw, ih));
+                        const w = Math.max(1, Math.round(iw * scale));
+                        const h = Math.max(1, Math.round(ih * scale));
+                        const canvas = hostDoc.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return resolve(srcUrl);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        let out = '';
+                        try { out = canvas.toDataURL('image/webp', quality); } catch (e) {}
+                        if (!out || !out.startsWith('data:image/webp')) {
+                            out = canvas.toDataURL('image/jpeg', quality);
+                        }
+                        resolve(out || srcUrl);
+                    } catch (err) {
+                        resolve(srcUrl);
+                    }
+                };
+                img.onerror = () => {
+                    clearTimeout(timer);
+                    resolve(srcUrl);
+                };
+                img.src = srcUrl;
+            } catch (e) {
+                resolve(srcUrl);
+            }
+        });
+    };
+
+    const resolveImagesGenerationsUrl = (rawUrl) => {
+        const u = String(rawUrl || '').trim().replace(/\/+$/, '');
+        if (!u) return '';
+        if (/\/images\/generations$/i.test(u)) return u;
+        if (/\/chat\/completions$/i.test(u)) return u.replace(/\/chat\/completions$/i, '/images/generations');
+        if (/\/v\d+(?:beta\d*)?(?:\/openai)?$/i.test(u)) return u + '/images/generations';
+        return u + '/v1/images/generations';
+    };
+
+    const resolveSdWebuiUrl = (rawUrl) => {
+        const u = String(rawUrl || '').trim().replace(/\/+$/, '');
+        if (!u) return '';
+        if (/\/sdapi\/v1\/txt2img$/i.test(u)) return u;
+        if (/\/sdapi\/v1$/i.test(u)) return u + '/txt2img';
+        return u + '/sdapi/v1/txt2img';
+    };
+
+    const resolveSdModelsUrl = (rawUrl) => {
+        const u = String(rawUrl || '').trim().replace(/\/+$/, '');
+        if (!u) return '';
+        if (/\/sdapi\/v1\/txt2img$/i.test(u)) return u.replace(/\/txt2img$/i, '/sd-models');
+        if (/\/sdapi\/v1\/sd-models$/i.test(u)) return u;
+        if (/\/sdapi\/v1$/i.test(u)) return u + '/sd-models';
+        return u + '/sdapi/v1/sd-models';
+    };
+
+    const resolveNovelAiUrl = (rawUrl) => {
+        const u = String(rawUrl || '').trim().replace(/\/+$/, '');
+        if (!u) return 'https://image.novelai.net/ai/generate-image';
+        if (/\/ai\/generate-image$/i.test(u)) return u;
+        if (/\/ai$/i.test(u)) return u + '/generate-image';
+        return u + '/ai/generate-image';
+    };
+
+    const IMG_ASPECT_SPECS = {
+        '1:1':  { label: '1:1 方形', openai: '1024x1024', sd: [1024, 1024], nai: [1024, 1024] },
+        '3:4':  { label: '3:4 竖屏', openai: '1024x1536', sd: [832, 1216],  nai: [832, 1216]  },
+        '9:16': { label: '9:16 竖屏', openai: '1024x1792', sd: [768, 1344],  nai: [768, 1344]  },
+        '4:3':  { label: '4:3 横屏', openai: '1344x1024', sd: [1152, 896],  nai: [1152, 896]  },
+        '16:9': { label: '16:9 宽屏', openai: '1792x1024', sd: [1216, 832],  nai: [1216, 832]  }
+    };
+
+    const getDefaultAspectForApp = (appType) => {
+        if (appType === 'igStory' || appType === 'snap') return '9:16';
+        if (appType === 'tinder') return '3:4';
+        if (appType === 'tg') return '4:3';
+        return '1:1';
+    };
+
+    const getImageSizeForApp = (appType, aspectOverride = '', protocol = 'openai_images') => {
+        const aspectKey = (aspectOverride && IMG_ASPECT_SPECS[aspectOverride])
+            ? aspectOverride
+            : getDefaultAspectForApp(appType);
+        const spec = IMG_ASPECT_SPECS[aspectKey] || IMG_ASPECT_SPECS['1:1'];
+        const [w, h] = protocol === 'novelai' ? spec.nai : (protocol === 'sd_webui' ? spec.sd : spec.openai.split('x').map(Number));
+        return {
+            aspectKey,
+            size: protocol === 'openai_images' ? spec.openai : `${w}x${h}`,
+            width: w || 1024,
+            height: h || 1024,
+            ratio: spec.label
+        };
+    };
+
+    const bytesToDataUrl = (bytes, mime = 'image/png') => {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return `data:${mime};base64,${btoa(binary)}`;
+    };
+
+    // 纯浏览器解析 NovelAI 返回的 ZIP 压缩流，提取其中的 PNG 图片字节
+    const extractPngFromZipBytes = async (arrayBuffer) => {
+        const bytes = new Uint8Array(arrayBuffer);
+        // 若接口直接返回了原始 PNG
+        if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+            return bytesToDataUrl(bytes, 'image/png');
+        }
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        if (bytes.length > 30 && view.getUint32(0, true) === 0x04034b50) {
+            const compression = view.getUint16(8, true);
+            let compSize = view.getUint32(18, true);
+            const nameLen = view.getUint16(26, true);
+            const extraLen = view.getUint16(28, true);
+            const dataStart = 30 + nameLen + extraLen;
+            if (compSize === 0) {
+                // 使用 data descriptor 时定位中央目录头 0x02014b50
+                let endPos = bytes.length;
+                for (let i = dataStart; i < bytes.length - 4; i++) {
+                    if (view.getUint32(i, true) === 0x02014b50 || view.getUint32(i, true) === 0x08074b50) {
+                        endPos = i;
+                        break;
+                    }
+                }
+                compSize = Math.max(0, endPos - dataStart);
+            }
+            const compressed = bytes.subarray(dataStart, dataStart + compSize);
+            if (compression === 0) {
+                return bytesToDataUrl(compressed, 'image/png');
+            }
+            if (compression === 8 && typeof DecompressionStream === 'function') {
+                const ds = new DecompressionStream('deflate-raw');
+                const writer = ds.writable.getWriter();
+                writer.write(compressed);
+                writer.close();
+                const outBuf = await new Response(ds.readable).arrayBuffer();
+                return bytesToDataUrl(new Uint8Array(outBuf), 'image/png');
+            }
+        }
+        // 兜底：直接扫描未压缩的 PNG 文件头
+        for (let i = 0; i < bytes.length - 8; i++) {
+            if (bytes[i] === 0x89 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x4E && bytes[i + 3] === 0x47) {
+                return bytesToDataUrl(bytes.subarray(i), 'image/png');
+            }
+        }
+        throw new Error('无法解析 NovelAI 返回的图片压缩包，请升级浏览器或检查代理响应');
+    };
+
+    const fetchImgGenModelList = async (cfg) => {
+        if (cfg.protocol === 'novelai') {
+            return [
+                'nai-diffusion-4-full',
+                'nai-diffusion-4-curated-preview',
+                'nai-diffusion-3',
+                'nai-diffusion-furry-3'
+            ];
+        }
+        if (cfg.protocol === 'sd_webui') {
+            const url = resolveSdModelsUrl(cfg.apiUrl);
+            if (!url) throw new Error('请先填写本地 SD WebUI 地址');
+            const headers = { 'Content-Type': 'application/json' };
+            if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+            const resp = await fetch(url, { method: 'GET', headers });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const arr = await resp.json();
+            if (!Array.isArray(arr)) return [];
+            return arr
+                .map(m => (typeof m === 'string' ? m : (m && (m.title || m.model_name || m.name))))
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b));
+        }
+        return fetchSubModelList(cfg.apiUrl, cfg.apiKey);
+    };
+
+    // 根据发帖人与画面描述自动匹配角色外貌词典
+    const matchCharacterAppearances = (author, sceneText, appMap) => {
+        const matched = [];
+        if (!appMap || typeof appMap !== 'object') return matched;
+        const haystack = `${author || ''} ${sceneText || ''}`.toLowerCase();
+        Object.entries(appMap).forEach(([rawName, rawDesc]) => {
+            const name = String(rawName || '').trim();
+            const desc = String(rawDesc || '').trim();
+            if (!name || !desc) return;
+            const lowerName = name.toLowerCase();
+            const firstToken = lowerName.split(/\s+/)[0];
+            if (haystack.includes(lowerName) || (firstToken && firstToken.length >= 3 && String(author || '').toLowerCase().includes(firstToken))) {
+                matched.push(`${name}: ${desc}`);
+            }
+        });
+        return matched;
+    };
+
+    // 拼装生图提示词（可选调用副模型将中文描述转译为英文绘图词；支持微调附加词）
+    const composeImagePrompt = async (cfg, appType, author, sceneText, extraPrompt = '') => {
+        const matchedChars = matchCharacterAppearances(author, sceneText, cfg.characterAppearances);
+        const charLine = matchedChars.length > 0 ? `Character appearance: ${matchedChars.join('; ')}.` : '';
+        const styleLine = String(cfg.stylePrompt || '').trim();
+        const extraLine = String(extraPrompt || '').trim();
+        const negLine = String(cfg.negativePrompt || '').trim();
+        const separateNeg = cfg.protocol === 'sd_webui' || cfg.protocol === 'novelai';
+
+        let scenePart = String(sceneText || '').trim();
+        if (cfg.translateWithSubModel) {
+            const subCfg = getSubCfg();
+            if (String(subCfg.apiUrl || '').trim() && String(subCfg.model || '').trim()) {
+                try {
+                    const transMsgs = [
+                        {
+                            role: 'system',
+                            content: 'You are a concise image prompt writer. Convert the Chinese scene description and character appearance into a single fluent English photography/image generation prompt (under 90 words). Output the English prompt only, with no explanation, no quotes, and no markdown.'
+                        },
+                        {
+                            role: 'user',
+                            content: `Scene: ${scenePart}\n${charLine ? charLine + '\n' : ''}${styleLine ? 'Style: ' + styleLine + '\n' : ''}${extraLine ? 'Extra details: ' + extraLine : ''}`
+                        }
+                    ];
+                    const translated = await callSubModelChatApi(Object.assign({}, subCfg, { maxTokens: 220, temperature: 0.4 }), transMsgs, null);
+                    const cleanTrans = String(translated || '').replace(/^["'`]+|["'`]+$/g, '').trim();
+                    if (cleanTrans) {
+                        return (!separateNeg && negLine) ? `${cleanTrans}. Avoid: ${negLine}` : cleanTrans;
+                    }
+                } catch (err) {
+                    console.warn('[iOS Phone] 副模型转译绘图提示词失败，回退直接拼装:', err);
+                }
+            }
+        }
+
+        const parts = [];
+        if (styleLine) parts.push(styleLine);
+        if (charLine) parts.push(charLine);
+        parts.push(scenePart);
+        if (extraLine) parts.push(extraLine);
+        if (!separateNeg && negLine) parts.push(`Avoid: ${negLine}`);
+        return parts.join(', ');
+    };
+
+    // 从 OpenAI 对话生图返回体中提取图片（支持 base64、images 数组、Markdown 图片和直链）
+    const extractImageFromChatResponse = (json) => {
+        const choice = json && json.choices && json.choices[0];
+        const msg = choice && choice.message;
+        if (!msg) return '';
+
+        const pickFromObj = (obj) => {
+            if (!obj) return '';
+            if (typeof obj === 'string') return obj;
+            if (obj.b64_json) return `data:image/png;base64,${obj.b64_json}`;
+            if (obj.url) return obj.url;
+            if (obj.image_url && typeof obj.image_url === 'string') return obj.image_url;
+            if (obj.image_url && obj.image_url.url) return obj.image_url.url;
+            if (obj.inline_data && obj.inline_data.data) {
+                return `data:${obj.inline_data.mime_type || 'image/png'};base64,${obj.inline_data.data}`;
+            }
+            return '';
+        };
+
+        if (Array.isArray(msg.images)) {
+            for (const im of msg.images) {
+                const got = pickFromObj(im);
+                if (got) return got;
+            }
+        }
+        if (Array.isArray(msg.content)) {
+            for (const part of msg.content) {
+                const got = pickFromObj(part);
+                if (got) return got;
+            }
+        }
+        const text = typeof msg.content === 'string'
+            ? msg.content
+            : (Array.isArray(msg.content) ? msg.content.map(p => (p && p.text) || '').join('\n') : '');
+        if (!text) return '';
+
+        const b64Match = text.match(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/);
+        if (b64Match) return b64Match[0].replace(/\s+/g, '');
+        const mdImgMatch = text.match(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/i);
+        if (mdImgMatch) return mdImgMatch[1];
+        const rawUrlMatch = text.match(/https?:\/\/[^\s"'<>)]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>)]*)?/i)
+            || text.match(/https?:\/\/[^\s"'<>)]+/i);
+        return rawUrlMatch ? rawUrlMatch[0] : '';
+    };
+
+    // 核心生图请求接口（兼容 OpenAI Images / OpenAI Chat / SD WebUI / NovelAI 四种协议）
+    const callImageGenApi = async (cfg, prompt, appType, aspectOverride = '') => {
+        const headers = { 'Content-Type': 'application/json' };
+        if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+        const { size, width, height, ratio } = getImageSizeForApp(appType, aspectOverride, cfg.protocol);
+        const stepsVal = Math.max(1, Math.min(100, parseInt(cfg.steps, 10) || 28));
+        const cfgVal = isNaN(parseFloat(cfg.cfgScale)) ? 6 : Math.max(1, Math.min(30, parseFloat(cfg.cfgScale)));
+        const seedNum = parseInt(cfg.seed, 10);
+        const negPrompt = String(cfg.negativePrompt || '').trim();
+
+        if (cfg.protocol === 'sd_webui') {
+            const url = resolveSdWebuiUrl(cfg.apiUrl);
+            if (!url) throw new Error('请先填写本地 SD WebUI 地址（如 http://127.0.0.1:7860）');
+            const payload = {
+                prompt,
+                negative_prompt: negPrompt,
+                steps: stepsVal,
+                cfg_scale: cfgVal,
+                width,
+                height,
+                seed: isNaN(seedNum) ? -1 : seedNum,
+                batch_size: 1,
+                n_iter: 1
+            };
+            const samplerName = String(cfg.sampler || '').trim();
+            if (samplerName) payload.sampler_name = samplerName;
+            const sdModel = String(cfg.model || '').trim();
+            if (sdModel) {
+                payload.override_settings = { sd_model_checkpoint: sdModel };
+                payload.override_settings_restore_afterwards = true;
+            }
+            const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+            const rawText = await resp.text();
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawText.slice(0, 140)}`);
+            const json = JSON.parse(rawText);
+            const b64 = json && Array.isArray(json.images) ? json.images[0] : '';
+            if (!b64) throw new Error('SD WebUI 未返回有效图像数据');
+            return b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`;
+        }
+
+        if (cfg.protocol === 'novelai') {
+            const url = resolveNovelAiUrl(cfg.apiUrl);
+            const naiModel = String(cfg.model || '').trim() || 'nai-diffusion-3';
+            const isV4 = /nai-diffusion-4/i.test(naiModel);
+            const naiSeed = (!isNaN(seedNum) && seedNum >= 0) ? seedNum : Math.floor(Math.random() * 2147483647);
+            const samplerName = String(cfg.sampler || '').trim() || 'k_euler_ancestral';
+            const params = {
+                params_version: isV4 ? 3 : 1,
+                width,
+                height,
+                scale: cfgVal,
+                sampler: samplerName,
+                steps: Math.min(50, stepsVal),
+                n_samples: 1,
+                ucPreset: 0,
+                qualityToggle: true,
+                sm: !isV4,
+                sm_dyn: false,
+                seed: naiSeed,
+                negative_prompt: negPrompt || 'lowres, bad anatomy, bad hands, text, error, missing fingers, blurry',
+                noise_schedule: 'native'
+            };
+            if (isV4) {
+                params.v4_prompt = {
+                    caption: { base_caption: prompt, char_captions: [] },
+                    use_coords: false,
+                    use_order: true
+                };
+                params.v4_negative_prompt = {
+                    caption: { base_caption: params.negative_prompt, char_captions: [] }
+                };
+            }
+            const payload = {
+                input: prompt,
+                model: naiModel,
+                action: 'generate',
+                parameters: params
+            };
+            const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+            if (!resp.ok) {
+                const errText = await resp.text().catch(() => '');
+                throw new Error(`HTTP ${resp.status}${errText ? ': ' + errText.slice(0, 140) : ''}`);
+            }
+            const buf = await resp.arrayBuffer();
+            return await extractPngFromZipBytes(buf);
+        }
+
+        if (cfg.protocol === 'openai_chat') {
+            const url = resolveChatCompletionsUrl(cfg.apiUrl);
+            if (!url) throw new Error('请先填写生图 API 地址');
+            const payload = {
+                model: String(cfg.model || '').trim(),
+                messages: [
+                    {
+                        role: 'user',
+                        content: `Generate a single high-quality image (${ratio}) based on the following description. Return the image directly:\n${prompt}`
+                    }
+                ],
+                stream: false
+            };
+            const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+            const rawText = await resp.text();
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawText.slice(0, 140)}`);
+            const json = JSON.parse(rawText);
+            const imgSrc = extractImageFromChatResponse(json);
+            if (!imgSrc) throw new Error('对话生图接口未返回可识别的图片数据或链接');
+            return imgSrc;
+        }
+
+        // 默认：OpenAI Images (/v1/images/generations)
+        const url = resolveImagesGenerationsUrl(cfg.apiUrl);
+        if (!url) throw new Error('请先填写生图 API 地址');
+
+        const doReq = async (reqSize) => {
+            const payload = {
+                model: String(cfg.model || '').trim(),
+                prompt,
+                n: 1,
+                size: reqSize
+            };
+            const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+            const rawText = await resp.text();
+            return { ok: resp.ok, status: resp.status, rawText };
+        };
+
+        let res = await doReq(size);
+        // 若接口不支持非 1:1 尺寸，自动回退 1024x1024 重试一次
+        if (!res.ok && size !== '1024x1024' && res.status === 400) {
+            res = await doReq('1024x1024');
+        }
+        if (!res.ok) {
+            let errMsg = `HTTP ${res.status}`;
+            try {
+                const parsedErr = JSON.parse(res.rawText);
+                if (parsedErr && parsedErr.error && parsedErr.error.message) errMsg += `: ${parsedErr.error.message}`;
+            } catch (e) {
+                if (res.rawText) errMsg += `: ${res.rawText.slice(0, 120)}`;
+            }
+            throw new Error(errMsg);
+        }
+
+        const json = JSON.parse(res.rawText);
+        const item = json && Array.isArray(json.data) ? json.data[0] : null;
+        if (item && item.b64_json) return `data:image/png;base64,${item.b64_json}`;
+        if (item && item.url) return item.url;
+        if (json && json.url) return json.url;
+        throw new Error('生图接口未返回有效图片');
+    };
+
+    const requestGenerateSceneImage = async ({ key, appType, author, sceneText, overrideSceneText = '', aspectOverride = '', extraPrompt = '', force = false, silent = false }) => {
+        const effectiveScene = String(overrideSceneText || sceneText || '').trim();
+        if (!key || !effectiveScene) return false;
+        if (imgGenPendingSet.has(key)) return false;
+        const cfg = getImgCfg();
+        if (!cfg.enabled) {
+            if (!silent) notifyIsland('🎨 请先在「设置 → 生图模型配置」中开启生图引擎', 3600);
+            return false;
+        }
+        const needModelName = cfg.protocol !== 'sd_webui';
+        if (!String(cfg.apiUrl || '').trim() || (needModelName && !String(cfg.model || '').trim())) {
+            if (!silent) notifyIsland('⚠️ 请先在「设置 → 生图模型配置」中填写 API 地址与模型名', 4000);
+            return false;
+        }
+        if (!force && imgCacheMemory.has(key)) return true;
+
+        imgGenPendingSet.add(key);
+        if (uiState.isPhoneOpen) renderCurrentApp();
+        const modelLabel = String(cfg.model || '').trim() || (cfg.protocol === 'sd_webui' ? 'SD WebUI' : cfg.protocol);
+        if (!silent) notifyIsland(`🎨 正在绘制画面 (${modelLabel})...`, 12000);
+
+        try {
+            const finalPrompt = await composeImagePrompt(cfg, appType, author, effectiveScene, extraPrompt);
+            const rawImgSrc = await callImageGenApi(cfg, finalPrompt, appType, aspectOverride);
+            const storedUrl = await compressImageToDataUrl(rawImgSrc, 1024, 0.85);
+            await saveImageToCache(key, storedUrl);
+            const cachedRec = imgCacheMemory.get(key);
+            if (cachedRec) {
+                cachedRec.lastSceneText = effectiveScene;
+                cachedRec.lastAspect = aspectOverride || '';
+                cachedRec.lastExtraPrompt = extraPrompt || '';
+            }
+            // 生图成功后默认展示图片而非文字
+            uiState.imgShowTextKeys = (uiState.imgShowTextKeys || []).filter(k => k !== key);
+            if (uiState.imgPreviewModal && uiState.imgPreviewModal.key === key) {
+                uiState.imgPreviewModal.src = storedUrl;
+                uiState.imgPreviewModal.sceneText = effectiveScene;
+            }
+            if (!silent) notifyIsland('🖼️ 画面生成完成并已缓存', 2600);
+            return true;
+        } catch (err) {
+            console.error('[iOS Phone] 生图失败:', err);
+            if (!silent) notifyIsland(`❌ 生图失败：${err && err.message ? err.message : '请检查生图 API 配置'}`, 4800);
+            return false;
+        } finally {
+            imgGenPendingSet.delete(key);
+            if (uiState.isPhoneOpen) renderCurrentApp();
+        }
+    };
+
+    // 串行调度自动生图队列（防止并发触发接口限流）
+    const drainAutoImageQueue = async () => {
+        if (imgAutoRunning) return;
+        imgAutoRunning = true;
+        try {
+            while (imgAutoQueue.length > 0) {
+                const task = imgAutoQueue.shift();
+                if (!task || imgCacheMemory.has(task.key) || imgGenPendingSet.has(task.key)) continue;
+                await requestGenerateSceneImage(Object.assign({}, task, { silent: true }));
+            }
+        } finally {
+            imgAutoRunning = false;
+        }
+    };
+
+    const scheduleAutoImageGenFromDom = (containerEl) => {
+        if (!containerEl || !isImgGenReady()) return;
+        const cfg = getImgCfg();
+        const autoMap = cfg.autoApps || {};
+        const slots = containerEl.querySelectorAll('[data-gen-slot-key][data-gen-latest="1"]');
+        let queued = 0;
+        slots.forEach(slot => {
+            if (queued >= 3) return;
+            const appType = slot.getAttribute('data-gen-app') || 'ig';
+            if (!autoMap[appType]) return;
+            const key = slot.getAttribute('data-gen-slot-key');
+            if (!key || imgCacheMemory.has(key) || imgGenPendingSet.has(key) || imgAutoTriedKeys.has(key)) return;
+            imgAutoTriedKeys.add(key);
+            imgAutoQueue.push({
+                key,
+                appType,
+                author: slot.getAttribute('data-gen-author') || '',
+                sceneText: slot.getAttribute('data-gen-scene') || ''
+            });
+            queued++;
+        });
+        if (queued > 0) drainAutoImageQueue();
+    };
+
+    // 统一渲染各软件图片槽位（未开启生图功能时隐藏全部生图按钮；开启后支持生图、ALT 切换、微调重绘、全屏预览）
+    const renderGenImageSlot = ({ appType, slotId, author = '', sceneText = '', isLatest = false, badgeText = '', extraClass = '', innerClickAttr = '' }) => {
+        const cleanScene = String(sceneText || '').trim();
+        const key = buildImgCacheKey(appType, slotId, cleanScene);
+        const imgEnabled = Boolean(getImgCfg().enabled);
+        const cached = imgCacheMemory.get(key);
+        const isPending = imgGenPendingSet.has(key);
+        const forceText = (uiState.imgShowTextKeys || []).includes(key);
+        const showImg = Boolean(imgEnabled && cached && cached.dataUrl && !forceText);
+
+        const safeKey = key.replace(/"/g, '&quot;');
+        const safeAuthor = String(author || '').replace(/"/g, '&quot;');
+        const safeSceneAttr = cleanScene.replace(/"/g, '&quot;');
+        const clsMap = {
+            ig: 'is-ig-post',
+            igStory: 'is-ig-story',
+            snap: 'is-snap',
+            tinder: 'is-tinder',
+            tg: 'is-tg'
+        };
+        const variantCls = clsMap[appType] || 'is-ig-post';
+
+        const toolbarHtml = !imgEnabled ? '' : (cached && cached.dataUrl ? `
+            <div class="gen-img-toolbar">
+                <button class="gen-img-pill-btn" data-gen-action="toggle-text" title="${showImg ? '切回画面文字描述' : '切回已生成图片'}">${showImg ? 'ALT' : '看图'}</button>
+                <button class="gen-img-pill-btn icon-only" data-gen-action="redraw" title="微调提示词并重新生成" ${isPending ? 'disabled' : ''}><i class="fas fa-rotate-right"></i></button>
+                ${showImg ? `<button class="gen-img-pill-btn icon-only" data-gen-action="preview" title="全屏查看大图 / 设为头像"><i class="fas fa-expand"></i></button>` : ''}
+            </div>
+        ` : `
+            <div class="gen-img-toolbar">
+                <button class="gen-img-pill-btn" data-gen-action="generate" title="调用生图模型绘制此画面" ${isPending ? 'disabled' : ''}>
+                    <i class="fas ${isPending ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></i>
+                    <span>${isPending ? '绘制中' : '生图'}</span>
+                </button>
+            </div>
+        `);
+
+        const bodyHtml = showImg ? `
+            <div class="gen-img-picture-wrap" ${innerClickAttr}>
+                <img class="gen-img-picture" src="${cached.dataUrl.replace(/"/g, '&quot;')}" alt="AI 生成画面" ${appType !== 'tinder' ? 'data-gen-action="preview"' : ''}>
+            </div>
+        ` : `
+            <div class="gen-img-text-wrap" ${innerClickAttr}>
+                ${appType === 'igStory' ? `<div class="ig-story-scene-tag"><i class="fab fa-instagram"></i> STORY</div>` : ''}
+                ${appType === 'tg' ? `<div class="tg-photo-badge"><i class="fas fa-image"></i> Photo</div>` : ''}
+                <div class="${appType === 'ig' ? 'ig-photo-desc-text' : (appType === 'igStory' ? 'ig-story-scene-text' : '')}">${cleanScene}</div>
+            </div>
+        `;
+
+        return `
+            <div class="gen-img-slot ${variantCls} ${showImg ? 'has-img' : ''} ${extraClass}"
+                 data-gen-slot-key="${safeKey}"
+                 data-gen-app="${appType}"
+                 data-gen-author="${safeAuthor}"
+                 data-gen-scene="${safeSceneAttr}"
+                 data-gen-latest="${isLatest ? '1' : '0'}">
+                ${badgeText ? `<span class="gen-img-badge-left">${badgeText}</span>` : ''}
+                ${toolbarHtml}
+                ${bodyHtml}
+                ${isPending ? `
+                    <div class="gen-img-loading-overlay">
+                        <i class="fas fa-spinner fa-spin" style="font-size:20px;"></i>
+                        <span>正在绘制画面...</span>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    };
+
+    const bindGenImageActions = (containerEl, hooks = {}) => {
+        if (!containerEl) return;
+        containerEl.querySelectorAll('[data-gen-action]').forEach(el => {
+            if (el.dataset.genBound) return;
+            el.dataset.genBound = '1';
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const action = el.getAttribute('data-gen-action');
+                const slot = el.closest('[data-gen-slot-key]');
+                if (!slot) return;
+                const key = slot.getAttribute('data-gen-slot-key');
+                const appType = slot.getAttribute('data-gen-app') || 'ig';
+                const author = slot.getAttribute('data-gen-author') || '';
+                const sceneText = slot.getAttribute('data-gen-scene') || '';
+
+                if (action === 'generate') {
+                    if (typeof hooks.onStartGenerate === 'function') hooks.onStartGenerate();
+                    requestGenerateSceneImage({ key, appType, author, sceneText, force: false, silent: false });
+                } else if (action === 'redraw') {
+                    if (typeof hooks.onStartGenerate === 'function') hooks.onStartGenerate();
+                    const prevRec = imgCacheMemory.get(key);
+                    uiState.imgTweakModal = {
+                        key,
+                        appType,
+                        author,
+                        origSceneText: sceneText,
+                        sceneText: (prevRec && prevRec.lastSceneText) || sceneText,
+                        aspectRatio: (prevRec && prevRec.lastAspect) || getDefaultAspectForApp(appType),
+                        extraPrompt: (prevRec && prevRec.lastExtraPrompt) || ''
+                    };
+                    renderActiveModals();
+                } else if (action === 'toggle-text') {
+                    if (!Array.isArray(uiState.imgShowTextKeys)) uiState.imgShowTextKeys = [];
+                    const idx = uiState.imgShowTextKeys.indexOf(key);
+                    if (idx >= 0) uiState.imgShowTextKeys.splice(idx, 1);
+                    else uiState.imgShowTextKeys.push(key);
+                    renderCurrentApp();
+                } else if (action === 'preview') {
+                    const cached = imgCacheMemory.get(key);
+                    if (!cached || !cached.dataUrl) return;
+                    if (typeof hooks.onStartGenerate === 'function') hooks.onStartGenerate();
+                    uiState.imgPreviewModal = {
+                        key,
+                        appType,
+                        author,
+                        sceneText,
+                        src: cached.dataUrl
+                    };
+                    renderActiveModals();
+                }
+            });
+        });
+        scheduleAutoImageGenFromDom(containerEl);
+    };
+
+    const renderCurrentApp = () => {
+        updateClockAndWallpaper();
+        const viewport = shadow.getElementById('app-viewport');
         if (!viewport) return;
 
         const prevScrollEl = viewport.querySelector('.scroll-y');
@@ -6371,6 +8398,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         }
 
         bindAvatarClickListeners();
+        bindGenImageActions(viewport);
         renderActiveModals();
         updateFloatingOrbBadge();
     };
@@ -6927,9 +8955,31 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 const isPostMine = Boolean(post.isMine || isUserSelfName(post.author));
                 const cleanIgText = (str) => String(str || '').replace(/^\s*(?:【(?:画面|配图|图片|照片|配字|配文|文案)】|\[(?:画面|配图|图片|照片|配字|配文|文案)\]|(?:画面|配图|照片|配文|配字)\s*\d*\s*[：:])\s*/gi, '').trim();
                 const photoSegments = post.imgDesc.split('/').map(s => cleanIgText(s)).filter(Boolean);
-                const photoHtml = photoSegments.map((seg, idx) => `
-                    <div style="margin-bottom:${idx < photoSegments.length - 1 ? '8px' : '0'};">${seg}</div>
-                `).join('');
+                const totalPhotos = Math.max(1, photoSegments.length);
+                const rawPhotoIdx = (uiState.igPostPhotoIdxMap && uiState.igPostPhotoIdxMap[post.id]) || 0;
+                const curPhotoIdx = ((rawPhotoIdx % totalPhotos) + totalPhotos) % totalPhotos;
+                const safePostIdAttr = String(post.id).replace(/"/g, '&quot;');
+                const activeSlotHtml = renderGenImageSlot({
+                    appType: 'ig',
+                    slotId: `${post.id}_${curPhotoIdx}`,
+                    author: post.author,
+                    sceneText: photoSegments[curPhotoIdx] || cleanIgText(post.imgDesc),
+                    isLatest: Boolean(post.isLatest),
+                    badgeText: totalPhotos > 1 ? `${curPhotoIdx + 1}/${totalPhotos}` : ''
+                });
+                const carouselBarHtml = totalPhotos > 1 ? `
+                    <div class="ig-carousel-controls">
+                        <div class="ig-carousel-dots">
+                            ${photoSegments.map((_, idx) => `<button class="ig-carousel-dot ${idx === curPhotoIdx ? 'active' : ''}" data-ig-slide-post="${safePostIdAttr}" data-ig-slide-total="${totalPhotos}" data-ig-slide-to="${idx}" title="切换到第 ${idx + 1} 张" aria-label="切换到第 ${idx + 1} 张"></button>`).join('')}
+                        </div>
+                    </div>
+                ` : '';
+                const photoSlotsHtml = `
+                    <div data-ig-carousel-touch="${safePostIdAttr}" data-ig-slide-total="${totalPhotos}">
+                        ${activeSlotHtml}
+                    </div>
+                    ${carouselBarHtml}
+                `;
                 const cleanCaption = cleanIgText(post.caption);
 
                 const commentsHtml = post.comments.map(c => {
@@ -6963,8 +9013,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                             <i class="fas fa-ellipsis" style="color:var(--ios-text-secondary);"></i>
                         </div>
 
-                    <div class="ig-text-photo-box">
-                        <div class="ig-photo-desc-text">${photoHtml}</div>
+                    <div class="gen-img-multi-stack">
+                        ${photoSlotsHtml}
                     </div>
 
                     <div class="ig-post-actions">
@@ -7448,6 +9498,48 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             });
         });
 
+        // IG 多图帖子底部圆点指示器与触控左右轻扫切换
+        const switchIgPostPhoto = (postId, totalCount, nextIdx) => {
+            if (!postId || totalCount <= 1) return;
+            if (!uiState.igPostPhotoIdxMap || typeof uiState.igPostPhotoIdxMap !== 'object') {
+                uiState.igPostPhotoIdxMap = {};
+            }
+            uiState.igPostPhotoIdxMap[postId] = ((nextIdx % totalCount) + totalCount) % totalCount;
+            renderCurrentApp();
+        };
+
+        viewport.querySelectorAll('[data-ig-slide-post][data-ig-slide-to]').forEach(dot => {
+            dot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const pid = dot.getAttribute('data-ig-slide-post');
+                const total = parseInt(dot.getAttribute('data-ig-slide-total'), 10) || 1;
+                const toIdx = parseInt(dot.getAttribute('data-ig-slide-to'), 10) || 0;
+                switchIgPostPhoto(pid, total, toIdx);
+            });
+        });
+
+        viewport.querySelectorAll('[data-ig-carousel-touch]').forEach(box => {
+            const total = parseInt(box.getAttribute('data-ig-slide-total'), 10) || 1;
+            if (total <= 1) return;
+            let swipeStartX = 0;
+            let swipeStartY = 0;
+            box.addEventListener('touchstart', (e) => {
+                if (!e.touches || !e.touches[0]) return;
+                swipeStartX = e.touches[0].clientX;
+                swipeStartY = e.touches[0].clientY;
+            }, { passive: true });
+            box.addEventListener('touchend', (e) => {
+                if (!e.changedTouches || !e.changedTouches[0]) return;
+                const dx = e.changedTouches[0].clientX - swipeStartX;
+                const dy = e.changedTouches[0].clientY - swipeStartY;
+                if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    const pid = box.getAttribute('data-ig-carousel-touch');
+                    const cur = (uiState.igPostPhotoIdxMap && uiState.igPostPhotoIdxMap[pid]) || 0;
+                    switchIgPostPhoto(pid, total, cur + (dx < 0 ? 1 : -1));
+                }
+            }, { passive: true });
+        });
+
         viewport.querySelectorAll('[data-like-id]').forEach(el => { 
             el.addEventListener('click', () => {   
                 const id = el.getAttribute('data-like-id');   
@@ -7625,10 +9717,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         return { scene, caption };
     };
 
-    const renderSnapMediaHtml = (raw) => {
+    const renderSnapMediaHtml = (raw, meta = {}) => {
         const { scene, caption } = parseSnapContent(raw);
+        const slotHtml = renderGenImageSlot({
+            appType: 'snap',
+            slotId: meta.id || ('snap_' + hashImgString(scene)),
+            author: meta.author || '',
+            sceneText: scene,
+            isLatest: Boolean(meta.isLatest)
+        });
         return `
-            <div class="snap-photo-box">${scene}</div>
+            <div style="margin-top:4px;">${slotHtml}</div>
             ${caption ? `<div class="snap-msg-body" style="margin-top:6px;">${caption}</div>` : ''}
         `;
     };
@@ -8327,7 +10426,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         </div>
                     </div>
                     ${m.type === 'SNAP'
-                        ? renderSnapMediaHtml(m.content)
+                        ? renderSnapMediaHtml(m.content, { id: m.id, author: isMe ? ((localConfig.igUserProfile && localConfig.igUserProfile.name) || 'Me') : m.sender, isLatest: m.isLatest })
                         : (m.type === 'VOICE'
                             ? renderSnapVoiceHtml(m)
                             : `<div class="snap-msg-body">${displayText}</div>`)
@@ -8374,6 +10473,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
         const dropdownHtml = uiState.snapMoreMenuOpen ? `
             <div class="snap-dropdown-menu">
+                <div class="snap-menu-item" id="snap-act-chatbg">
+                    <i class="fas fa-image"></i> 设置聊天背景
+                </div>
                 <div class="snap-menu-item" id="snap-act-select">
                     <i class="fas fa-broom"></i> 删除聊天记录
                 </div>
@@ -8492,6 +10594,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         };
         viewport.querySelector('#snap-header-edit-note')?.addEventListener('click', openSnapNoteEditor);
         viewport.querySelector('#snap-act-editnote')?.addEventListener('click', openSnapNoteEditor);
+
+        // 0-b) 设置 Snapchat 聊天背景
+        viewport.querySelector('#snap-act-chatbg')?.addEventListener('click', () => {
+            uiState.snapMoreMenuOpen = false;
+            uiState.chatBgModal = {
+                app: 'snap',
+                targetId: contact,
+                targetLabel: getSnapDisplayName(contact)
+            };
+            renderCurrentApp();
+        });
 
         // 0) 选择删除部分聊天记录（多选模式）
         viewport.querySelector('#snap-act-select')?.addEventListener('click', () => {   
@@ -9068,9 +11181,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         <div class="tinder-card">
                             <div class="tinder-photo-bars">${barsHtml}</div>
 
-                            <div class="tinder-scene-box" id="tinder-cycle-photo" title="点击切换下一张照片 (${safeIdx + 1}/${photos.length})">
-                                <div>${photos[safeIdx]}</div>
-                            </div>
+                            ${renderGenImageSlot({
+                                appType: 'tinder',
+                                slotId: `${card.name}_${safeIdx}`,
+                                author: card.name,
+                                sceneText: photos[safeIdx],
+                                isLatest: Boolean(card.isLatest),
+                                badgeText: photos.length > 1 ? `${safeIdx + 1}/${photos.length}` : '',
+                                innerClickAttr: `id="tinder-cycle-photo" style="cursor:pointer;" title="点击切换下一张照片 (${safeIdx + 1}/${photos.length})"`
+                            })}
 
                             <div class="tinder-bio-info">
                                 <div class="tinder-name-line">
@@ -9330,35 +11449,37 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 const unread = getTgGroupUnreadCount(gid);
                 const isMuted = mutedSet.has(gid);
                 const displayName = (localConfig.tgGroupNotes && localConfig.tgGroupNotes[gid]) || grp.name;
-                let previewText = grp.announcement || `${grp.members.length || 2} 位成员`;
+                let previewHtml = grp.announcement || `${grp.members.length || 2} 位成员`;
                 if (lastMsg) {
                     if (isTgMsgRecalled(gid, lastMsg)) {
-                        previewText = '↩️ 你撤回了一条消息';
+                        previewHtml = '↩️ 你撤回了一条消息';
                     } else {
                         const parsedPreview = lastMsg.type === 'PHOTO'
-                            ? ('[图片] ' + parseSnapContent(lastMsg.content).scene)
+                            ? ('📷 ' + parseSnapContent(lastMsg.content).scene)
                             : (lastMsg.type === 'VOICE'
                                 ? (() => {
                                     const v = parseVoiceContent(parseTgQuote(lastMsg.content).body);
-                                    return `[语音 ${v.duration}] ${v.text}`;
+                                    return `🎙️ 语音 (${v.duration}) ${v.text}`;
                                 })()
                                 : parseTgQuote(lastMsg.content).body);
-                        previewText = lastMsg.type === 'SYSTEM'
+                        previewHtml = lastMsg.type === 'SYSTEM'
                             ? parsedPreview
-                            : `${lastMsg.isMine ? '我' : lastMsg.sender}: ${parsedPreview}`;
+                            : `<span class="tg-list-sender-hi">${lastMsg.isMine ? 'You' : lastMsg.sender}:</span> ${parsedPreview}`;
                     }
                 }
                 return `
-                    <div class="snap-thread-item" data-open-tg-group="${gid.replace(/"/g, '&quot;')}">
-                        ${renderAvatarHtml(grp.name)}
-                        <div class="snap-thread-info">
-                            <div class="snap-thread-name">
-                                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${displayName}</span>
-                                ${isMuted ? `<i class="fas fa-volume-xmark" style="font-size:10px;color:var(--ios-text-muted);"></i>` : ''}
-                                <span style="font-size:10px;font-weight:600;color:var(--ios-text-muted);margin-left:auto;flex-shrink:0;">${lastMsg ? lastMsg.time : ''}</span>
+                    <div class="tg-list-item" data-open-tg-group="${gid.replace(/"/g, '&quot;')}">
+                        ${renderAvatarHtml(grp.name, 'tg-list-ava')}
+                        <div class="tg-list-body">
+                            <div class="tg-list-top">
+                                <div class="tg-list-name">
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${displayName}</span>
+                                    ${isMuted ? `<i class="fas fa-volume-xmark" style="font-size:11px;color:var(--ios-text-muted);flex-shrink:0;"></i>` : ''}
+                                </div>
+                                <span class="tg-list-time">${lastMsg ? lastMsg.time : ''}</span>
                             </div>
-                            <div class="snap-status-line" style="justify-content:space-between;">
-                                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${previewText}</span>
+                            <div class="tg-list-bottom">
+                                <div class="tg-list-preview">${previewHtml}</div>
                                 ${unread > 0 ? `<span class="tg-unread-badge ${isMuted ? 'muted' : ''}">${unread}</span>` : ''}
                             </div>
                         </div>
@@ -9368,14 +11489,16 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
             viewport.innerHTML = `
                 <div class="tg-container">
-                    <div class="tg-header">
-                        <div class="tg-header-left">
-                            <i class="fas fa-chevron-left" id="tg-back-home" style="cursor:pointer;font-size:15px;"></i>
+                    <div class="tg-header is-list-nav">
+                        <button class="tg-back-btn" id="tg-back-home" title="返回桌面" aria-label="返回桌面">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <div class="tg-list-brand">
                             <span class="tg-brand-badge">${TG_PLANE_SVG}</span>
-                            <span style="font-weight:800;font-size:17px;">Telegram</span>
+                            <span>Telegram</span>
                         </div>
                         <div class="tg-header-actions">
-                            <i class="fas fa-users-line tg-icon-action" id="tg-toggle-create" title="新建群聊"></i>
+                            <i class="fas fa-pen-to-square tg-icon-action" id="tg-toggle-create" title="新建群聊"></i>
                             <i class="fas fa-wand-magic-sparkles tg-icon-action" id="tg-sync-all" title="刷新全部群聊消息"></i>
                         </div>
                     </div>
@@ -9499,7 +11622,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             const parsed = parseTgQuote(m.content);
             const quoteHtml = parsed.quoteAuthor ? `
                 <div class="tg-reply-quote">
-                    <div style="font-weight:700;color:var(--tg-blue);">${parsed.quoteAuthor}</div>
+                    <div class="tg-reply-quote-author">${parsed.quoteAuthor}</div>
                     <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${parsed.quoteText}</div>
                 </div>
             ` : '';
@@ -9507,7 +11630,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             if (m.type === 'PHOTO') {
                 const { scene, caption } = parseSnapContent(parsed.body);
                 bodyContentHtml = `
-                    <div class="tg-photo-card">${scene}</div>
+                    <div style="margin-top:2px;">
+                        ${renderGenImageSlot({
+                            appType: 'tg',
+                            slotId: m.id,
+                            author: m.sender,
+                            sceneText: scene,
+                            isLatest: Boolean(m.isLatest)
+                        })}
+                    </div>
                     ${caption ? `<div class="tg-msg-text" style="margin-top:5px;">${caption}</div>` : ''}
                 `;
             } else if (m.type === 'VOICE') {
@@ -9543,7 +11674,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                             <div class="tg-bubble-meta">
                                 ${!inSelect ? `<button class="tg-inline-reply-btn tg-inline-recall-btn" data-tg-recall-id="${String(m.id).replace(/"/g, '&quot;')}" data-tg-recall-type="${String(m.type || 'TEXT').replace(/"/g, '&quot;')}" data-tg-recall-raw="${String(m.content || '').replace(/"/g, '&quot;')}" data-tg-recall-text="${recallLabel.replace(/"/g, '&quot;')}" title="撤回这条消息">撤回</button><button class="tg-inline-reply-btn" data-tg-reply-sender="${safeSender}" data-tg-reply-text="${safeSnippet}" title="引用回复"><i class="fas fa-reply"></i></button>` : ''}
                                 <span>${m.time}</span>
-                                <i class="fas fa-check-double" style="color:var(--tg-blue);"></i>
+                                <i class="fas fa-check-double tg-check-icon"></i>
                             </div>
                         </div>
                     </div>
@@ -9569,16 +11700,14 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         };
 
         const msgsHtml = activeMessages.length === 0
-            ? `<div class="tg-sys-pill">群内暂无聊天记录，点击右上角魔法棒刷新消息或在下方发言</div>`
-            : (inSelect ? `<div class="tg-sys-pill">点击消息即可勾选，支持批量删除</div>` : '') + activeMessages.map(m => {
+            ? `<div class="tg-sys-pill">群内暂无消息 · 点击右上角刷新或在下方发言</div>`
+            : (inSelect ? `<div class="tg-sys-pill">点击气泡勾选要删除的群消息</div>` : '') + activeMessages.map(m => {
                 let dividerHtml = '';
                 if (!inSelect && hasOlderMsg && m.isLatest && !newDividerInserted) {
                     newDividerInserted = true;
                     dividerHtml = `
-                        <div class="floor-divider is-new" style="padding:4px 0;">
-                            <span class="floor-divider-line"></span>
-                            <span class="floor-divider-badge">以下为最新群消息 · NEW</span>
-                            <span class="floor-divider-line"></span>
+                        <div class="tg-new-divider">
+                            <span class="tg-new-divider-pill">Unread Messages · 最新消息</span>
                         </div>
                     `;
                 }
@@ -9598,6 +11727,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 <div class="snap-menu-item" id="tg-menu-info">
                     <i class="fas fa-users"></i> 群资料与公告 (${grp.members.length})
                 </div>
+                <div class="snap-menu-item" id="tg-menu-chatbg">
+                    <i class="fas fa-image"></i> 设置聊天背景
+                </div>
                 <div class="snap-menu-item" id="tg-menu-mute">
                     <i class="fas ${isMuted ? 'fa-bell' : 'fa-bell-slash'}"></i> ${isMuted ? '取消免打扰' : '开启免打扰'}
                 </div>
@@ -9610,37 +11742,47 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             </div>
         ` : '';
 
+        const headerNoticeMeta = splitTgAnnouncement(grp.announcement);
+        const headerSubtitle = headerNoticeMeta.statusPrefix || `${grp.members.length || 2} members`;
+        const pinnedNoticeText = headerNoticeMeta.noticeBody || (headerNoticeMeta.statusPrefix ? '' : (grp.announcement || ''));
+
         viewport.innerHTML = `
             <div class="tg-container">
-                <div class="tg-header">
-                    <div class="tg-header-left">
-                        <i class="fas fa-chevron-left" id="tg-back-list" style="cursor:pointer;font-size:15px;"></i>
-                        ${renderAvatarHtml(grp.name, '', { editable: true, isGroup: true })}
-                        <div class="tg-title-block" id="tg-open-members-header" title="点击查看群成员与群公告">
-                            <div class="tg-group-title">
-                                <span style="overflow:hidden;text-overflow:ellipsis;">${grp.name}</span>
-                                ${isMuted ? `<i class="fas fa-volume-xmark" style="font-size:10px;color:var(--ios-text-muted);"></i>` : ''}
-                            </div>
-                            <div class="tg-group-sub">${grp.members.length || 2} 位成员 · 点击查看群资料</div>
+                <div class="tg-header is-chat-nav">
+                    <button class="tg-back-btn" id="tg-back-list" title="返回群列表" aria-label="返回群列表">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <div class="tg-title-center" id="tg-open-members-header" title="点击查看群成员与群公告">
+                        <div class="tg-group-title">
+                            <span style="overflow:hidden;text-overflow:ellipsis;">${grp.name}</span>
+                            ${isMuted ? `<i class="fas fa-volume-xmark" style="font-size:10px;color:var(--ios-text-muted);flex-shrink:0;"></i>` : ''}
                         </div>
+                        <div class="tg-group-sub">${headerSubtitle}</div>
                     </div>
                     <div class="tg-header-actions">
                         <i class="fas fa-wand-magic-sparkles tg-icon-action" id="tg-refresh-group" title="刷新本群新消息"></i>
-                        <i class="fas fa-ellipsis-vertical tg-icon-action" id="tg-more-btn" style="color:var(--ios-text-primary);padding:4px 6px;" title="更多群操作"></i>
+                        <i class="fas fa-ellipsis-vertical tg-icon-action" id="tg-more-btn" style="color:var(--ios-text-secondary);" title="更多群操作"></i>
+                        ${renderAvatarHtml(grp.name, 'tg-nav-avatar', { editable: true, isGroup: true })}
                     </div>
                 </div>
 
-                ${grp.announcement ? `
-                    <div class="tg-announce-bar" id="tg-announce-trigger" title="点击查看群详情">
-                        <i class="fas fa-thumbtack"></i>
-                        <span class="tg-announce-text">${grp.announcement}</span>
+                ${pinnedNoticeText ? `
+                    <div class="tg-announce-bar" id="tg-announce-trigger" title="点击查看群资料与公告">
+                        <span class="tg-pin-indicator"></span>
+                        <div class="tg-pin-content">
+                            <span class="tg-pin-label">Pinned Message</span>
+                            <span class="tg-announce-text">${pinnedNoticeText}</span>
+                        </div>
+                        <i class="fas fa-thumbtack tg-pin-icon"></i>
                     </div>
                 ` : ''}
 
                 ${dropdownHtml}
 
-                <div class="scroll-y tg-chat-area" id="tg-chat-scroll">
-                    ${msgsHtml}
+                <div class="tg-chat-stage">
+                    <div class="scroll-y tg-chat-area" id="tg-chat-scroll">
+                        ${msgsHtml}
+                    </div>
                 </div>
 
                 ${inSelect ? `
@@ -9652,18 +11794,19 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 ` : `
                     ${uiState.tgReplyTarget ? `
                         <div class="tg-reply-preview-bar">
+                            <i class="fas fa-reply tg-reply-preview-icon"></i>
                             <span class="tg-reply-preview-line"></span>
                             <div style="flex:1;min-width:0;">
-                                <div style="font-weight:700;color:var(--tg-blue);font-size:11px;">回复 ${uiState.tgReplyTarget.sender}</div>
+                                <div style="font-weight:700;color:var(--tg-blue);font-size:11px;">Reply to ${uiState.tgReplyTarget.sender}</div>
                                 <div style="font-size:11px;color:var(--ios-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uiState.tgReplyTarget.content}</div>
                             </div>
                             <i class="fas fa-xmark" id="tg-cancel-reply" style="cursor:pointer;color:var(--ios-text-muted);padding:4px;"></i>
                         </div>
                     ` : ''}
                     ${uiState.tgPhotoComposeOpen ? `
-                        <div class="snap-compose-sheet">
+                        <div class="tg-compose-drawer">
                             <div class="snap-compose-header" style="color:var(--tg-blue);">
-                                <span><i class="fas fa-image"></i> 发送群聊图片描述</span>
+                                <span><i class="fas fa-paperclip"></i> 发送群聊图片描述</span>
                                 <span id="tg-close-photo-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
                             </div>
                             <input class="modal-input" id="tg-photo-desc-input" placeholder="描述图片画面（如：刚点的冰美式与窗外雨景）...">
@@ -9674,7 +11817,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         </div>
                     ` : ''}
                     ${uiState.tgVoiceComposeOpen ? `
-                        <div class="snap-compose-sheet">
+                        <div class="tg-compose-drawer">
                             <div class="snap-compose-header" style="color:var(--tg-blue);">
                                 <span style="display:inline-flex;align-items:center;gap:6px;"><span class="voice-rec-dot"></span> 录制 Telegram 群语音消息</span>
                                 <span id="tg-close-voice-sheet" style="cursor:pointer;color:var(--ios-text-secondary);font-weight:600;">收起 ✕</span>
@@ -9687,15 +11830,19 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                             </div>
                         </div>
                     ` : ''}
-                    <div class="bottom-composer">
-                        <button class="snap-camera-btn ${uiState.tgPhotoComposeOpen ? 'active' : ''}" id="tg-toggle-photo-btn" title="发送群图片描述" aria-label="发送图片">
-                            <i class="fas fa-image"></i>
+                    <div class="tg-composer">
+                        <button class="tg-attach-btn ${uiState.tgPhotoComposeOpen ? 'active' : ''}" id="tg-toggle-photo-btn" title="发送群图片描述" aria-label="发送图片">
+                            <i class="fas fa-paperclip"></i>
                         </button>
-                        <input class="composer-input" id="tg-chat-input" placeholder="在「${grp.name}」发言...">
-                        <button class="snap-camera-btn ${uiState.tgVoiceComposeOpen ? 'active' : ''}" id="tg-toggle-voice-btn" title="录制并发送 Telegram 群语音消息" aria-label="发送语音">
-                            <i class="fas fa-microphone"></i>
+                        <div class="tg-input-pill">
+                            <input class="tg-input-field" id="tg-chat-input" placeholder="Message">
+                            <button class="tg-mic-inline-btn ${uiState.tgVoiceComposeOpen ? 'active' : ''}" id="tg-toggle-voice-btn" title="录制并发送 Telegram 群语音消息" aria-label="发送语音">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                        </div>
+                        <button class="tg-send-circle-btn" id="tg-chat-send" title="发送" aria-label="发送">
+                            <i class="fas fa-paper-plane"></i>
                         </button>
-                        <button class="composer-send-btn send-plane" id="tg-chat-send" style="background:var(--tg-blue);" title="发送" aria-label="发送"><i class="fas fa-paper-plane"></i></button>
                     </div>
                 `}
             </div>
@@ -9753,6 +11900,16 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
         viewport.querySelector('#tg-more-btn')?.addEventListener('click', () => {
             uiState.tgMoreMenuOpen = !uiState.tgMoreMenuOpen;
+            renderCurrentApp();
+        });
+
+        viewport.querySelector('#tg-menu-chatbg')?.addEventListener('click', () => {
+            uiState.tgMoreMenuOpen = false;
+            uiState.chatBgModal = {
+                app: 'tg',
+                targetId: gid,
+                targetLabel: grp.name
+            };
             renderCurrentApp();
         });
 
@@ -10984,6 +13141,176 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         `;
                     })()}
 
+                    <!-- 生图模型引擎配置 -->
+                    ${(() => {
+                        const imgCfg = getImgCfg();
+                        const imgExpanded = Boolean(uiState.imgGenPanelExpanded || imgCfg.enabled);
+                        const fetchedImgModels = Array.isArray(uiState.imgGenFetchedModels) ? uiState.imgGenFetchedModels : [];
+                        const cacheStats = getChatImageCacheStats();
+                        const appEntriesText = Object.entries(imgCfg.characterAppearances || {})
+                            .map(([k, v]) => `${k} | ${v}`)
+                            .join('\n')
+                            .replace(/</g, '&lt;');
+                        return `
+                    <div class="settings-group">
+                        <div class="settings-title-row">
+                            <div class="settings-group-title" style="display:flex;align-items:center;gap:6px;">
+                                <span>生图模型引擎</span>
+                                <span class="submodel-badge ${imgCfg.enabled ? 'active' : ''}">${imgCfg.enabled ? '🎨 已启用' : '未启用'}</span>
+                            </div>
+                            <button class="settings-icon-btn" id="imggen-expand-btn" title="${imgExpanded ? '收起配置' : '展开配置'}">
+                                <i class="fas ${imgExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+                            </button>
+                        </div>
+
+                        <div class="ig-mode-pill" style="width:100%;">
+                            <button class="ig-mode-btn ${!imgCfg.enabled ? 'active' : ''}" data-imggen-toggle="off" style="flex:1;padding:7px;">仅文字画面</button>
+                            <button class="ig-mode-btn ${imgCfg.enabled ? 'active' : ''}" data-imggen-toggle="on" style="flex:1;padding:7px;">🎨 启用生图模型</button>
+                        </div>
+                        <div class="submodel-hint" style="margin-top:6px;">
+                            ${imgCfg.enabled
+                                ? '可在 IG 帖子/快拍、Snap 快拍、Tinder 划卡、TG 群图卡片右上角一键生图，生成结果保存在浏览器 IndexedDB 中。'
+                                : '开启后可对接外部生图模型，将手机中的文字画面描述绘制为真实配图，并支持外貌词典与本地缓存。'}
+                        </div>
+
+                        ${imgExpanded ? (() => {
+                            const proto = imgCfg.protocol || 'openai_images';
+                            const isDiffusionProto = proto === 'sd_webui' || proto === 'novelai';
+                            const apiPlaceholder = proto === 'sd_webui'
+                                ? '例如：http://127.0.0.1:7860（需启动 WebUI 时加 --api --cors-allow-origins=*）'
+                                : (proto === 'novelai'
+                                    ? 'https://image.novelai.net/ai/generate-image（或反代地址）'
+                                    : '例如：https://api.openai.com/v1');
+                            const keyLabel = proto === 'novelai'
+                                ? 'NovelAI Persistent API Token（Bearer Token）'
+                                : (proto === 'sd_webui' ? 'API Key（本地无鉴权可留空）' : '生图 API Key');
+                            const modelPlaceholder = proto === 'novelai'
+                                ? 'nai-diffusion-4-full / nai-diffusion-3'
+                                : (proto === 'sd_webui'
+                                    ? '留空则直接使用 WebUI 当前加载的底模'
+                                    : '例如：flux-schnell / gpt-image-1 / gemini-2.5-flash-image');
+                            const samplerPlaceholder = proto === 'novelai'
+                                ? 'k_euler_ancestral / k_dpmpp_2m'
+                                : 'DPM++ 2M Karras / Euler a';
+                            return `
+                        <div class="submodel-section">
+                            <div>
+                                <div class="modal-field-label">生图接口协议</div>
+                                <select class="submodel-select" id="img-protocol-select">
+                                    <option value="openai_images" ${proto === 'openai_images' ? 'selected' : ''}>OpenAI 图像接口 (/v1/images/generations)</option>
+                                    <option value="openai_chat" ${proto === 'openai_chat' ? 'selected' : ''}>OpenAI 对话生图 (/v1/chat/completions · 适配 Gemini 等)</option>
+                                    <option value="sd_webui" ${proto === 'sd_webui' ? 'selected' : ''}>本地 SD WebUI / Forge (/sdapi/v1/txt2img)</option>
+                                    <option value="novelai" ${proto === 'novelai' ? 'selected' : ''}>NovelAI (/ai/generate-image · 支持 V3 / V4)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                                    <span class="modal-field-label" style="margin-bottom:0;">生图 API 地址</span>
+                                    <button class="snap-recall-btn" id="img-copy-submodel-btn" style="color:var(--accent-blue);border-color:rgba(0,122,255,0.35);">复用副模型地址与 Key</button>
+                                </div>
+                                <input class="modal-input" id="img-api-url" value="${String(imgCfg.apiUrl || '').replace(/"/g, '&quot;')}" placeholder="${apiPlaceholder}">
+                            </div>
+                            <div>
+                                <div class="modal-field-label">${keyLabel}</div>
+                                <input class="modal-input" id="img-api-key" type="password" value="${String(imgCfg.apiKey || '').replace(/"/g, '&quot;')}" placeholder="${proto === 'sd_webui' ? '本地无需鉴权可留空' : 'sk-... / pst-...'}">
+                            </div>
+                            <div>
+                                <div class="modal-field-label">生图模型名称</div>
+                                <div style="display:flex;gap:6px;">
+                                    <input class="modal-input" id="img-model-name" value="${String(imgCfg.model || '').replace(/"/g, '&quot;')}" placeholder="${modelPlaceholder}">
+                                    <button class="composer-send-btn" id="img-fetch-models-btn" style="flex-shrink:0;">${proto === 'novelai' ? '内置模型' : '拉取模型'}</button>
+                                </div>
+                                ${fetchedImgModels.length > 0 ? `
+                                <select class="submodel-select" id="img-model-picker" style="margin-top:6px;">
+                                    <option value="">-- 从已拉取的 ${fetchedImgModels.length} 个模型中选择 --</option>
+                                    ${fetchedImgModels.map(m => `<option value="${m.replace(/"/g, '&quot;')}" ${imgCfg.model === m ? 'selected' : ''}>${m}</option>`).join('')}
+                                </select>
+                                ` : ''}
+                            </div>
+                            ${isDiffusionProto ? `
+                            <div class="submodel-row-2col">
+                                <div>
+                                    <div class="modal-field-label">采样步数 Steps</div>
+                                    <input class="modal-input" id="img-steps-inp" type="number" min="1" max="${proto === 'novelai' ? 50 : 100}" value="${imgCfg.steps !== undefined ? imgCfg.steps : 28}">
+                                </div>
+                                <div>
+                                    <div class="modal-field-label">引导系数 CFG Scale</div>
+                                    <input class="modal-input" id="img-cfg-inp" type="number" step="0.5" min="1" max="30" value="${imgCfg.cfgScale !== undefined ? imgCfg.cfgScale : 6}">
+                                </div>
+                            </div>
+                            <div class="submodel-row-2col">
+                                <div>
+                                    <div class="modal-field-label">采样器 Sampler（留空默认）</div>
+                                    <input class="modal-input" id="img-sampler-inp" value="${String(imgCfg.sampler || '').replace(/"/g, '&quot;')}" placeholder="${samplerPlaceholder}">
+                                </div>
+                                <div>
+                                    <div class="modal-field-label">随机种子 Seed（-1 为随机）</div>
+                                    <input class="modal-input" id="img-seed-inp" type="number" value="${imgCfg.seed !== undefined ? imgCfg.seed : -1}">
+                                </div>
+                            </div>
+                            ` : ''}
+                        `;
+                        })() : ''}
+
+                            ${imgExpanded ? `
+                            <div>
+                                <div class="modal-field-label">全局画风提示词（自动拼接到每次绘图前）</div>
+                                <input class="modal-input" id="img-style-prompt" value="${String(imgCfg.stylePrompt || '').replace(/"/g, '&quot;')}" placeholder="candid smartphone photo, natural lighting...">
+                                <div class="gen-style-chips">
+                                    <span class="gen-style-chip" data-img-style-preset="candid smartphone photo, natural lighting, authentic texture, slight film grain">📷 写实随手拍</span>
+                                    <span class="gen-style-chip" data-img-style-preset="anime illustration, cel shading, soft pastel lighting, crisp lineart, aesthetic">✨ 日系插画</span>
+                                    <span class="gen-style-chip" data-img-style-preset="35mm film photography, cinematic color grading, shallow depth of field, moody lighting">🎞️ 电影胶片</span>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="modal-field-label">反向提示词（选填，不希望出现的元素）</div>
+                                <input class="modal-input" id="img-neg-prompt" value="${String(imgCfg.negativePrompt || '').replace(/"/g, '&quot;')}" placeholder="watermark, blurry, extra fingers, text overlay">
+                            </div>
+
+                            <label class="submodel-check-row">
+                                <input type="checkbox" id="img-translate-submodel" ${imgCfg.translateWithSubModel ? 'checked' : ''}>
+                                <span>自动调用副模型将中文画面描述转译为英文绘图词</span>
+                            </label>
+
+                            <div>
+                                <div class="modal-field-label">按软件开启自动生图（默认关闭，推荐按需手动点击生图）</div>
+                                <div class="gen-auto-grid">
+                                    <label class="submodel-check-row"><input type="checkbox" id="img-auto-ig" ${imgCfg.autoApps.ig ? 'checked' : ''}><span>IG 帖子</span></label>
+                                    <label class="submodel-check-row"><input type="checkbox" id="img-auto-igStory" ${imgCfg.autoApps.igStory ? 'checked' : ''}><span>IG 快拍</span></label>
+                                    <label class="submodel-check-row"><input type="checkbox" id="img-auto-snap" ${imgCfg.autoApps.snap ? 'checked' : ''}><span>Snap 快拍</span></label>
+                                    <label class="submodel-check-row"><input type="checkbox" id="img-auto-tinder" ${imgCfg.autoApps.tinder ? 'checked' : ''}><span>Tinder 划卡</span></label>
+                                    <label class="submodel-check-row"><input type="checkbox" id="img-auto-tg" ${imgCfg.autoApps.tg ? 'checked' : ''}><span>TG 群图</span></label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="modal-field-label">角色外貌词典（每行格式：角色名 | 外貌特征词，用于保持角色长相稳定）</div>
+                                <textarea class="modal-input" id="img-appearances-textarea" rows="4" placeholder="Julian Vance | 22yo young man, messy black hair, sharp jawline, silver ear stud, leather jacket&#10;Chloe Miller | young woman, wavy chestnut hair, warm smile, sunglasses" style="resize:vertical;min-height:76px;font-family:var(--font-mono);font-size:11px;line-height:1.45;">${appEntriesText}</textarea>
+                                <input type="file" id="img-appearances-file-input" accept=".json,.txt,application/json,text/plain" style="display:none;">
+                                <div style="display:flex;gap:6px;margin-top:6px;">
+                                    <button class="modal-btn cancel" id="img-app-import-btn" style="padding:6px 8px;font-size:11.5px;"><i class="fas fa-file-import"></i> 导入词典</button>
+                                    <button class="modal-btn cancel" id="img-app-export-btn" style="padding:6px 8px;font-size:11.5px;"><i class="fas fa-file-export"></i> 导出词典</button>
+                                </div>
+                            </div>
+
+                            <div style="display:flex;gap:6px;margin-top:2px;">
+                                <button class="modal-btn cancel" id="img-test-gen-btn" style="padding:7px 8px;font-size:12px;">测试生图</button>
+                                <button class="modal-btn primary" id="img-save-cfg-btn" style="padding:7px 10px;font-size:12px;">保存生图配置</button>
+                            </div>
+
+                            <div style="padding-top:8px;border-top:1px dashed var(--ios-border);display:flex;flex-direction:column;gap:6px;">
+                                <div class="submodel-hint">当前聊天图片缓存：${cacheStats.count} 张（约 ${cacheStats.sizeLabel}，独立存储在 IndexedDB）</div>
+                                <div style="display:flex;gap:6px;">
+                                    <button class="modal-btn cancel" id="img-clear-chat-cache-btn" style="padding:6px 8px;font-size:11.5px;">清空本聊天图库</button>
+                                    <button class="modal-btn cancel" id="img-clear-all-cache-btn" style="padding:6px 8px;font-size:11.5px;color:var(--accent-red);">清空全部图库</button>
+                                </div>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                        `;
+                    })()}
+
                     <!-- 角色头像自定义 -->
                     <div class="settings-group">
                         <div class="settings-title-row">
@@ -11237,6 +13564,257 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                     saveLocalConfig();
                     syncDatabaseFromChatHistory();
                     notifyIsland('已清空当前聊天的副模型手机记录');
+                }
+            };
+            renderCurrentApp();
+        });
+
+        // 生图模型引擎配置事件绑定
+        const parseAppearancesMap = (rawText) => {
+            const trimmed = String(rawText || '').trim();
+            const map = {};
+            if (!trimmed) return map;
+            if (trimmed.startsWith('{')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    const src = (parsed && parsed.characterAppearances && typeof parsed.characterAppearances === 'object')
+                        ? parsed.characterAppearances
+                        : parsed;
+                    if (src && typeof src === 'object') {
+                        Object.entries(src).forEach(([k, v]) => {
+                            const name = String(k || '').trim();
+                            const val = String(v || '').trim();
+                            if (name && val) map[name] = val;
+                        });
+                        return map;
+                    }
+                } catch (e) {}
+            }
+            trimmed.split(/\r?\n/).forEach(line => {
+                const clean = line.trim();
+                if (!clean || clean.startsWith('#') || clean.startsWith('//')) return;
+                const sep = clean.indexOf('|') >= 0 ? clean.indexOf('|') : clean.indexOf('｜');
+                if (sep < 0) return;
+                const name = clean.slice(0, sep).trim();
+                const val = clean.slice(sep + 1).trim();
+                if (name && val) map[name] = val;
+            });
+            return map;
+        };
+
+        const collectImgGenFormValues = () => {
+            const cur = getImgCfg();
+            const urlInp = viewport.querySelector('#img-api-url');
+            if (!urlInp) return cur;
+            const stepsInp = viewport.querySelector('#img-steps-inp');
+            const cfgInp = viewport.querySelector('#img-cfg-inp');
+            const samplerInp = viewport.querySelector('#img-sampler-inp');
+            const seedInp = viewport.querySelector('#img-seed-inp');
+            const parsedSteps = stepsInp ? parseInt(stepsInp.value, 10) : NaN;
+            const parsedCfg = cfgInp ? parseFloat(cfgInp.value) : NaN;
+            const parsedSeed = seedInp ? parseInt(seedInp.value, 10) : NaN;
+            return Object.assign({}, cur, {
+                protocol: viewport.querySelector('#img-protocol-select')?.value || 'openai_images',
+                apiUrl: urlInp.value.trim(),
+                apiKey: (viewport.querySelector('#img-api-key')?.value || '').trim(),
+                model: (viewport.querySelector('#img-model-name')?.value || '').trim(),
+                steps: !isNaN(parsedSteps) ? Math.max(1, Math.min(100, parsedSteps)) : (cur.steps || 28),
+                cfgScale: !isNaN(parsedCfg) ? Math.max(1, Math.min(30, parsedCfg)) : (cur.cfgScale || 6),
+                sampler: samplerInp ? samplerInp.value.trim() : (cur.sampler || ''),
+                seed: !isNaN(parsedSeed) ? parsedSeed : (cur.seed !== undefined ? cur.seed : -1),
+                stylePrompt: (viewport.querySelector('#img-style-prompt')?.value || '').trim(),
+                negativePrompt: (viewport.querySelector('#img-neg-prompt')?.value || '').trim(),
+                translateWithSubModel: Boolean(viewport.querySelector('#img-translate-submodel')?.checked),
+                autoApps: {
+                    ig: Boolean(viewport.querySelector('#img-auto-ig')?.checked),
+                    igStory: Boolean(viewport.querySelector('#img-auto-igStory')?.checked),
+                    snap: Boolean(viewport.querySelector('#img-auto-snap')?.checked),
+                    tinder: Boolean(viewport.querySelector('#img-auto-tinder')?.checked),
+                    tg: Boolean(viewport.querySelector('#img-auto-tg')?.checked)
+                },
+                characterAppearances: parseAppearancesMap(viewport.querySelector('#img-appearances-textarea')?.value || '')
+            });
+        };
+
+        viewport.querySelector('#imggen-expand-btn')?.addEventListener('click', () => {
+            const cur = getImgCfg();
+            const isExp = Boolean(uiState.imgGenPanelExpanded || cur.enabled);
+            if (isExp && cur.enabled) {
+                localConfig.imageGenConfig = collectImgGenFormValues();
+                saveLocalConfig();
+                return notifyIsland('生图引擎开启期间保持展开，关闭后可折叠');
+            }
+            uiState.imgGenPanelExpanded = !uiState.imgGenPanelExpanded;
+            renderCurrentApp();
+        });
+
+        viewport.querySelectorAll('[data-imggen-toggle]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const wantOn = btn.getAttribute('data-imggen-toggle') === 'on';
+                const nextCfg = collectImgGenFormValues();
+                nextCfg.enabled = wantOn;
+                localConfig.imageGenConfig = nextCfg;
+                if (wantOn) uiState.imgGenPanelExpanded = true;
+                saveLocalConfig();
+                notifyIsland(wantOn ? '🎨 已启用手机生图引擎' : '已切换为纯文字画面模式');
+                renderCurrentApp();
+            });
+        });
+
+        viewport.querySelector('#img-copy-submodel-btn')?.addEventListener('click', () => {
+            const sub = getSubCfg();
+            if (!sub.apiUrl && !sub.apiKey) return notifyIsland('副模型尚未填写 API 地址或 Key');
+            const urlInp = viewport.querySelector('#img-api-url');
+            const keyInp = viewport.querySelector('#img-api-key');
+            if (urlInp && sub.apiUrl) urlInp.value = sub.apiUrl;
+            if (keyInp && sub.apiKey) keyInp.value = sub.apiKey;
+            localConfig.imageGenConfig = collectImgGenFormValues();
+            saveLocalConfig();
+            notifyIsland('已复用副模型的 API 地址与 Key');
+        });
+
+        viewport.querySelectorAll('[data-img-style-preset]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const inp = viewport.querySelector('#img-style-prompt');
+                if (inp) inp.value = chip.getAttribute('data-img-style-preset') || '';
+                notifyIsland('已套用画风预设，点击保存即可生效');
+            });
+        });
+
+        viewport.querySelector('#img-protocol-select')?.addEventListener('change', () => {
+            const nextCfg = collectImgGenFormValues();
+            if (nextCfg.protocol === 'novelai' && !nextCfg.apiUrl) {
+                nextCfg.apiUrl = 'https://image.novelai.net/ai/generate-image';
+            }
+            localConfig.imageGenConfig = nextCfg;
+            uiState.imgGenFetchedModels = [];
+            saveLocalConfig();
+            renderCurrentApp();
+        });
+
+        viewport.querySelector('#img-fetch-models-btn')?.addEventListener('click', async () => {
+            const nextCfg = collectImgGenFormValues();
+            localConfig.imageGenConfig = nextCfg;
+            saveLocalConfig();
+            if (nextCfg.protocol !== 'novelai' && !nextCfg.apiUrl) return notifyIsland('请先填写生图 API 地址');
+            const btn = viewport.querySelector('#img-fetch-models-btn');
+            if (btn) { btn.disabled = true; btn.textContent = '拉取中...'; }
+            try {
+                const list = await fetchImgGenModelList(nextCfg);
+                uiState.imgGenFetchedModels = list;
+                notifyIsland(list.length > 0 ? `✅ 已获取 ${list.length} 个可用模型` : '接口未返回模型列表，请手动填写模型名');
+            } catch (err) {
+                notifyIsland(`⚠️ 拉取模型失败：${err && err.message ? err.message : '请检查地址与密钥'}`, 4200);
+            } finally {
+                if (uiState.isPhoneOpen && uiState.currentApp === 'settings') renderCurrentApp();
+            }
+        });
+
+        viewport.querySelector('#img-model-picker')?.addEventListener('change', (e) => {
+            const picked = e.target.value;
+            if (!picked) return;
+            const inp = viewport.querySelector('#img-model-name');
+            if (inp) inp.value = picked;
+            localConfig.imageGenConfig = collectImgGenFormValues();
+            localConfig.imageGenConfig.model = picked;
+            saveLocalConfig();
+            notifyIsland(`已选择生图模型：${picked}`);
+        });
+
+        viewport.querySelector('#img-save-cfg-btn')?.addEventListener('click', () => {
+            localConfig.imageGenConfig = collectImgGenFormValues();
+            saveLocalConfig();
+            notifyIsland('✅ 已保存生图模型配置与外貌词典');
+            renderCurrentApp();
+        });
+
+        viewport.querySelector('#img-test-gen-btn')?.addEventListener('click', async () => {
+            const nextCfg = collectImgGenFormValues();
+            localConfig.imageGenConfig = nextCfg;
+            saveLocalConfig();
+            const needModel = nextCfg.protocol !== 'sd_webui';
+            if (!nextCfg.apiUrl || (needModel && !nextCfg.model)) return notifyIsland('请先填写生图 API 地址与模型名');
+            const btn = viewport.querySelector('#img-test-gen-btn');
+            if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
+            notifyIsland('🎨 正在发送测试生图请求...', 12000);
+            try {
+                const rawSrc = await callImageGenApi(nextCfg, 'A cozy cup of iced latte on a wooden cafe table in warm afternoon sunlight, candid smartphone photo', 'ig');
+                const compactSrc = await compressImageToDataUrl(rawSrc, 1024, 0.85);
+                uiState.imgPreviewModal = {
+                    key: '__test_preview__',
+                    appType: 'ig',
+                    author: '',
+                    sceneText: '生图接口连通测试成功：午后阳光下的咖啡桌冰拿铁。',
+                    src: compactSrc
+                };
+                renderActiveModals();
+                notifyIsland('✅ 生图测试成功！');
+            } catch (err) {
+                notifyIsland(`❌ 生图测试失败：${err && err.message ? err.message : '请检查接口与协议类型'}`, 5200);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '测试生图'; }
+            }
+        });
+
+        const imgAppFileInp = viewport.querySelector('#img-appearances-file-input');
+        viewport.querySelector('#img-app-import-btn')?.addEventListener('click', () => {
+            imgAppFileInp?.click();
+        });
+        imgAppFileInp?.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const raw = String(evt.target?.result || '').trim();
+                const parsedMap = parseAppearancesMap(raw);
+                const ta = viewport.querySelector('#img-appearances-textarea');
+                if (ta) {
+                    ta.value = Object.keys(parsedMap).length > 0
+                        ? Object.entries(parsedMap).map(([k, v]) => `${k} | ${v}`).join('\n')
+                        : raw;
+                }
+                notifyIsland(`📂 已读取「${file.name}」，点击保存生图配置即可生效`);
+            };
+            reader.readAsText(file, 'utf-8');
+            e.target.value = '';
+        });
+
+        viewport.querySelector('#img-app-export-btn')?.addEventListener('click', () => {
+            const curMap = parseAppearancesMap(viewport.querySelector('#img-appearances-textarea')?.value || '');
+            const jsonStr = JSON.stringify({ version: 1, characterAppearances: curMap }, null, 2);
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(jsonStr).catch(() => {});
+            } catch (err) {}
+            try {
+                const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = hostDoc.createElement('a');
+                a.href = url;
+                a.download = `ios_phone_appearances_${new Date().toISOString().slice(0, 10)}.json`;
+                hostDoc.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+            } catch (err) {}
+            notifyIsland('📤 已导出角色外貌词典 JSON 并复制到剪贴板');
+        });
+
+        viewport.querySelector('#img-clear-chat-cache-btn')?.addEventListener('click', async () => {
+            await clearChatImageCache(true);
+            notifyIsland('已清空当前聊天的生图缓存');
+            renderCurrentApp();
+        });
+
+        viewport.querySelector('#img-clear-all-cache-btn')?.addEventListener('click', () => {
+            uiState.confirmModalConfig = {
+                title: '清空全部生图缓存',
+                desc: '确定要清空所有聊天中缓存在 IndexedDB 的已生成图片吗？（不会影响文字消息与配置）',
+                confirmText: '确认清空',
+                isDanger: true,
+                onConfirm: async () => {
+                    await clearChatImageCache(false);
+                    notifyIsland('已清空全部生图缓存');
+                    renderCurrentApp();
                 }
             };
             renderCurrentApp();
@@ -11505,7 +14083,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                     runtimeDB.phoneActiveCall = null;
                     runtimeDB.phoneCallByContact = {};
                     runtimeDB.tgGroups = {};
-                    saveLocalConfig(); 
+                    saveLocalConfig();
+                    clearChatImageCache(true);
                     notifyIsland('已清除手机内的所有记录');
                 }
             };
@@ -11542,6 +14121,176 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         clearIgStoryTimer();
         const modalRoot = shadow.getElementById('modal-container');
         if (!modalRoot) return;
+
+        // 0-a) 渲染生图提示词微调弹窗（支持临时编辑画面描述、切换画幅比例与附加风格词后重绘）
+        if (uiState.imgTweakModal) {
+            const tm = uiState.imgTweakModal;
+            const curAspect = (tm.aspectRatio && IMG_ASPECT_SPECS[tm.aspectRatio])
+                ? tm.aspectRatio
+                : getDefaultAspectForApp(tm.appType);
+            const aspectKeys = ['1:1', '3:4', '9:16', '4:3', '16:9'];
+            const safeSceneVal = String(tm.sceneText || '').replace(/</g, '&lt;');
+            const safeExtraVal = String(tm.extraPrompt || '').replace(/"/g, '&quot;');
+
+            modalRoot.innerHTML = `
+                <div class="modal-backdrop" id="img-tweak-backdrop">
+                    <div class="modal-sheet">
+                        <div class="modal-title">重绘微调${tm.author ? ` · ${tm.author}` : ''}</div>
+                        <div>
+                            <div class="modal-field-label">本次画面描述（临时编辑，不影响原聊天记录）</div>
+                            <textarea class="modal-input" id="img-tweak-scene" rows="4" style="resize:vertical;min-height:82px;line-height:1.48;">${safeSceneVal}</textarea>
+                        </div>
+                        <div>
+                            <div class="modal-field-label">画幅比例（当前：${IMG_ASPECT_SPECS[curAspect].label}）</div>
+                            <div class="img-ratio-grid" id="img-tweak-ratio-grid">
+                                ${aspectKeys.map(rk => `<button class="img-ratio-pill ${rk === curAspect ? 'active' : ''}" data-tweak-ratio="${rk}">${IMG_ASPECT_SPECS[rk].label}</button>`).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="modal-field-label">临时附加光影 / 镜头 / 构图词（选填）</div>
+                            <input class="modal-input" id="img-tweak-extra" value="${safeExtraVal}" placeholder="例如：warm golden hour, shallow depth of field, smiling">
+                        </div>
+                        <div class="modal-btn-row" style="margin-top:2px;">
+                            <button class="modal-btn cancel" id="img-tweak-cancel" style="font-size:12px;">取消</button>
+                            <button class="modal-btn cancel" id="img-tweak-orig" style="font-size:12px;">原样重绘</button>
+                            <button class="modal-btn primary" id="img-tweak-confirm" style="font-size:12px;"><i class="fas fa-wand-magic-sparkles"></i> 微调重绘</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            let chosenAspect = curAspect;
+            const closeTweakModal = () => {
+                uiState.imgTweakModal = null;
+                renderActiveModals();
+            };
+
+            modalRoot.querySelector('#img-tweak-cancel')?.addEventListener('click', closeTweakModal);
+            modalRoot.querySelector('#img-tweak-backdrop')?.addEventListener('click', (e) => {
+                if (e.target && e.target.id === 'img-tweak-backdrop') closeTweakModal();
+            });
+
+            modalRoot.querySelectorAll('[data-tweak-ratio]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    chosenAspect = btn.getAttribute('data-tweak-ratio') || curAspect;
+                    modalRoot.querySelectorAll('[data-tweak-ratio]').forEach(b => b.classList.toggle('active', b === btn));
+                });
+            });
+
+            modalRoot.querySelector('#img-tweak-orig')?.addEventListener('click', () => {
+                const payload = {
+                    key: tm.key,
+                    appType: tm.appType,
+                    author: tm.author,
+                    sceneText: tm.origSceneText || tm.sceneText,
+                    aspectOverride: getDefaultAspectForApp(tm.appType),
+                    force: true,
+                    silent: false
+                };
+                uiState.imgTweakModal = null;
+                renderActiveModals();
+                requestGenerateSceneImage(payload);
+            });
+
+            modalRoot.querySelector('#img-tweak-confirm')?.addEventListener('click', () => {
+                const editedScene = (modalRoot.querySelector('#img-tweak-scene')?.value || '').trim();
+                const extraVal = (modalRoot.querySelector('#img-tweak-extra')?.value || '').trim();
+                if (!editedScene) return notifyIsland('画面描述不能为空');
+                const payload = {
+                    key: tm.key,
+                    appType: tm.appType,
+                    author: tm.author,
+                    sceneText: tm.origSceneText || editedScene,
+                    overrideSceneText: editedScene,
+                    aspectOverride: chosenAspect,
+                    extraPrompt: extraVal,
+                    force: true,
+                    silent: false
+                };
+                uiState.imgTweakModal = null;
+                renderActiveModals();
+                requestGenerateSceneImage(payload);
+            });
+            return;
+        }
+
+        // 0) 渲染全屏高清图片预览弹窗（支持查看描述、下载、重绘、一键设为角色头像）
+        if (uiState.imgPreviewModal && uiState.imgPreviewModal.src) {
+            const pm = uiState.imgPreviewModal;
+            const canSetAvatar = Boolean(pm.author && !isInvalidContactName(pm.author, false));
+            const isTestPreview = pm.key === '__test_preview__';
+            modalRoot.innerHTML = `
+                <div class="modal-backdrop" id="img-preview-backdrop">
+                    <div class="img-preview-sheet">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                            <div style="font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                ${pm.author ? `${pm.author} · 画面预览` : '画面预览'}
+                            </div>
+                            <i class="fas fa-xmark" id="img-preview-close" style="cursor:pointer;font-size:16px;padding:4px 6px;color:var(--ios-text-secondary);"></i>
+                        </div>
+                        <div class="img-preview-stage">
+                            <img src="${pm.src.replace(/"/g, '&quot;')}" alt="高清预览">
+                        </div>
+                        ${pm.sceneText ? `<div class="img-preview-desc">${pm.sceneText}</div>` : ''}
+                        <div class="modal-btn-row" style="margin-top:0;">
+                            ${!isTestPreview ? `<button class="modal-btn cancel" id="img-preview-redraw" style="font-size:12px;"><i class="fas fa-rotate-right"></i> 重绘</button>` : ''}
+                            <button class="modal-btn cancel" id="img-preview-download" style="font-size:12px;"><i class="fas fa-download"></i> 下载</button>
+                            ${canSetAvatar ? `<button class="modal-btn primary" id="img-preview-set-ava" style="font-size:12px;"><i class="fas fa-user-circle"></i> 设为 TA 头像</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const closeImgPreview = () => {
+                uiState.imgPreviewModal = null;
+                renderActiveModals();
+            };
+            modalRoot.querySelector('#img-preview-close')?.addEventListener('click', closeImgPreview);
+            modalRoot.querySelector('#img-preview-backdrop')?.addEventListener('click', (e) => {
+                if (e.target && e.target.id === 'img-preview-backdrop') closeImgPreview();
+            });
+            modalRoot.querySelector('#img-preview-redraw')?.addEventListener('click', () => {
+                const target = Object.assign({}, pm);
+                const prevRec = imgCacheMemory.get(target.key);
+                uiState.imgPreviewModal = null;
+                uiState.imgTweakModal = {
+                    key: target.key,
+                    appType: target.appType,
+                    author: target.author,
+                    origSceneText: target.sceneText,
+                    sceneText: (prevRec && prevRec.lastSceneText) || target.sceneText,
+                    aspectRatio: (prevRec && prevRec.lastAspect) || getDefaultAspectForApp(target.appType),
+                    extraPrompt: (prevRec && prevRec.lastExtraPrompt) || ''
+                };
+                renderActiveModals();
+            });
+            modalRoot.querySelector('#img-preview-download')?.addEventListener('click', () => {
+                try {
+                    const a = hostDoc.createElement('a');
+                    a.href = pm.src;
+                    a.download = `phone_img_${Date.now()}.webp`;
+                    hostDoc.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    notifyIsland('📥 已开始下载图片');
+                } catch (err) {
+                    notifyIsland('当前环境不支持直接下载该图片');
+                }
+            });
+            modalRoot.querySelector('#img-preview-set-ava')?.addEventListener('click', async () => {
+                const targetName = pm.author;
+                if (!targetName) return;
+                // 压缩为轻量级头像（220px）存入 localStorage，防止占用过多配额
+                const avaDataUrl = await compressImageToDataUrl(pm.src, 220, 0.8);
+                if (!localConfig.customAvatars || typeof localConfig.customAvatars !== 'object') localConfig.customAvatars = {};
+                localConfig.customAvatars[targetName] = { type: 'url', value: avaDataUrl };
+                saveLocalConfig();
+                uiState.imgPreviewModal = null;
+                notifyIsland(`✅ 已将此图设为「${targetName}」的专属头像`);
+                renderCurrentApp();
+            });
+            return;
+        }
 
         // 1) 渲染头像 / 群聊头像修改弹窗
         if (uiState.avatarModalTarget) {
@@ -11943,6 +14692,146 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             return;
         }
 
+        // 1.9) 渲染 Snapchat / Telegram 聊天背景设置弹窗
+        if (uiState.chatBgModal) {
+            const { app, targetId, targetLabel } = uiState.chatBgModal;
+            const isTg = app === 'tg';
+            const appName = isTg ? 'Telegram' : 'Snapchat';
+            const perMap = isTg ? (localConfig.tgChatBgMap || {}) : (localConfig.snapChatBgMap || {});
+            const curSingleUrl = String(perMap[targetId] || '').trim();
+            const curGlobalUrl = String(isTg ? (localConfig.tgChatBgGlobal || '') : (localConfig.snapChatBgGlobal || '')).trim();
+            const effective = getEffectiveChatBgInfo(app, targetId);
+            const curToneMode = (effective.url && localConfig.chatBgToneOverrides && localConfig.chatBgToneOverrides[effective.url]) || 'auto';
+            const sourceLabel = effective.source === 'single'
+                ? '当前生效：专属背景'
+                : (effective.source === 'global' ? `当前生效：${appName} 统一背景` : '当前生效：默认样式');
+
+            modalRoot.innerHTML = `
+                <div class="modal-backdrop">
+                    <div class="modal-sheet">
+                        <div class="modal-title">${appName} 聊天背景</div>
+                        <div class="chat-bg-preview ${effective.url ? '' : 'is-empty'}" id="chat-bg-preview-box" style="${effective.url ? `background-image:url('${effective.url.replace(/'/g, "\\'")}');` : ''}">
+                            <span class="chat-bg-preview-pill" id="chat-bg-preview-label">${sourceLabel}</span>
+                        </div>
+                        <div>
+                            <div class="modal-field-label">${isTg ? `当前群聊「${targetLabel}」专属背景 URL（优先于统一背景）` : `当前好友「${targetLabel}」专属背景 URL（优先于统一背景）`}</div>
+                            <div class="chat-bg-input-row">
+                                <input class="modal-input" id="chat-bg-single-inp" value="${curSingleUrl.replace(/"/g, '&quot;')}" placeholder="粘贴图片直链 https://...（留空则使用统一或默认）">
+                                <button class="chat-bg-clear-btn" id="chat-bg-clear-single" title="清空专属背景"><i class="fas fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="modal-field-label">${appName} 统一聊天背景 URL（作用于未单独设置的聊天）</div>
+                            <div class="chat-bg-input-row">
+                                <input class="modal-input" id="chat-bg-global-inp" value="${curGlobalUrl.replace(/"/g, '&quot;')}" placeholder="粘贴图片直链 https://...（留空即恢复默认）">
+                                <button class="chat-bg-clear-btn" id="chat-bg-clear-global" title="清空统一背景"><i class="fas fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="modal-field-label">顶栏文字配色（默认根据壁纸顶部明暗自动切换）</div>
+                            <div class="ig-mode-pill" style="width:100%;" id="chat-bg-tone-group">
+                                <button class="ig-mode-btn ${curToneMode === 'auto' ? 'active' : ''}" data-bg-tone="auto" style="flex:1;padding:6px;">自动</button>
+                                <button class="ig-mode-btn ${curToneMode === 'light' ? 'active' : ''}" data-bg-tone="light" style="flex:1;padding:6px;">黑字（亮图）</button>
+                                <button class="ig-mode-btn ${curToneMode === 'dark' ? 'active' : ''}" data-bg-tone="dark" style="flex:1;padding:6px;">白字（暗图）</button>
+                            </div>
+                        </div>
+                        <div style="font-size:11px;color:var(--ios-text-secondary);line-height:1.45;">
+                            已内置柔和半透明遮罩保底可读性；将两项均留空保存，或点击「恢复默认」即可还原默认样式。
+                        </div>
+                        <div class="modal-btn-row">
+                            <button class="modal-btn cancel" id="chat-bg-cancel">取消</button>
+                            <button class="modal-btn cancel" id="chat-bg-reset">恢复默认</button>
+                            <button class="modal-btn primary" id="chat-bg-save" style="${isTg ? 'background:var(--tg-blue);' : ''}">保存</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            let selectedTone = curToneMode;
+            const singleInp = modalRoot.querySelector('#chat-bg-single-inp');
+            const globalInp = modalRoot.querySelector('#chat-bg-global-inp');
+            const previewBox = modalRoot.querySelector('#chat-bg-preview-box');
+            const previewLabel = modalRoot.querySelector('#chat-bg-preview-label');
+
+            const syncPreview = () => {
+                const sUrl = (singleInp?.value || '').trim();
+                const gUrl = (globalInp?.value || '').trim();
+                const activeUrl = sUrl || gUrl;
+                if (previewBox) {
+                    previewBox.classList.toggle('is-empty', !activeUrl);
+                    previewBox.style.backgroundImage = activeUrl ? `url('${activeUrl.replace(/'/g, "\\'")}')` : '';
+                }
+                if (previewLabel) {
+                    previewLabel.textContent = sUrl
+                        ? '预览：专属背景（优先）'
+                        : (gUrl ? `预览：${appName} 统一背景` : '预览：默认样式');
+                }
+            };
+
+            singleInp?.addEventListener('input', syncPreview);
+            globalInp?.addEventListener('input', syncPreview);
+
+            modalRoot.querySelector('#chat-bg-clear-single')?.addEventListener('click', () => {
+                if (singleInp) singleInp.value = '';
+                syncPreview();
+            });
+            modalRoot.querySelector('#chat-bg-clear-global')?.addEventListener('click', () => {
+                if (globalInp) globalInp.value = '';
+                syncPreview();
+            });
+
+            modalRoot.querySelectorAll('[data-bg-tone]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedTone = btn.getAttribute('data-bg-tone') || 'auto';
+                    modalRoot.querySelectorAll('[data-bg-tone]').forEach(b => b.classList.toggle('active', b === btn));
+                });
+            });
+
+            modalRoot.querySelector('#chat-bg-cancel')?.addEventListener('click', () => {
+                uiState.chatBgModal = null;
+                renderActiveModals();
+            });
+
+            const persistChatBg = (nextSingle, nextGlobal, toneChoice) => {
+                const sVal = String(nextSingle || '').trim();
+                const gVal = String(nextGlobal || '').trim();
+                if (isTg) {
+                    if (!localConfig.tgChatBgMap || typeof localConfig.tgChatBgMap !== 'object') localConfig.tgChatBgMap = {};
+                    if (sVal) localConfig.tgChatBgMap[targetId] = sVal;
+                    else delete localConfig.tgChatBgMap[targetId];
+                    localConfig.tgChatBgGlobal = gVal;
+                } else {
+                    if (!localConfig.snapChatBgMap || typeof localConfig.snapChatBgMap !== 'object') localConfig.snapChatBgMap = {};
+                    if (sVal) localConfig.snapChatBgMap[targetId] = sVal;
+                    else delete localConfig.snapChatBgMap[targetId];
+                    localConfig.snapChatBgGlobal = gVal;
+                }
+                const effUrl = sVal || gVal;
+                if (effUrl) {
+                    if (!localConfig.chatBgToneOverrides || typeof localConfig.chatBgToneOverrides !== 'object') localConfig.chatBgToneOverrides = {};
+                    if (toneChoice === 'light' || toneChoice === 'dark') {
+                        localConfig.chatBgToneOverrides[effUrl] = toneChoice;
+                    } else {
+                        delete localConfig.chatBgToneOverrides[effUrl];
+                        delete chatBgAutoToneCache[effUrl];
+                    }
+                }
+                saveLocalConfig();
+                uiState.chatBgModal = null;
+                notifyIsland(effUrl ? `已应用 ${appName} 沉浸式聊天背景` : `已恢复 ${appName} 默认聊天背景`);
+                renderCurrentApp();
+            };
+
+            modalRoot.querySelector('#chat-bg-reset')?.addEventListener('click', () => {
+                persistChatBg('', '', 'auto');
+            });
+
+            modalRoot.querySelector('#chat-bg-save')?.addEventListener('click', () => {
+                persistChatBg(singleInp?.value || '', globalInp?.value || '', selectedTone);
+            });
+            return;
+        }
+
         // 2) 渲染二次确认弹窗  
         if (uiState.confirmModalConfig) {  
             const cfg = uiState.confirmModalConfig;
@@ -12118,10 +15007,13 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                         <div class="ig-story-nav-left" id="ig-story-prev" title="上一条"></div>
                         <div class="ig-story-nav-right" id="ig-story-next" title="下一条"></div>
 
-                        <div class="ig-story-scene-card">
-                            <div class="ig-story-scene-tag"><i class="fab fa-instagram"></i> STORY</div>
-                            <div class="ig-story-scene-text">${cleanStoryDesc}</div>
-                        </div>
+                        ${renderGenImageSlot({
+                            appType: 'igStory',
+                            slotId: curStory.id,
+                            author: curStory.author,
+                            sceneText: cleanStoryDesc,
+                            isLatest: Boolean(curStory.isLatest)
+                        })}
                         ${cleanStoryCap ? `<div class="ig-story-caption-pill">${cleanStoryCap}</div>` : ''}
                     </div>
 
@@ -12198,6 +15090,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             modalRoot.querySelector('#ig-story-reply-send')?.addEventListener('click', sendStoryReply);
             replyInp?.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') sendStoryReply();
+            });
+            bindGenImageActions(modalRoot, {
+                onStartGenerate: () => {
+                    clearIgStoryTimer();
+                    backdropEl?.classList.add('paused');
+                }
             });
             return;
         }
@@ -12519,8 +15417,13 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                 avatarModalTarget: null,
                 avatarModalIsGroup: false,
                 snapNoteModalTarget: null,    
+                chatBgModal: null,
                 confirmModalConfig: null,
-                subModelBusy: false
+                subModelBusy: false,
+                imgShowTextKeys: [],
+                imgPreviewModal: null,
+                imgTweakModal: null,
+                igPostPhotoIdxMap: {}
             });  
             runtimeDB.igPosts = [];    
             runtimeDB.igStories = [];
@@ -12535,6 +15438,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             runtimeDB.phoneCallByContact = {};
             runtimeDB.tgGroups = {};
             syncDatabaseFromChatHistory();
+            loadChatImageCache();
             if (uiState.isPhoneOpen) renderCurrentApp();
             else updateFloatingOrbBadge();
         });
@@ -12549,9 +15453,10 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     }
     applyTriggerMode();
 
-    // 初始化首次同步
+    // 初始化首次同步与加载当前聊天的生图缓存
     syncDatabaseFromChatHistory();
     renderCurrentApp();
+    loadChatImageCache();
 
     // 启动时静默拉取云端头像，仅补充本地缺失的新角色头像
     syncCloudAvatars({ overwrite: false, silent: true });
