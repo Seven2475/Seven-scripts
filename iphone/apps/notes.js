@@ -29,26 +29,27 @@
               - theme-blue   : 原版鲨鱼冷蓝档案（#fbfcfd 档案纸 + #0055d4/#00e5ff + 深海蓝五维）
            ==================================================================== */
         .nt-container {
-            /* 默认 theme-native (iOS 18 Notes Light) */
+            /* 默认 theme-native (真实 iOS 18 备忘录浅色：纯正明亮苹果黄 #e4b409) */
             --nt-canvas: #f2f2f7;
-            --nt-header-bg: rgba(242, 242, 247, 0.94);
+            --nt-header-bg: #f2f2f7;
+            --nt-header-border: transparent;
             --nt-surface: #ffffff;
             --nt-surface-bg-img: none;
-            --nt-tile-bg: #f7f7fa;
+            --nt-tile-bg: #f5f5f7;
             --nt-input-bg: rgba(118, 118, 128, 0.12);
-            --nt-border: rgba(60, 60, 67, 0.11);
-            --nt-divider: rgba(60, 60, 67, 0.12);
-            --nt-text: #1c1c1e;
-            --nt-sub: #636366;
+            --nt-border: transparent;
+            --nt-divider: rgba(60, 60, 67, 0.11);
+            --nt-text: #000000;
+            --nt-sub: #6e6e73;
             --nt-muted: #8e8e93;
-            --nt-accent: #d49b00;
-            --nt-accent-sub: #9e7300;
-            --nt-accent-soft: rgba(212, 155, 0, 0.13);
-            --nt-accent-border: rgba(212, 155, 0, 0.28);
-            --nt-chip-active-bg: rgba(212, 155, 0, 0.16);
-            --nt-chip-active-text: #9e7300;
-            --nt-chip-active-border: rgba(212, 155, 0, 0.38);
-            --nt-fab-bg: #e0a800;
+            --nt-accent: #e4b409;
+            --nt-accent-sub: #d4a400;
+            --nt-accent-soft: rgba(228, 180, 9, 0.14);
+            --nt-accent-border: rgba(228, 180, 9, 0.38);
+            --nt-chip-active-bg: rgba(228, 180, 9, 0.16);
+            --nt-chip-active-text: #cfa000;
+            --nt-chip-active-border: rgba(228, 180, 9, 0.45);
+            --nt-fab-bg: #e4b409;
             --nt-fab-text: #ffffff;
             --nt-card-radius: 12px;
             --nt-card-shadow: none;
@@ -93,12 +94,13 @@
         /* iOS 18 原生备忘录 — Dark Mode */
         .phone-shell.theme-dark .nt-container.theme-native {
             --nt-canvas: #000000;
-            --nt-header-bg: rgba(18, 18, 20, 0.94);
+            --nt-header-bg: #000000;
+            --nt-header-border: transparent;
             --nt-surface: #1c1c1e;
             --nt-surface-bg-img: none;
             --nt-tile-bg: #262629;
             --nt-input-bg: rgba(118, 118, 128, 0.24);
-            --nt-border: rgba(255, 255, 255, 0.08);
+            --nt-border: transparent;
             --nt-divider: rgba(255, 255, 255, 0.1);
             --nt-text: #ffffff;
             --nt-sub: #aeaeb2;
@@ -140,6 +142,7 @@
         .nt-container.theme-pink {
             --nt-canvas: #fdf2f4;
             --nt-header-bg: #fdfbf7;
+            --nt-header-border: rgba(255, 182, 193, 0.45);
             --nt-surface: #fdfbf7;
             --nt-surface-bg-img: radial-gradient(circle at 85% 15%, rgba(216, 67, 21, 0.08), transparent 42%),
                                  repeating-linear-gradient(transparent, transparent 27px, rgba(216, 67, 21, 0.18) 28px);
@@ -183,6 +186,7 @@
         .phone-shell.theme-dark .nt-container.theme-pink {
             --nt-canvas: #100d0e;
             --nt-header-bg: #161415;
+            --nt-header-border: #3a3234;
             --nt-surface: #161415;
             --nt-surface-bg-img: radial-gradient(circle at 85% 15%, rgba(255, 182, 193, 0.12), transparent 42%),
                                  repeating-linear-gradient(transparent, transparent 27px, rgba(255, 182, 193, 0.18) 28px);
@@ -223,6 +227,7 @@
         .nt-container.theme-blue {
             --nt-canvas: #edf2f8;
             --nt-header-bg: #fbfcfd;
+            --nt-header-border: #cbd5e0;
             --nt-surface: #fbfcfd;
             --nt-surface-bg-img: radial-gradient(circle at 85% 15%, rgba(0, 85, 212, 0.05), transparent 42%),
                                  repeating-linear-gradient(transparent, transparent 27px, rgba(0, 85, 212, 0.15) 28px);
@@ -266,6 +271,7 @@
         .phone-shell.theme-dark .nt-container.theme-blue {
             --nt-canvas: #05080d;
             --nt-header-bg: #0a0e14;
+            --nt-header-border: #2d3748;
             --nt-surface: #0a0e14;
             --nt-surface-bg-img: radial-gradient(circle at 85% 15%, rgba(0, 229, 255, 0.08), transparent 42%),
                                  repeating-linear-gradient(transparent, transparent 27px, rgba(0, 229, 255, 0.14) 28px);
@@ -299,15 +305,15 @@
         }
 
         /* ====================================================================
-           2. 顶部导航栏 & 全局三色主题切换条
+           2. 顶部导航栏 & 极简纯色圆点换肤器
            ==================================================================== */
         .nt-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 8px 14px 8px;
+            padding: 8px 14px 6px;
             background: var(--nt-header-bg);
-            border-bottom: 1px solid var(--nt-border);
+            border-bottom: 1px solid var(--nt-header-border);
             gap: 8px;
             flex-shrink: 0;
         }
@@ -390,71 +396,91 @@
             box-shadow: inset 0 0 0 1px var(--nt-accent-border);
         }
 
-        /* 全局三色切换栏（首页与详情页统一展示，整个 App 随选随换） */
-        .nt-theme-strip {
+        /* 极简三色圆点切换器（仅显示纯色圆点，无文字） */
+        .nt-swatch-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 6px;
+            border-radius: 999px;
+            background: var(--nt-input-bg);
+            flex-shrink: 0;
+        }
+        .nt-swatch-btn {
+            width: 14px;
+            height: 14px;
+            padding: 0;
+            border-radius: 50%;
+            border: 1.5px solid rgba(0, 0, 0, 0.12);
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+            flex-shrink: 0;
+        }
+        .phone-shell.theme-dark .nt-swatch-btn {
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        .nt-swatch-btn:active { transform: scale(0.88); }
+        .nt-swatch-btn.active {
+            transform: scale(1.12);
+            border-color: var(--nt-surface);
+            box-shadow: 0 0 0 1.8px var(--nt-accent);
+        }
+
+        /* 首页 iOS 大标题区 */
+        .nt-large-title-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            padding: 2px 14px 6px;
+            background: var(--nt-canvas);
+            flex-shrink: 0;
+        }
+        .nt-large-title {
+            font-size: 25px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--nt-text);
+            line-height: 1.15;
+        }
+
+        /* 仿 iOS 备忘录底部统计与新建栏 */
+        .nt-footer-bar {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
-            padding: 7px 14px;
-            background: var(--nt-canvas);
-            border-bottom: 1px solid var(--nt-border);
+            padding: 7px 16px 9px;
+            background: var(--nt-header-bg);
+            border-top: 1px solid var(--nt-divider);
             flex-shrink: 0;
         }
-        .nt-theme-pills {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            background: var(--nt-input-bg);
-            padding: 2.5px;
-            border-radius: 999px;
+        .nt-footer-spacer {
+            width: 28px;
+            flex-shrink: 0;
         }
-        .nt-theme-pill {
-            border: 1px solid transparent;
-            background: transparent;
+        .nt-footer-count {
+            font-size: 11.5px;
+            font-weight: 500;
             color: var(--nt-sub);
-            font-size: 11px;
-            font-weight: 700;
-            padding: 3.5px 9px;
-            border-radius: 999px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.16s ease;
-            white-space: nowrap;
+            text-align: center;
+            flex: 1;
         }
-        .nt-theme-pill.active {
-            background: var(--nt-surface);
-            color: var(--nt-accent-sub);
-            border-color: var(--nt-accent-border);
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
-        }
-        .phone-shell.theme-dark .nt-theme-pill.active {
+        .nt-footer-compose {
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: transparent;
             color: var(--nt-accent);
-        }
-        .nt-theme-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            flex-shrink: 0;
-        }
-        .nt-copy-btn {
-            border: 1px solid var(--nt-accent-border);
-            background: var(--nt-accent-soft);
-            color: var(--nt-accent-sub);
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 999px;
-            cursor: pointer;
+            font-size: 17px;
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            white-space: nowrap;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
         }
-        .phone-shell.theme-dark .nt-copy-btn { color: var(--nt-accent); }
-        .nt-copy-btn:active { transform: scale(0.94); }
+        .nt-footer-compose:active { opacity: 0.6; transform: scale(0.9); }
 
         /* ====================================================================
            3. 首页工具栏（Tab 切换 + 搜索框 + 阵营胶囊）
@@ -1789,18 +1815,12 @@
             return `<div class="nt-avatar-wrap ${sizeCls}"><div class="nt-avatar-monogram"${editAttrs}>${initial}</div></div>`;
         };
 
-        // --- 三色全局切换胶囊 HTML & 绑定 ---
-        const buildThemePillsHtml = (theme) => `
-            <div class="nt-theme-pills" role="tablist" aria-label="备忘录全局主题">
-                <button type="button" class="nt-theme-pill ${theme === 'native' ? 'active' : ''}" data-nt-theme="native">
-                    <span class="nt-theme-dot" style="background:#e0a800;"></span>原生
-                </button>
-                <button type="button" class="nt-theme-pill ${theme === 'pink' ? 'active' : ''}" data-nt-theme="pink">
-                    <span class="nt-theme-dot" style="background:#ffb6c1;"></span>樱粉
-                </button>
-                <button type="button" class="nt-theme-pill ${theme === 'blue' ? 'active' : ''}" data-nt-theme="blue">
-                    <span class="nt-theme-dot" style="background:#0055d4;"></span>冷蓝
-                </button>
+        // --- 极简三色圆点切换器（仅展示配色圆点，不显示颜色名称） ---
+        const buildThemeSwatchesHtml = (theme) => `
+            <div class="nt-swatch-group" role="tablist" aria-label="切换配色">
+                <button type="button" class="nt-swatch-btn ${theme === 'native' ? 'active' : ''}" data-nt-theme="native" style="background:#f2c94c;" aria-label="原生配色"></button>
+                <button type="button" class="nt-swatch-btn ${theme === 'pink' ? 'active' : ''}" data-nt-theme="pink" style="background:#ffb6c1;" aria-label="樱粉配色"></button>
+                <button type="button" class="nt-swatch-btn ${theme === 'blue' ? 'active' : ''}" data-nt-theme="blue" style="background:#0055d4;" aria-label="冷蓝配色"></button>
             </div>
         `;
 
@@ -2065,20 +2085,17 @@
                             </button>
                         </div>
                         <div class="nt-header-actions">
+                            ${buildThemeSwatchesHtml(theme)}
                             <button type="button" class="nt-icon-btn ${isPinned ? 'active' : ''}" id="nt-detail-pin" title="${isPinned ? '取消置顶' : '置顶该人物'}">
                                 <i class="fas fa-thumbtack"></i>
+                            </button>
+                            <button type="button" class="nt-icon-btn" id="nt-copy-dossier" title="复制档案摘要">
+                                <i class="far fa-copy"></i>
                             </button>
                             <button type="button" class="nt-icon-btn" id="nt-detail-sync" title="重新扫描对话">
                                 <i class="fas fa-rotate"></i>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="nt-theme-strip">
-                        ${buildThemePillsHtml(theme)}
-                        <button type="button" class="nt-copy-btn" id="nt-copy-dossier">
-                            <i class="far fa-copy"></i> 复制
-                        </button>
                     </div>
 
                     <div class="nt-scroll">
@@ -2329,10 +2346,11 @@
                     <div class="nt-header">
                         <div class="nt-header-left">
                             <button type="button" class="nt-back-btn" id="nt-free-back">
-                                <i class="fas fa-chevron-left"></i><span>随手记</span>
+                                <i class="fas fa-chevron-left"></i><span>备忘录</span>
                             </button>
                         </div>
                         <div class="nt-header-actions">
+                            ${buildThemeSwatchesHtml(theme)}
                             <button type="button" class="nt-icon-btn ${note.pinned ? 'active' : ''}" id="nt-free-pin" title="${note.pinned ? '取消置顶' : '置顶'}">
                                 <i class="fas fa-thumbtack"></i>
                             </button>
@@ -2342,16 +2360,11 @@
                         </div>
                     </div>
 
-                    <div class="nt-theme-strip">
-                        ${buildThemePillsHtml(theme)}
-                        <span class="nt-memo-status" id="nt-free-char-count">${(note.body || '').length} 字</span>
-                    </div>
-
                     <div class="nt-editor-wrap">
                         <input type="text" class="nt-editor-title" id="nt-free-title-input" placeholder="备忘录标题" value="${escapeHtml(note.title || '')}" />
                         <div class="nt-editor-meta">
                             <span id="nt-free-save-status">更新于 ${escapeHtml(formatClockTime(note.updatedAt))}</span>
-                            <span>${theme === 'pink' ? '🌸 樱粉手账' : (theme === 'blue' ? '🦈 鲨鱼冷蓝' : '备忘录')}</span>
+                            <span id="nt-free-char-count">${(note.body || '').length} 字</span>
                         </div>
                         <textarea class="nt-editor-body" id="nt-free-body-input" placeholder="在这里写下剧情线索、备忘或想法…">${escapeHtml(note.body || '')}</textarea>
                     </div>
@@ -2539,34 +2552,37 @@
                 localView.factionFilter = 'all';
             }
 
-            const totalBadge = curTab === 'npc' ? `${npcList.length} 份档案` : `${freeNotes.length} 条`;
-            const headerMark = theme === 'pink' ? ' 🌸' : (theme === 'blue' ? ' 🦈' : '');
+            const footerText = curTab === 'npc' ? `${npcList.length} 份人物档案` : `${freeNotes.length} 个备忘录`;
 
             viewport.innerHTML = `
                 <div class="nt-container theme-${theme}">
                     <div class="nt-header">
                         <div class="nt-header-left">
                             <button type="button" class="nt-back-btn" id="nt-home-btn" title="返回桌面">
-                                <i class="fas fa-chevron-left"></i>
+                                <i class="fas fa-chevron-left"></i><span>桌面</span>
                             </button>
-                            <div class="nt-brand-wrap">
-                                <span class="nt-brand-title">备忘录${headerMark}</span>
-                                <span class="nt-count-pill">${totalBadge}</span>
-                            </div>
                         </div>
                         <div class="nt-header-actions">
+                            ${buildThemeSwatchesHtml(theme)}
                             <button type="button" class="nt-icon-btn" id="nt-sync-btn" title="重新扫描对话中的人物档案">
                                 <i class="fas fa-rotate"></i>
                             </button>
                         </div>
                     </div>
 
-                    <div class="nt-theme-strip">
-                        ${buildThemePillsHtml(theme)}
-                        <span class="nt-memo-status">${theme === 'pink' ? '樱粉手账' : (theme === 'blue' ? '鲨鱼冷蓝' : 'iOS 原生')}</span>
+                    <div class="nt-large-title-row">
+                        <span class="nt-large-title">备忘录</span>
                     </div>
 
                     <div class="nt-toolbar">
+                        <div class="nt-search-box">
+                            <i class="fas fa-magnifying-glass"></i>
+                            <input type="text" class="nt-search-input" id="nt-search-input"
+                                placeholder="${curTab === 'npc' ? '搜索' : '搜索随手记'}"
+                                value="${escapeHtml(localView.searchQuery)}" />
+                            ${localView.searchQuery ? `<button type="button" class="nt-search-clear" id="nt-search-clear"><i class="fas fa-xmark"></i></button>` : ''}
+                        </div>
+
                         <div class="nt-seg">
                             <button type="button" class="nt-seg-btn ${curTab === 'npc' ? 'active' : ''}" data-nt-tab="npc">
                                 人物档案 (${npcList.length})
@@ -2574,14 +2590,6 @@
                             <button type="button" class="nt-seg-btn ${curTab === 'free' ? 'active' : ''}" data-nt-tab="free">
                                 随手记 (${freeNotes.length})
                             </button>
-                        </div>
-
-                        <div class="nt-search-box">
-                            <i class="fas fa-magnifying-glass"></i>
-                            <input type="text" class="nt-search-input" id="nt-search-input"
-                                placeholder="${curTab === 'npc' ? '搜索姓名、阵营、位置或黑料…' : '搜索随手记标题或内容…'}"
-                                value="${escapeHtml(localView.searchQuery)}" />
-                            ${localView.searchQuery ? `<button type="button" class="nt-search-clear" id="nt-search-clear"><i class="fas fa-xmark"></i></button>` : ''}
                         </div>
 
                         ${curTab === 'npc' && npcList.length > 0 ? `
@@ -2601,11 +2609,13 @@
                         ${curTab === 'npc' ? buildNpcListHtml(theme) : buildFreeListHtml(theme)}
                     </div>
 
-                    ${curTab === 'free' ? `
-                        <button type="button" class="nt-fab-new" id="nt-fab-new">
-                            <i class="fas fa-pen-to-square"></i> 新建备忘
+                    <div class="nt-footer-bar">
+                        <span class="nt-footer-spacer"></span>
+                        <span class="nt-footer-count">${footerText}</span>
+                        <button type="button" class="nt-footer-compose" id="nt-fab-new" title="新建随手记">
+                            <i class="far fa-pen-to-square"></i>
                         </button>
-                    ` : ''}
+                    </div>
                 </div>
             `;
 
