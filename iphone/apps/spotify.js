@@ -1073,7 +1073,8 @@
         // =========================================================================
         const SP_CONFIG = {
             API_BASE: 'https://music-api.gdstudio.xyz/api.php',
-            SOURCES: ['netease', 'joox', 'bilibili', 'kuwo', 'tencent'],
+            // 依据 GD 音乐台官方动态更新（2026-12-12）：自动回退仅轮询当前可用音源，避免触发 10s/5次 频控
+            SOURCES: ['netease', 'joox', 'bilibili'],
             SOURCE_OPTIONS: [
                 { id: 'auto', label: '自动' },
                 { id: 'netease', label: '网易云' },
@@ -3004,7 +3005,10 @@
                         } else {
                             uiState.spotifySearchResults = [];
                             uiState.spotifySearchHasMore = false;
-                            uiState.spotifySearchError = `搜索失败${detail}，请检查网络或切换上方音源重试`;
+                            const isNetworkErr = /Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message || ''));
+                            uiState.spotifySearchError = isNetworkErr
+                                ? '无法连接 music-api.gdstudio.xyz（可能是网络/代理拦截、CORS 或触发接口频控：10秒≤5次 / 1分钟≤10次）'
+                                : `搜索失败${detail}，请检查网络或切换上方音源重试`;
                         }
                     } finally {
                         if (reqId === searchReqId) {
