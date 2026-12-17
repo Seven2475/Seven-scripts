@@ -8,6 +8,7 @@
     'use strict';
 
     const APP_ID = 'maps';
+    const MAP_ASPECT = 4 / 3;
 
     const STYLE_TEXT = `
         /* ====================================================================
@@ -23,13 +24,15 @@
             --gm-green-soft: rgba(30, 142, 62, 0.12);
             --gm-orange: #e37400;
             --gm-orange-soft: rgba(227, 116, 0, 0.13);
+            --gm-amber: #d97706;
+            --gm-amber-soft: rgba(251, 188, 4, 0.16);
             --gm-purple: #9334e6;
             --gm-purple-soft: rgba(147, 52, 230, 0.12);
             --gm-teal: #007b83;
             --gm-brown: #8d6e63;
             --gm-surface: #ffffff;
             --gm-surface-2: #f1f3f4;
-            --gm-surface-glass: rgba(255, 255, 255, 0.92);
+            --gm-surface-glass: rgba(255, 255, 255, 0.9);
             --gm-text: #202124;
             --gm-sub: #5f6368;
             --gm-border: rgba(60, 64, 67, 0.14);
@@ -43,7 +46,8 @@
             position: relative;
             overflow: hidden;
         }
-        .phone-shell.theme-dark .gm-container {
+        .phone-shell.theme-dark .gm-container,
+        .gm-container.is-dark-fallback {
             --gm-blue: #8ab4f8;
             --gm-blue-hover: #aecbfa;
             --gm-blue-soft: rgba(138, 180, 248, 0.16);
@@ -53,13 +57,15 @@
             --gm-green-soft: rgba(129, 201, 149, 0.16);
             --gm-orange: #fdd663;
             --gm-orange-soft: rgba(253, 214, 99, 0.16);
+            --gm-amber: #fcd34d;
+            --gm-amber-soft: rgba(251, 188, 4, 0.18);
             --gm-purple: #d7aefb;
             --gm-purple-soft: rgba(215, 174, 251, 0.16);
             --gm-teal: #78d9ec;
             --gm-brown: #d7ccc8;
             --gm-surface: #202124;
             --gm-surface-2: #17181b;
-            --gm-surface-glass: rgba(32, 33, 36, 0.92);
+            --gm-surface-glass: rgba(32, 33, 36, 0.9);
             --gm-text: #e8eaed;
             --gm-sub: #9aa0a6;
             --gm-border: rgba(255, 255, 255, 0.12);
@@ -68,12 +74,12 @@
 
         /* 顶部 Google Maps 悬浮搜索栏与分类胶囊 */
         .gm-top-overlay {
-            padding: 8px 10px 6px;
+            padding: 6px 10px 6px;
             background: var(--gm-surface);
             border-bottom: 1px solid var(--gm-border);
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            gap: 6px;
             flex-shrink: 0;
             z-index: 25;
         }
@@ -81,7 +87,7 @@
             display: flex;
             align-items: center;
             gap: 7px;
-            height: 38px;
+            height: 35px;
             padding: 0 8px 0 6px;
             border-radius: 999px;
             background: var(--gm-surface-2);
@@ -94,8 +100,8 @@
             box-shadow: 0 0 0 2px var(--gm-blue-soft);
         }
         .gm-icon-btn {
-            width: 28px;
-            height: 28px;
+            width: 26px;
+            height: 26px;
             border-radius: 50%;
             border: none;
             background: transparent;
@@ -121,7 +127,7 @@
             border: none;
             background: transparent;
             color: var(--gm-text);
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
             outline: none;
         }
@@ -129,8 +135,8 @@
             color: var(--gm-sub);
         }
         .gm-pin-logo {
-            width: 18px;
-            height: 18px;
+            width: 17px;
+            height: 17px;
             flex-shrink: 0;
             display: block;
         }
@@ -149,7 +155,7 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            padding: 5px 10px;
+            padding: 4px 9px;
             border-radius: 999px;
             border: 1px solid var(--gm-border);
             background: var(--gm-surface);
@@ -174,7 +180,26 @@
             color: #ffffff;
             box-shadow: 0 2px 8px rgba(26, 115, 232, 0.28);
         }
-        .phone-shell.theme-dark .gm-chip.active {
+        .phone-shell.theme-dark .gm-chip.active,
+        .gm-container.is-dark-fallback .gm-chip.active {
+            color: #111827;
+        }
+        .gm-chip.is-starred {
+            border-color: rgba(251, 188, 4, 0.45);
+            background: var(--gm-amber-soft);
+            color: var(--gm-amber);
+        }
+        .gm-chip.is-starred:hover {
+            border-color: #fbbc04;
+        }
+        .gm-chip.is-starred.active {
+            background: #f59e0b;
+            border-color: #f59e0b;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.34);
+        }
+        .phone-shell.theme-dark .gm-chip.is-starred.active,
+        .gm-container.is-dark-fallback .gm-chip.is-starred.active {
             color: #111827;
         }
         .gm-chip.is-secret {
@@ -191,19 +216,22 @@
             color: #ffffff;
         }
 
-        /* 地图画布区域（4:3 手绘鸟瞰图 + 缩放平移 + 定位图钉） */
+        /* 地图画布区域（默认按 4:3 原比例完整展示手绘鸟瞰图 + 缩放平移 + 定位图钉） */
         .gm-map-stage {
             position: relative;
             width: 100%;
-            height: 248px;
+            aspect-ratio: 4 / 3;
+            height: auto;
+            max-height: 60%;
             flex-shrink: 0;
             background: #cadbb7;
             overflow: hidden;
             touch-action: none;
             cursor: grab;
-            transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
         }
-        .phone-shell.theme-dark .gm-map-stage {
+        .phone-shell.theme-dark .gm-map-stage,
+        .gm-container.is-dark-fallback .gm-map-stage {
             background: #17232c;
         }
         .gm-map-stage:active {
@@ -211,12 +239,16 @@
         }
         .gm-container.sheet-collapsed .gm-map-stage {
             flex: 1;
+            aspect-ratio: auto;
             height: auto;
-            min-height: 220px;
+            max-height: none;
+            min-height: 240px;
         }
         .gm-container.sheet-full .gm-map-stage {
+            aspect-ratio: auto;
             height: 0;
             min-height: 0;
+            max-height: 0;
             opacity: 0;
             pointer-events: none;
         }
@@ -227,10 +259,15 @@
             width: 100%;
             aspect-ratio: 4 / 3;
             transform-origin: center center;
+            background-image: var(--gm-bg-day);
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
             user-select: none;
+        }
+        .phone-shell.theme-dark .gm-container .gm-map-canvas,
+        .gm-container.is-dark-fallback .gm-map-canvas {
+            background-image: var(--gm-bg-night);
         }
         .gm-ocean-tag {
             position: absolute;
@@ -245,10 +282,11 @@
             z-index: 2;
         }
 
-        /* 仿 Google Maps 地标定位标记 */
+        /* 仿 Google Maps 地标定位标记（常显文字标签，针尖严格对齐坐标） */
         .gm-pin {
             position: absolute;
-            transform: translate(-50%, -100%);
+            transform: translate(-50%, -100%) scale(var(--gm-pin-scale, 1));
+            transform-origin: 50% 100%;
             z-index: 5;
             display: inline-flex;
             flex-direction: column;
@@ -257,67 +295,98 @@
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
         }
         .gm-pin:hover {
-            transform: translate(-50%, -108%) scale(1.14);
+            transform: translate(-50%, -100%) scale(calc(var(--gm-pin-scale, 1) * 1.16));
             z-index: 22;
         }
         .gm-pin.dimmed {
-            opacity: 0.22;
+            opacity: 0.2;
             pointer-events: none;
         }
+        .gm-pin.starred {
+            z-index: 10;
+        }
         .gm-pin.selected {
-            transform: translate(-50%, -112%) scale(1.22);
+            transform: translate(-50%, -100%) scale(calc(var(--gm-pin-scale, 1) * 1.24));
             z-index: 28;
         }
         .gm-pin-dot {
-            width: 16px;
-            height: 16px;
+            width: 12px;
+            height: 12px;
             border-radius: 50% 50% 50% 0;
             transform: rotate(-45deg);
             background: var(--pin-color, #1a73e8);
             border: 1.5px solid #ffffff;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+            box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.38);
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
+            flex-shrink: 0;
         }
         .gm-pin-dot::after {
             content: '';
-            width: 5px;
-            height: 5px;
+            width: 4px;
+            height: 4px;
             border-radius: 50%;
             background: #ffffff;
             transform: rotate(45deg);
         }
+        .gm-pin.starred .gm-pin-dot {
+            border-color: #fbbc04;
+            box-shadow: 0 0 0 1px rgba(251, 188, 4, 0.45), 0 2px 5px rgba(0, 0, 0, 0.4);
+        }
         .gm-pin.selected .gm-pin-dot {
             background: #ea4335;
-            width: 20px;
-            height: 20px;
-            box-shadow: 0 4px 10px rgba(234, 67, 53, 0.55);
+            border-color: #ffffff;
+            width: 16px;
+            height: 16px;
+            box-shadow: 0 3px 9px rgba(234, 67, 53, 0.55);
+        }
+        .gm-pin.selected .gm-pin-dot::after {
+            width: 5px;
+            height: 5px;
         }
         .gm-pin-label {
-            margin-top: 2px;
-            padding: 0 4px;
-            border-radius: 4px;
-            background: rgba(255, 255, 255, 0.86);
-            color: #1f2937;
-            font-size: 7.5px;
+            position: absolute;
+            top: calc(100% + 1px);
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.5px 3.5px;
+            border-radius: 3.5px;
+            background: rgba(255, 255, 255, 0.88);
+            border: 0.5px solid rgba(15, 23, 42, 0.14);
+            color: #111827;
+            font-size: 7px;
             font-weight: 700;
-            line-height: 1.3;
+            line-height: 1.25;
             white-space: nowrap;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-            pointer-events: none;
+            box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.22);
+            pointer-events: auto;
+            cursor: pointer;
         }
-        .phone-shell.theme-dark .gm-pin-label {
-            background: rgba(20, 24, 32, 0.88);
+        .phone-shell.theme-dark .gm-pin-label,
+        .gm-container.is-dark-fallback .gm-pin-label {
+            background: rgba(15, 23, 34, 0.88);
+            border-color: rgba(255, 255, 255, 0.18);
             color: #f3f4f6;
+        }
+        .gm-pin.starred .gm-pin-label {
+            border-color: rgba(251, 188, 4, 0.72);
+        }
+        .gm-pin.starred .gm-pin-label::before {
+            content: '★ ';
+            color: #f59e0b;
         }
         .gm-pin.selected .gm-pin-label {
             background: #ea4335;
+            border-color: rgba(255, 255, 255, 0.35);
             color: #ffffff;
         }
+        .gm-pin.selected.starred .gm-pin-label::before {
+            color: #fde68a;
+        }
 
-        /* 地图右侧悬浮控件（图层日夜切换 / 缩放 / 复位） */
+        /* 地图右侧悬浮控件（缩放 / 复位） */
         .gm-map-fab-col {
             position: absolute;
             top: 8px;
@@ -328,15 +397,15 @@
             gap: 6px;
         }
         .gm-fab-btn {
-            width: 30px;
-            height: 30px;
+            width: 28px;
+            height: 28px;
             border-radius: 50%;
             border: 1px solid var(--gm-border);
             background: var(--gm-surface-glass);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             color: var(--gm-text);
-            font-size: 12px;
+            font-size: 11.5px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -363,8 +432,8 @@
             overflow: hidden;
         }
         .gm-zoom-pill button {
-            width: 30px;
-            height: 26px;
+            width: 28px;
+            height: 25px;
             border: none;
             background: transparent;
             color: var(--gm-text);
@@ -385,19 +454,19 @@
         }
         .gm-map-badge-bl {
             position: absolute;
-            left: 8px;
-            bottom: 8px;
+            left: 7px;
+            bottom: 6px;
             z-index: 16;
-            padding: 3px 9px;
+            padding: 2px 8px;
             border-radius: 999px;
             background: var(--gm-surface-glass);
             border: 1px solid var(--gm-border);
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 700;
             color: var(--gm-text);
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
             pointer-events: none;
-            max-width: 78%;
+            max-width: 74%;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -410,25 +479,25 @@
             display: flex;
             flex-direction: column;
             background: var(--gm-surface);
-            border-top-left-radius: 18px;
-            border-top-right-radius: 18px;
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
             border-top: 1px solid var(--gm-border);
-            box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.12);
-            margin-top: -10px;
+            box-shadow: 0 -3px 14px rgba(0, 0, 0, 0.1);
+            margin-top: 0;
             z-index: 20;
             overflow: hidden;
             transition: flex 0.25s ease;
         }
         .gm-container.sheet-collapsed .gm-sheet {
             flex: 0 0 auto;
-            max-height: 92px;
+            max-height: 54px;
         }
         .gm-sheet-handle-bar {
             padding: 7px 14px 6px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 5px;
+            gap: 4px;
             cursor: pointer;
             border-bottom: 1px solid var(--gm-border);
             flex-shrink: 0;
@@ -454,7 +523,7 @@
             flex: 1;
             overflow-y: auto;
             overflow-x: hidden;
-            padding: 8px 12px 14px;
+            padding: 6px 12px 14px;
             scrollbar-width: none;
         }
         .gm-sheet-scroll::-webkit-scrollbar {
@@ -472,6 +541,9 @@
             align-items: center;
             justify-content: space-between;
         }
+        .gm-sec-head.is-starred-sec {
+            color: var(--gm-amber);
+        }
         .gm-place-item {
             display: flex;
             align-items: center;
@@ -483,6 +555,10 @@
             margin-bottom: 7px;
             cursor: pointer;
             transition: var(--transition-base);
+        }
+        .gm-place-item.is-starred {
+            border-color: rgba(251, 188, 4, 0.36);
+            background: linear-gradient(135deg, var(--gm-amber-soft), transparent 55%);
         }
         .gm-place-item:hover {
             border-color: var(--gm-blue);
@@ -596,7 +672,8 @@
             box-shadow: 0 3px 10px rgba(26, 115, 232, 0.3);
             transition: var(--transition-base);
         }
-        .phone-shell.theme-dark .gm-primary-nav-btn {
+        .phone-shell.theme-dark .gm-primary-nav-btn,
+        .gm-container.is-dark-fallback .gm-primary-nav-btn {
             color: #111827;
         }
         .gm-primary-nav-btn:hover {
@@ -753,13 +830,16 @@
                 ? globalScope.triggerSlash
                 : (hostWin && typeof hostWin.triggerSlash === 'function' ? hostWin.triggerSlash : undefined));
 
-        // 注入地图 App 专属样式到手机 Shadow DOM（自动去重）
+        // 注入地图 App 专属样式到手机 Shadow DOM（自动去重并覆盖旧样式）
         const styleId = 'st-phone-app-style-maps';
-        if (shadow && !shadow.getElementById(styleId)) {
-            const gmStyleEl = hostDoc.createElement('style');
-            gmStyleEl.id = styleId;
+        if (shadow) {
+            let gmStyleEl = shadow.getElementById(styleId);
+            if (!gmStyleEl) {
+                gmStyleEl = hostDoc.createElement('style');
+                gmStyleEl.id = styleId;
+                shadow.appendChild(gmStyleEl);
+            }
             gmStyleEl.textContent = STYLE_TEXT;
-            shadow.appendChild(gmStyleEl);
         }
 
         // =========================================================================
@@ -1023,6 +1103,15 @@
         MAPS_PLACES.forEach(p => { MAPS_PLACE_MAP[p.id] = p; });
 
         let lastMapInsertedText = '';
+        let activeResizeObserver = null;
+
+        const disconnectResizeObserver = () => {
+            if (activeResizeObserver) {
+                try { activeResizeObserver.disconnect(); } catch (e) {}
+                activeResizeObserver = null;
+            }
+        };
+
         const fillMapTextToHostInput = (text, labelTip) => {
             const ta = getHostTextarea();
             if (ta) {
@@ -1083,18 +1172,26 @@
             fillMapTextToHostInput(text, `📍 前往 ${locName} · ${playName}`);
         };
 
+        const calcPinScale = (z) => Number((1 / Math.pow(Math.max(1, z), 0.65)).toFixed(3));
+
         const renderMapsApp = (viewport) => {
+            disconnectResizeObserver();
+
             const curCat = uiState.mapsCategory || 'all';
             const query = String(uiState.mapsSearchQuery || '').trim();
             const lowerQuery = query.toLowerCase();
             const starredIds = Array.isArray(localConfig.mapsStarredIds) ? localConfig.mapsStarredIds : [];
+            const starredSet = new Set(starredIds);
             const selectedPlace = uiState.mapsSelectedPlaceId ? MAPS_PLACE_MAP[uiState.mapsSelectedPlaceId] : null;
             const sheetState = uiState.mapsSheetState || 'half';
 
-            // 判断地图日夜图层
-            const bgMode = localConfig.mapsBgMode || 'auto';
-            const useNightBg = bgMode === 'night' || (bgMode === 'auto' && localConfig.theme === 'dark');
-            const activeMapBgUrl = useNightBg ? MAPS_CONFIG.BG_NIGHT_URL : MAPS_CONFIG.BG_DAY_URL;
+            // 严格跟随主手机日夜模式：有 .phone-shell 时由 CSS .phone-shell.theme-dark 实时响应；无壳层时回退到 localConfig.theme
+            const hasPhoneShell = Boolean(
+                viewport?.closest?.('.phone-shell') ||
+                shadow?.querySelector?.('.phone-shell') ||
+                rootContainer?.querySelector?.('.phone-shell')
+            );
+            const useDarkFallback = !hasPhoneShell && localConfig.theme === 'dark';
 
             const isPlaceMatchedQuery = (p) => {
                 if (!lowerQuery) return true;
@@ -1111,61 +1208,83 @@
             const filteredPlaces = MAPS_PLACES.filter(p => {
                 if (lowerQuery) {
                     if (curCat !== 'all' && curCat !== 'starred' && p.cat !== curCat) return false;
-                    if (curCat === 'starred' && !starredIds.includes(p.id)) return false;
+                    if (curCat === 'starred' && !starredSet.has(p.id)) return false;
                     return isPlaceMatchedQuery(p);
                 }
-                if (curCat === 'starred') return starredIds.includes(p.id);
+                if (curCat === 'starred') return starredSet.has(p.id);
                 if (curCat === 'all') return p.cat !== 'alder';
                 return p.cat === curCat;
             });
 
             const matchedIdSet = new Set(filteredPlaces.map(p => p.id));
 
+            // 收藏胶囊前置至第二顺位（紧随“全部”之后），首屏即可一键切换
             const catChips = [
                 { key: 'all', label: '🗺️ 全部' },
+                { key: 'starred', label: `⭐ 收藏${starredIds.length > 0 ? `(${starredIds.length})` : ''}`, starred: true },
                 { key: 'campus', label: '🏫 校内' },
                 { key: 'offcampus', label: '🌴 校外' },
                 { key: 'town', label: '🏘️ 小镇' },
                 { key: 'residential', label: '🏠 住宅' },
-                { key: 'starred', label: `⭐ 收藏${starredIds.length > 0 ? `(${starredIds.length})` : ''}` },
                 { key: 'alder', label: '🔞 · · ·', secret: true }
             ];
 
             const zoom = Math.max(1, Math.min(2.6, Number(uiState.mapsZoom) || 1));
             const panX = Number(uiState.mapsPanX) || 0;
             const panY = Number(uiState.mapsPanY) || 0;
+            const pinScale = calcPinScale(zoom);
 
-            // 渲染鸟瞰地图上的定位图钉
+            // 渲染鸟瞰地图上的定位图钉（所有地标常显文字标签）
             const pinsHtml = MAPS_PINS.map(pin => {
                 const color = MAPS_PIN_COLORS[pin.type] || '#1a73e8';
                 const isSelected = selectedPlace && selectedPlace.id === pin.id;
+                const isStarredPin = starredSet.has(pin.id);
                 let dimmed = false;
                 if (lowerQuery) {
                     dimmed = !pin.isAlderGate && !matchedIdSet.has(pin.id);
                 } else if (curCat === 'starred') {
-                    dimmed = !starredIds.includes(pin.id);
+                    dimmed = !isStarredPin;
                 } else if (curCat !== 'all') {
                     dimmed = pin.cat !== curCat;
                 }
-                const showLabel = isSelected || zoom >= 1.25 || (!dimmed && curCat !== 'all') || pin.isAlderGate;
                 return `
-                    <div class="gm-pin ${dimmed ? 'dimmed' : ''} ${isSelected ? 'selected' : ''}"
+                    <div class="gm-pin ${dimmed ? 'dimmed' : ''} ${isStarredPin ? 'starred' : ''} ${isSelected ? 'selected' : ''}"
                          data-gm-pin="${pin.id}"
                          data-gm-pin-alder="${pin.isAlderGate ? '1' : '0'}"
                          style="left:${pin.x}%;top:${pin.y}%;--pin-color:${color};"
                          title="${pin.label}">
                         <span class="gm-pin-dot"></span>
-                        ${showLabel ? `<span class="gm-pin-label">${pin.label}</span>` : ''}
+                        <span class="gm-pin-label">${pin.label}</span>
                     </div>
                 `;
             }).join('');
+
+            const renderPlaceRow = (p) => {
+                const starred = starredSet.has(p.id);
+                return `
+                    <div class="gm-place-item ${starred ? 'is-starred' : ''}" data-gm-open-place="${p.id}">
+                        <div class="gm-place-icon">${p.icon}</div>
+                        <div class="gm-place-meta">
+                            <div class="gm-place-name">
+                                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</span>
+                                ${starred ? '<i class="fas fa-star" style="font-size:10px;color:#fbbc04;flex-shrink:0;"></i>' : ''}
+                                ${Array.isArray(p.plays) && p.plays.length > 0 ? `<span style="font-size:9.5px;padding:1px 5px;border-radius:999px;background:var(--gm-purple-soft);color:var(--gm-purple);flex-shrink:0;">${p.plays.length}玩法</span>` : ''}
+                            </div>
+                            <div class="gm-place-sub">${p.sub}</div>
+                        </div>
+                        <button class="gm-quick-go-btn ${p.adult ? 'is-adult' : ''}" data-gm-quick-go="${p.id}" title="直接填入前往此地">
+                            <i class="fas ${p.adult ? 'fa-wine-glass' : 'fa-diamond-turn-right'}"></i> 前往
+                        </button>
+                    </div>
+                `;
+            };
 
             // 渲染底部抽屉内容：选中了具体地点时展示 Place Detail Sheet，否则展示分类地点列表
             let sheetHeaderTitle = '';
             let sheetBodyHtml = '';
 
             if (selectedPlace) {
-                const isStarred = starredIds.includes(selectedPlace.id);
+                const isStarred = starredSet.has(selectedPlace.id);
                 const hasPin = MAPS_PINS.some(pin => pin.id === selectedPlace.id);
                 sheetHeaderTitle = `${selectedPlace.icon} ${selectedPlace.name}`;
                 const tagsHtml = (selectedPlace.tags || []).map(([cls, txt]) => `<span class="gm-tag ${cls}">${txt}</span>`).join('');
@@ -1245,10 +1364,26 @@
                         </div>
                     `;
                 } else {
-                    // 按 group 分组呈现
+                    // 非收藏标签下，将当前视图中已收藏的地点自动置顶为独立分组，避免翻找
+                    let starredSectionHtml = '';
+                    let listForGroups = filteredPlaces;
+
+                    if (curCat !== 'starred') {
+                        const starredInView = filteredPlaces.filter(p => starredSet.has(p.id));
+                        if (starredInView.length > 0) {
+                            starredInView.sort((a, b) => starredIds.indexOf(a.id) - starredIds.indexOf(b.id));
+                            starredSectionHtml = `
+                                <div class="gm-sec-head is-starred-sec"><span>⭐ 已收藏</span><span>${starredInView.length}</span></div>
+                                ${starredInView.map(renderPlaceRow).join('')}
+                            `;
+                            listForGroups = filteredPlaces.filter(p => !starredSet.has(p.id));
+                        }
+                    }
+
+                    // 其余地点按 group 分组呈现
                     const groupsOrder = [];
                     const grouped = {};
-                    filteredPlaces.forEach(p => {
+                    listForGroups.forEach(p => {
                         if (!grouped[p.group]) {
                             grouped[p.group] = [];
                             groupsOrder.push(p.group);
@@ -1256,28 +1391,12 @@
                         grouped[p.group].push(p);
                     });
 
-                    sheetBodyHtml = alderBannerHtml + groupsOrder.map(gName => {
-                        const itemsHtml = grouped[gName].map(p => {
-                            const starred = starredIds.includes(p.id);
-                            return `
-                                <div class="gm-place-item" data-gm-open-place="${p.id}">
-                                    <div class="gm-place-icon">${p.icon}</div>
-                                    <div class="gm-place-meta">
-                                        <div class="gm-place-name">
-                                            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</span>
-                                            ${starred ? '<i class="fas fa-star" style="font-size:10px;color:#fbbc04;flex-shrink:0;"></i>' : ''}
-                                            ${Array.isArray(p.plays) && p.plays.length > 0 ? `<span style="font-size:9.5px;padding:1px 5px;border-radius:999px;background:var(--gm-purple-soft);color:var(--gm-purple);flex-shrink:0;">${p.plays.length}玩法</span>` : ''}
-                                        </div>
-                                        <div class="gm-place-sub">${p.sub}</div>
-                                    </div>
-                                    <button class="gm-quick-go-btn ${p.adult ? 'is-adult' : ''}" data-gm-quick-go="${p.id}" title="直接填入前往此地">
-                                        <i class="fas ${p.adult ? 'fa-wine-glass' : 'fa-diamond-turn-right'}"></i> 前往
-                                    </button>
-                                </div>
-                            `;
-                        }).join('');
+                    const groupsHtml = groupsOrder.map(gName => {
+                        const itemsHtml = grouped[gName].map(renderPlaceRow).join('');
                         return `<div class="gm-sec-head"><span>${gName}</span><span>${grouped[gName].length}</span></div>${itemsHtml}`;
-                    }).join('') + `
+                    }).join('');
+
+                    sheetBodyHtml = alderBannerHtml + starredSectionHtml + groupsHtml + `
                         <div class="gm-footer-note">
                             “有些地方，摄像头看不到。” — 历届学生口口相传<br>
                             🦈 WCMH · Est.1985 · ~2500 Students · Ocean Blue & Silver
@@ -1292,7 +1411,9 @@
             const sheetToggleText = sheetState === 'full' ? '看地图' : (sheetState === 'collapsed' ? '展开' : '全屏列表');
 
             viewport.innerHTML = `
-                <div class="gm-container sheet-${sheetState}" id="gm-root">
+                <div class="gm-container sheet-${sheetState} ${useDarkFallback ? 'is-dark-fallback' : ''}"
+                     id="gm-root"
+                     style="--gm-bg-day:url('${MAPS_CONFIG.BG_DAY_URL}');--gm-bg-night:url('${MAPS_CONFIG.BG_NIGHT_URL}');">
                     <!-- 仿 Google Maps 顶部搜索与分类栏 -->
                     <div class="gm-top-overlay">
                         <div class="gm-search-pill">
@@ -1309,23 +1430,20 @@
                         </div>
                         <div class="gm-chips-row">
                             ${catChips.map(ch => `
-                                <button class="gm-chip ${curCat === ch.key ? 'active' : ''} ${ch.secret ? 'is-secret' : ''}" data-gm-cat="${ch.key}">${ch.label}</button>
+                                <button class="gm-chip ${curCat === ch.key ? 'active' : ''} ${ch.starred ? 'is-starred' : ''} ${ch.secret ? 'is-secret' : ''}" data-gm-cat="${ch.key}">${ch.label}</button>
                             `).join('')}
                         </div>
                     </div>
 
-                    <!-- 手绘全景交互式地图画布 -->
+                    <!-- 手绘全景交互式地图画布（日夜图层自动跟随主手机主题） -->
                     <div class="gm-map-stage" id="gm-map-stage">
                         <div class="gm-map-canvas" id="gm-map-canvas"
-                             style="background-image:url('${activeMapBgUrl}');transform:translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom});">
+                             style="--gm-pin-scale:${pinScale};transform:translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom});">
                             <div class="gm-ocean-tag">～ PACIFIC · 太平洋 ～</div>
                             ${pinsHtml}
                         </div>
 
                         <div class="gm-map-fab-col">
-                            <button class="gm-fab-btn" id="gm-toggle-layer" title="切换手绘地图日间/夜间图层（当前：${useNightBg ? '夜间版' : '日间版'}）">
-                                <i class="fas ${useNightBg ? 'fa-moon' : 'fa-sun'}"></i>
-                            </button>
                             <div class="gm-zoom-pill">
                                 <button id="gm-zoom-in" title="放大地图">+</button>
                                 <button id="gm-zoom-out" title="缩小地图">−</button>
@@ -1357,6 +1475,69 @@
                     </div>
                 </div>
             `;
+
+            const mapStageEl = viewport.querySelector('#gm-map-stage');
+            const mapCanvasEl = viewport.querySelector('#gm-map-canvas');
+            const statusBadgeEl = viewport.querySelector('#gm-map-status-badge');
+
+            // 按 4:3 等比完整适配舞台，确保默认 1.0x 下整张手绘地图完整显示不被裁切
+            const syncCanvasFit = () => {
+                if (!mapStageEl || !mapCanvasEl) return { cw: 360, ch: 270, sw: 360, sh: 270 };
+                const sw = mapStageEl.clientWidth || 360;
+                const sh = mapStageEl.clientHeight || Math.round(sw / MAP_ASPECT);
+                if (sw <= 0 || sh <= 0) return { cw: 360, ch: 270, sw: 360, sh: 270 };
+                let cw = sw;
+                let ch = sw / MAP_ASPECT;
+                if (ch > sh) {
+                    ch = sh;
+                    cw = sh * MAP_ASPECT;
+                }
+                mapCanvasEl.style.width = `${cw}px`;
+                mapCanvasEl.style.height = `${ch}px`;
+                return { cw, ch, sw, sh };
+            };
+
+            const clampMapPan = (z, x, y) => {
+                const { cw, ch, sw, sh } = syncCanvasFit();
+                const margin = z > 1.02 ? 18 : 0;
+                const maxX = Math.max(0, (cw * z - sw) / 2 + margin);
+                const maxY = Math.max(0, (ch * z - sh) / 2 + margin);
+                return {
+                    x: Math.max(-maxX, Math.min(maxX, x)),
+                    y: Math.max(-maxY, Math.min(maxY, y))
+                };
+            };
+
+            const applyMapTransform = (z, x, y) => {
+                const safeZ = Math.max(1, Math.min(2.6, Number(z) || 1));
+                const next = safeZ <= 1.02 ? { x: 0, y: 0 } : clampMapPan(safeZ, x, y);
+                const finalZ = safeZ <= 1.02 ? 1 : Number(safeZ.toFixed(2));
+                uiState.mapsZoom = finalZ;
+                uiState.mapsPanX = next.x;
+                uiState.mapsPanY = next.y;
+                if (mapCanvasEl) {
+                    mapCanvasEl.style.setProperty('--gm-pin-scale', String(calcPinScale(finalZ)));
+                    mapCanvasEl.style.transform = `translate(calc(-50% + ${next.x}px), calc(-50% + ${next.y}px)) scale(${finalZ})`;
+                }
+                if (statusBadgeEl && !selectedPlace) {
+                    statusBadgeEl.textContent = `🦈 WCMH 全景地图 · ${finalZ.toFixed(1)}x`;
+                }
+            };
+
+            syncCanvasFit();
+            if (typeof hostWin?.requestAnimationFrame === 'function') {
+                hostWin.requestAnimationFrame(() => {
+                    const clamped = clampMapPan(uiState.mapsZoom || 1, uiState.mapsPanX || 0, uiState.mapsPanY || 0);
+                    applyMapTransform(uiState.mapsZoom || 1, clamped.x, clamped.y);
+                });
+            }
+            if (mapStageEl && typeof hostWin?.ResizeObserver === 'function') {
+                activeResizeObserver = new hostWin.ResizeObserver(() => {
+                    syncCanvasFit();
+                    applyMapTransform(uiState.mapsZoom || 1, uiState.mapsPanX || 0, uiState.mapsPanY || 0);
+                });
+                activeResizeObserver.observe(mapStageEl);
+            }
 
             // 事件绑定：返回桌面
             viewport.querySelector('#gm-back-home')?.addEventListener('click', () => {
@@ -1392,7 +1573,7 @@
                     const nextCat = btn.getAttribute('data-gm-cat') || 'all';
                     uiState.mapsCategory = nextCat;
                     uiState.mapsSelectedPlaceId = null;
-                    if (nextCat === 'alder' && uiState.mapsSheetState === 'collapsed') {
+                    if ((nextCat === 'alder' || nextCat === 'starred') && uiState.mapsSheetState === 'collapsed') {
                         uiState.mapsSheetState = 'half';
                     }
                     renderCurrentApp();
@@ -1406,65 +1587,35 @@
                 renderCurrentApp();
             });
 
-            // 图层日夜切换、缩放与复位
-            viewport.querySelector('#gm-toggle-layer')?.addEventListener('click', () => {
-                const curNight = bgMode === 'night' || (bgMode === 'auto' && localConfig.theme === 'dark');
-                localConfig.mapsBgMode = curNight ? 'day' : 'night';
-                saveLocalConfig();
-                notifyIsland(localConfig.mapsBgMode === 'night' ? '🌙 地图已切换为夜间手绘版' : '☀️ 地图已切换为日间手绘版');
-                renderCurrentApp();
-            });
-
-            const clampMapPan = (z, x, y) => {
-                const stage = viewport.querySelector('#gm-map-stage');
-                const w = stage ? stage.clientWidth : 340;
-                const h = stage ? stage.clientHeight : 240;
-                const maxX = Math.max(0, (w * z - w) / 2 + 24);
-                const maxY = Math.max(0, (h * z - h) / 2 + 36);
-                return {
-                    x: Math.max(-maxX, Math.min(maxX, x)),
-                    y: Math.max(-maxY, Math.min(maxY, y))
-                };
-            };
-
+            // 缩放与复位
             viewport.querySelector('#gm-zoom-in')?.addEventListener('click', () => {
-                uiState.mapsZoom = Math.min(2.6, Number((zoom + 0.35).toFixed(2)));
-                const clamped = clampMapPan(uiState.mapsZoom, uiState.mapsPanX, uiState.mapsPanY);
-                uiState.mapsPanX = clamped.x;
-                uiState.mapsPanY = clamped.y;
-                renderCurrentApp();
+                const curZ = Number(uiState.mapsZoom) || 1;
+                applyMapTransform(Math.min(2.6, curZ + 0.35), uiState.mapsPanX || 0, uiState.mapsPanY || 0);
             });
 
             viewport.querySelector('#gm-zoom-out')?.addEventListener('click', () => {
-                uiState.mapsZoom = Math.max(1, Number((zoom - 0.35).toFixed(2)));
-                if (uiState.mapsZoom <= 1.02) {
-                    uiState.mapsZoom = 1;
-                    uiState.mapsPanX = 0;
-                    uiState.mapsPanY = 0;
-                } else {
-                    const clamped = clampMapPan(uiState.mapsZoom, uiState.mapsPanX, uiState.mapsPanY);
-                    uiState.mapsPanX = clamped.x;
-                    uiState.mapsPanY = clamped.y;
-                }
-                renderCurrentApp();
+                const curZ = Number(uiState.mapsZoom) || 1;
+                applyMapTransform(Math.max(1, curZ - 0.35), uiState.mapsPanX || 0, uiState.mapsPanY || 0);
             });
 
             viewport.querySelector('#gm-reset-view')?.addEventListener('click', () => {
-                uiState.mapsZoom = 1;
-                uiState.mapsPanX = 0;
-                uiState.mapsPanY = 0;
-                renderCurrentApp();
+                applyMapTransform(1, 0, 0);
             });
 
-            // 地图画布鼠标/手指拖拽平移
-            const mapStageEl = viewport.querySelector('#gm-map-stage');
-            const mapCanvasEl = viewport.querySelector('#gm-map-canvas');
+            // 地图画布鼠标/手指拖拽平移 + 滚轮缩放
             if (mapStageEl && mapCanvasEl) {
                 let dragStartX = 0;
                 let dragStartY = 0;
                 let initPanX = 0;
                 let initPanY = 0;
                 let draggingMap = false;
+
+                mapStageEl.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const curZ = Number(uiState.mapsZoom) || 1;
+                    const step = e.deltaY < 0 ? 0.2 : -0.2;
+                    applyMapTransform(curZ + step, uiState.mapsPanX || 0, uiState.mapsPanY || 0);
+                }, { passive: false });
 
                 const onMapDown = (e) => {
                     if (e.target.closest('.gm-pin, .gm-map-fab-col')) return;
@@ -1482,10 +1633,8 @@
                         if (!draggingMap && Math.hypot(dx, dy) > 4) draggingMap = true;
                         if (!draggingMap) return;
                         if (mv.cancelable) mv.preventDefault();
-                        const next = clampMapPan(zoom, initPanX + dx, initPanY + dy);
-                        uiState.mapsPanX = next.x;
-                        uiState.mapsPanY = next.y;
-                        mapCanvasEl.style.transform = `translate(calc(-50% + ${next.x}px), calc(-50% + ${next.y}px)) scale(${zoom})`;
+                        const curZ = Number(uiState.mapsZoom) || 1;
+                        applyMapTransform(curZ, initPanX + dx, initPanY + dy);
                     };
                     const onMapUp = () => {
                         hostDoc.removeEventListener('mousemove', onMapMove);
@@ -1572,17 +1721,21 @@
                     const pin = MAPS_PINS.find(p => p.id === selectedPlace.id);
                     if (!pin) return;
                     const targetZ = 1.85;
-                    const stage = viewport.querySelector('#gm-map-stage');
-                    const w = stage ? stage.clientWidth : 340;
-                    const h = stage ? stage.clientHeight : 240;
-                    const rawX = ((50 - pin.x) / 100) * w * targetZ;
-                    const rawY = ((50 - pin.y) / 100) * h * targetZ;
-                    const clamped = clampMapPan(targetZ, rawX, rawY);
-                    uiState.mapsZoom = targetZ;
-                    uiState.mapsPanX = clamped.x;
-                    uiState.mapsPanY = clamped.y;
-                    if (uiState.mapsSheetState === 'full') uiState.mapsSheetState = 'half';
-                    renderCurrentApp();
+                    if (uiState.mapsSheetState === 'full') {
+                        uiState.mapsSheetState = 'half';
+                        const sw = viewport.clientWidth || 360;
+                        const cw = sw;
+                        const ch = sw / MAP_ASPECT;
+                        uiState.mapsZoom = targetZ;
+                        uiState.mapsPanX = ((50 - pin.x) / 100) * cw * targetZ;
+                        uiState.mapsPanY = ((50 - pin.y) / 100) * ch * targetZ;
+                        renderCurrentApp();
+                        return;
+                    }
+                    const { cw, ch } = syncCanvasFit();
+                    const rawX = ((50 - pin.x) / 100) * cw * targetZ;
+                    const rawY = ((50 - pin.y) / 100) * ch * targetZ;
+                    applyMapTransform(targetZ, rawX, rawY);
                 });
 
                 viewport.querySelectorAll('[data-gm-play-idx]').forEach(btn => {
@@ -1608,7 +1761,9 @@
             },
             getPlaces: () => MAPS_PLACES,
             getPins: () => MAPS_PINS,
-            cleanup: () => {}
+            cleanup: () => {
+                disconnectResizeObserver();
+            }
         };
     };
 
