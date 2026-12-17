@@ -13,7 +13,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     try {
         if (window.parent && window.parent.document) {
    
-$0         hostWin = window.parent;
+            hostWin = window.parent;
             hostDoc = window.parent.document;
         }
     } catch (e) {
