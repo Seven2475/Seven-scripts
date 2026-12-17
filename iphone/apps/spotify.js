@@ -1091,7 +1091,7 @@
                 '澤野弘之'
             ],
             SEARCH_PAGE_SIZE: 15,
-            REQUEST_TIMEOUT: 15000,
+            REQUEST_TIMEOUT: 20000,
             AUDIO_CHECK_TIMEOUT: 6500,
             HISTORY_LIMIT: 50,
             STORAGE_PLAYLIST: 'st_phone_spotify_playlist_v1',
@@ -1215,24 +1215,43 @@
                 if (isCancelled && isCancelled()) throw makeCancelError();
 
                 const url = `${SP_CONFIG.API_BASE}?${new URLSearchParams(params).toString()}`;
-                const fetchFn = (typeof fetch === 'function')
-                    ? fetch
-                    : (hostWin && typeof hostWin.fetch === 'function' ? hostWin.fetch.bind(hostWin) : null);
-                if (!fetchFn) throw new Error('当前环境不支持网络请求');
+                // 保持与原版一致的调用方式，严禁解绑 fetch 导致严格模式下触发 Illegal invocation
+                let fetchPromise;
+                if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+                    fetchPromise = window.fetch(url, { referrerPolicy: 'no-referrer' });
+                } else if (hostWin && typeof hostWin.fetch === 'function') {
+                    fetchPromise = hostWin.fetch(url, { referrerPolicy: 'no-referrer' });
+                } else if (typeof fetch === 'function') {
+                    fetchPromise = fetch(url, { referrerPolicy: 'no-referrer' });
+                } else {
+                    throw new Error('当前环境不支持网络请求');
+                }
 
-                // 不向 fetch 传入跨上下文可能不兼容的 AbortSignal，改用 Promise.race 超时 + reqId 竞态丢弃
-                let timer = null;
-                const fetchPromise = fetchFn(url, { referrerPolicy: 'no-referrer' });
-                const resp = await (timeout > 0
-                    ? Promise.race([
-                        fetchPromise,
-                        new Promise((_, reject) => {
-                            timer = setTimeout(() => reject(new Error('请求超时')), timeout);
-                        })
-                    ]).finally(() => {
-                        if (timer) clearTimeout(timer);
+                // 不向 fetch 传入跨上下文可能不兼容的 AbortSignal，改用独立超时包装 + reqId 竞态丢弃
+                const resp = timeout > 0
+                    ? await new Promise((resolve, reject) => {
+                        let settled = false;
+                        const timer = setTimeout(() => {
+                            if (settled) return;
+                            settled = true;
+                            reject(new Error('请求超时'));
+                        }, timeout);
+                        fetchPromise.then(
+                            (r) => {
+                                if (settled) return;
+                                settled = true;
+                                clearTimeout(timer);
+                                resolve(r);
+                            },
+                            (err) => {
+                                if (settled) return;
+                                settled = true;
+                                clearTimeout(timer);
+                                reject(err);
+                            }
+                        );
                     })
-                    : fetchPromise);
+                    : await fetchPromise;
 
                 if (isCancelled && isCancelled()) throw makeCancelError();
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -1466,7 +1485,7 @@
             } catch (e) {}
 
             // 兼容迁移：把旧版仅存于 spotifyLikedKeys 中的播放列表歌曲同步进独立收藏歌单
-            const legacyKeys = Array.isArray(localConfig.spotifyLikedKeys) ? localConfig.spotifyLikedKeys : [];
+            const legacyKeys = (localConfig && Array.isArray(localConfig.spotifyLikedKeys)) ? localConfig.spotifyLikedKeys : [];
             if (legacyKeys.length > 0 && Array.isArray(playlistFallback)) {
                 let migrated = false;
                 const existingKeys = new Set(likedList.map(getSpotifySongKey));
@@ -1588,31 +1607,32 @@
             if (spotifyState.likedSongs.some(s => isSameSongUtil(s, song) || (key && getSpotifySongKey(s) === key))) {
                 return true;
             }
-            return Boolean(key && Array.isArray(localConfig.spotifyLikedKeys) && localConfig.spotifyLikedKeys.includes(key));
+            return Boolean(key && localConfig && Array.isArray(localConfig.spotifyLikedKeys) && localConfig.spotifyLikedKeys.includes(key));
         };
 
         const toggleSpotifySongLike = (song) => {
             if (!song) return false;
             const key = getSpotifySongKey(song);
             if (!key) return false;
-            if (!Array.isArray(localConfig.spotifyLikedKeys)) localConfig.spotifyLikedKeys = [];
+            const hasLocalCfg = Boolean(localConfig && typeof localConfig === 'object');
+            if (hasLocalCfg && !Array.isArray(localConfig.spotifyLikedKeys)) localConfig.spotifyLikedKeys = [];
 
             const likedIdx = spotifyState.likedSongs.findIndex(s => isSameSongUtil(s, song) || getSpotifySongKey(s) === key);
-            const keyIdx = localConfig.spotifyLikedKeys.indexOf(key);
+            const keyIdx = hasLocalCfg ? localConfig.spotifyLikedKeys.indexOf(key) : -1;
 
             if (likedIdx >= 0 || keyIdx >= 0) {
                 if (likedIdx >= 0) spotifyState.likedSongs.splice(likedIdx, 1);
                 if (keyIdx >= 0) localConfig.spotifyLikedKeys.splice(keyIdx, 1);
                 saveSpotifyLikedSongs();
-                saveLocalConfig();
+                if (typeof saveLocalConfig === 'function') saveLocalConfig();
                 notifyIsland(`已取消收藏「${song.name}」`);
                 return false;
             }
 
             spotifyState.likedSongs.unshift(spHydrateSong(song));
-            localConfig.spotifyLikedKeys.push(key);
+            if (hasLocalCfg) localConfig.spotifyLikedKeys.push(key);
             saveSpotifyLikedSongs();
-            saveLocalConfig();
+            if (typeof saveLocalConfig === 'function') saveLocalConfig();
             notifyIsland(`💚 已收藏「${song.name}」`);
             return true;
         };
@@ -2977,6 +2997,7 @@
                         }
                     } catch (e) {
                         if (reqId !== searchReqId || isCancelError(e)) return;
+                        console.error('[Spotify] 搜索异常:', e);
                         const detail = e && e.message ? `（${e.message}）` : '';
                         if (append) {
                             notifyIsland(`加载更多失败${detail}`);
@@ -3014,7 +3035,7 @@
 
                 viewport.querySelector('#sp-search-go')?.addEventListener('click', () => executeSearch());
                 searchInp?.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') executeSearch();
+                    if (e.key === 'Enter' && !e.isComposing) executeSearch();
                 });
 
                 viewport.querySelectorAll('[data-sp-source]').forEach(btn => {
