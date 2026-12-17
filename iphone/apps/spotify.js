@@ -1,7 +1,8 @@
 // ============================================================================
 // iOS 全景智能终端系统 — 独立应用模块：Spotify 音乐 App
 // 仓库路径：https://github.com/Seven2475/Seven-scripts/blob/main/iphone/apps/spotify.js
-// 说明：由主手机脚本动态加载，保留全部 GD 音乐台多音源搜索、全局后台播放、实时歌词与 <bgm> 联动功能
+// 说明：由主手机脚本动态加载，支持 GD 音乐台多音源切换、双语滚动歌词、全局后台播放、
+//       独立收藏歌单、Media Session 媒体控制与可开关的 <bgm> 联动功能
 // ============================================================================
 
 (function registerSpotifyPhoneApp(globalScope) {
@@ -11,7 +12,7 @@
 
     const STYLE_TEXT = `
         /* ====================================================================
-           Spotify 手机音乐 App 专属样式 (深邃炭黑 + 品牌绿 + 沉浸歌词卡)
+           Spotify 手机音乐 App 专属样式 (深邃炭黑 + 品牌绿 + 沉浸双语歌词卡)
            ==================================================================== */
         .sp-container {
             --sp-green: #1db954;
@@ -53,6 +54,12 @@
             gap: 10px;
             min-width: 0;
         }
+        .sp-header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
         .sp-header-icon-btn {
             width: 30px;
             height: 30px;
@@ -74,6 +81,42 @@
         }
         .sp-header-icon-btn:active {
             transform: scale(0.92);
+        }
+        .sp-bgm-pill {
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 999px;
+            border: 1px solid var(--sp-border);
+            background: var(--sp-surface-soft);
+            color: var(--sp-muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: var(--transition-base);
+        }
+        .sp-bgm-pill:hover {
+            background: var(--sp-surface-hover);
+            color: var(--sp-text);
+        }
+        .sp-bgm-pill.active {
+            border-color: rgba(30, 215, 96, 0.38);
+            background: rgba(29, 185, 84, 0.16);
+            color: var(--sp-green-bright);
+        }
+        .sp-bgm-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--sp-muted);
+            flex-shrink: 0;
+        }
+        .sp-bgm-pill.active .sp-bgm-dot {
+            background: var(--sp-green-bright);
+            box-shadow: 0 0 6px rgba(30, 215, 96, 0.75);
         }
         .sp-header-title-wrap {
             min-width: 0;
@@ -466,7 +509,7 @@
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
         }
 
-        /* Spotify 特色实时歌词卡片 */
+        /* Spotify 特色实时双语歌词卡片 */
         .sp-lyrics-card {
             border-radius: 16px;
             padding: 12px 14px;
@@ -481,10 +524,17 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 8px;
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 0.4px;
             color: rgba(255, 255, 255, 0.88);
+        }
+        .sp-lyrics-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
         }
         .sp-lyrics-toggle-btn {
             border: none;
@@ -500,11 +550,15 @@
         .sp-lyrics-toggle-btn:hover {
             background: rgba(0, 0, 0, 0.52);
         }
+        .sp-lyrics-toggle-btn.active {
+            background: var(--sp-green-bright);
+            color: #06140b;
+        }
         .sp-lyrics-mini {
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            min-height: 40px;
+            gap: 3px;
+            min-height: 42px;
             justify-content: center;
         }
         .sp-lyric-cur {
@@ -514,14 +568,25 @@
             line-height: 1.4;
             word-break: break-word;
         }
-        .sp-lyric-next {
+        .sp-lyric-trans {
             font-size: 11.5px;
-            color: rgba(255, 255, 255, 0.66);
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.82);
             line-height: 1.35;
             word-break: break-word;
         }
+        .sp-lyric-trans:empty {
+            display: none;
+        }
+        .sp-lyric-next {
+            font-size: 11.5px;
+            color: rgba(255, 255, 255, 0.62);
+            line-height: 1.35;
+            word-break: break-word;
+            margin-top: 2px;
+        }
         .sp-lyrics-full-list {
-            max-height: 170px;
+            max-height: 185px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
@@ -534,10 +599,13 @@
             line-height: 1.45;
             color: rgba(255, 255, 255, 0.56);
             cursor: pointer;
-            padding: 3px 6px;
+            padding: 4px 7px;
             border-radius: 8px;
             transition: var(--transition-base);
             word-break: break-word;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
         }
         .sp-lyric-row:hover {
             color: rgba(255, 255, 255, 0.9);
@@ -548,6 +616,15 @@
             font-size: 13.5px;
             font-weight: 800;
             background: rgba(0, 0, 0, 0.28);
+        }
+        .sp-lyric-row-trans {
+            font-size: 11px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.5);
+            line-height: 1.35;
+        }
+        .sp-lyric-row.active .sp-lyric-row-trans {
+            color: rgba(255, 255, 255, 0.84);
         }
 
         /* 搜索页与歌单队列页 */
@@ -568,8 +645,8 @@
         .sp-search-box {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 7px 10px 7px 12px;
+            gap: 6px;
+            padding: 6px 8px 6px 12px;
             border-radius: 12px;
             background: #ffffff;
             color: #121212;
@@ -588,6 +665,28 @@
             color: #6b7280;
             font-weight: 500;
         }
+        .sp-search-clear {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(18, 18, 18, 0.1);
+            color: #4b5563;
+            font-size: 11px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .sp-search-clear.visible {
+            display: inline-flex;
+        }
+        .sp-search-clear:hover {
+            background: rgba(18, 18, 18, 0.2);
+            color: #121212;
+        }
         .sp-search-submit {
             border: none;
             border-radius: 999px;
@@ -605,6 +704,39 @@
         }
         .sp-search-submit:active {
             transform: scale(0.94);
+        }
+        .sp-source-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding-bottom: 1px;
+        }
+        .sp-source-pills::-webkit-scrollbar {
+            display: none;
+        }
+        .sp-src-switch-pill {
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--sp-border);
+            background: var(--sp-surface-soft);
+            color: var(--sp-subtext);
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: var(--transition-base);
+        }
+        .sp-src-switch-pill:hover {
+            color: var(--sp-text);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        .sp-src-switch-pill.active {
+            background: var(--sp-green);
+            border-color: var(--sp-green);
+            color: #06140b;
         }
         .sp-quick-chips {
             display: flex;
@@ -745,6 +877,36 @@
         .sp-row-action-btn:active {
             transform: scale(0.9);
         }
+        .sp-load-more-wrap {
+            padding: 8px 4px 4px;
+            display: flex;
+            justify-content: center;
+        }
+        .sp-load-more-btn {
+            width: 100%;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--sp-border);
+            background: var(--sp-surface-soft);
+            color: var(--sp-subtext);
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: var(--transition-base);
+        }
+        .sp-load-more-btn:hover:not(:disabled) {
+            background: var(--sp-surface-hover);
+            border-color: rgba(30, 215, 96, 0.35);
+            color: var(--sp-text);
+        }
+        .sp-load-more-btn:disabled {
+            opacity: 0.65;
+            cursor: default;
+        }
 
         /* 歌单头部操作条 */
         .sp-lib-toolbar {
@@ -797,6 +959,9 @@
         }
 
         /* 搜索/歌单页底部悬浮 Mini Player */
+        .sp-mini-slot {
+            flex-shrink: 0;
+        }
         .sp-mini-bar {
             margin: 4px 10px 6px;
             padding: 7px 10px;
@@ -890,26 +1055,50 @@
             renderCurrentApp
         } = ctx;
 
-        // 注入 Spotify 专属样式到手机 Shadow DOM（自动去重）
+        // 注入或热更新 Spotify 专属样式到手机 Shadow DOM
         const styleId = 'st-phone-app-style-spotify';
-        if (shadow && !shadow.getElementById(styleId)) {
-            const spStyleEl = hostDoc.createElement('style');
-            spStyleEl.id = styleId;
+        if (shadow) {
+            let spStyleEl = shadow.getElementById(styleId);
+            if (!spStyleEl) {
+                spStyleEl = hostDoc.createElement('style');
+                spStyleEl.id = styleId;
+                shadow.appendChild(spStyleEl);
+            }
             spStyleEl.textContent = STYLE_TEXT;
-            shadow.appendChild(spStyleEl);
         }
 
         // =========================================================================
-        // Spotify 音乐引擎 (基于 GD 音乐台多音源 API + 全局后台播放 + <bgm> 联动)
+        // Spotify 音乐引擎 (多音源切换 + 双语歌词 + 独立收藏 + Media Session + <bgm>)
         // =========================================================================
         const SP_CONFIG = {
             API_BASE: 'https://music-api.gdstudio.xyz/api.php',
             SOURCES: ['netease', 'joox', 'bilibili', 'kuwo', 'tencent'],
+            SOURCE_OPTIONS: [
+                { id: 'auto', label: '自动' },
+                { id: 'netease', label: '网易云' },
+                { id: 'joox', label: 'JOOX' },
+                { id: 'bilibili', label: 'B站' },
+                { id: 'kuwo', label: '酷我' },
+                { id: 'tencent', label: 'QQ' }
+            ],
+            QUICK_TAGS: [
+                'Glass Animals',
+                'Chappell Roan',
+                'Michael Jackson',
+                'Lana Del Rey',
+                'Lady Gaga',
+                '澤野弘之'
+            ],
+            SEARCH_PAGE_SIZE: 15,
+            REQUEST_TIMEOUT: 8500,
             AUDIO_CHECK_TIMEOUT: 6500,
+            HISTORY_LIMIT: 50,
             STORAGE_PLAYLIST: 'st_phone_spotify_playlist_v1',
+            STORAGE_LIKED: 'st_phone_spotify_liked_v1',
             STORAGE_VOL: 'st_phone_spotify_vol_v1',
             STORAGE_MUTED: 'st_phone_spotify_muted_v1',
-            STORAGE_MODE: 'st_phone_spotify_mode_v1'
+            STORAGE_MODE: 'st_phone_spotify_mode_v1',
+            STORAGE_AUTO_BGM: 'st_phone_spotify_auto_bgm_v1'
         };
 
         const spEscapeHtml = (str) => {
@@ -931,16 +1120,34 @@
             return t;
         };
 
-        const spParseLyric = (lrc) => {
+        const spSerializeSong = (s) => ({
+            name: s.name || '',
+            artist: s.artist || '',
+            keyword: s.keyword || '',
+            id: s.id || '',
+            pic_id: s.pic_id || '',
+            pic: spNormalizeUrl(s.pic || ''),
+            lyric_id: s.lyric_id || '',
+            source: s.source || ''
+        });
+
+        const spHydrateSong = (s) => ({
+            ...spSerializeSong(s || {}),
+            url: null,
+            lyric: '',
+            tlyric: ''
+        });
+
+        const spParseSingleLrc = (lrc) => {
             if (!lrc) return [];
-            const lines = String(lrc).split('\n');
+            const lines = String(lrc).split(/\r?\n/);
             const result = [];
             const timeReg = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
             for (const line of lines) {
                 const matches = [...line.matchAll(timeReg)];
                 if (matches.length === 0) continue;
                 const text = line.replace(timeReg, '').trim();
-                if (!text) continue;
+                if (!text || text === '//') continue;
                 for (const m of matches) {
                     const min = parseInt(m[1], 10);
                     const sec = parseInt(m[2], 10);
@@ -953,6 +1160,40 @@
             return result.sort((a, b) => a.time - b.time);
         };
 
+        const spParseLyric = (lrc, tLrc = '') => {
+            const mainLines = spParseSingleLrc(lrc);
+            if (mainLines.length === 0) return [];
+            const transLines = spParseSingleLrc(tLrc);
+            if (transLines.length === 0) {
+                return mainLines.map(item => ({ time: item.time, text: item.text, trans: '' }));
+            }
+
+            const usedTrans = new Set();
+            return mainLines.map(item => {
+                let bestIdx = -1;
+                let bestDiff = 0.66;
+                for (let i = 0; i < transLines.length; i++) {
+                    if (usedTrans.has(i)) continue;
+                    const diff = Math.abs(transLines[i].time - item.time);
+                    if (diff < bestDiff) {
+                        bestDiff = diff;
+                        bestIdx = i;
+                    } else if (transLines[i].time - item.time > 0.66) {
+                        break;
+                    }
+                }
+                let transText = '';
+                if (bestIdx >= 0) {
+                    usedTrans.add(bestIdx);
+                    const candidate = transLines[bestIdx].text;
+                    if (candidate && candidate.toLowerCase() !== item.text.toLowerCase()) {
+                        transText = candidate;
+                    }
+                }
+                return { time: item.time, text: item.text, trans: transText };
+            });
+        };
+
         const spFormatTime = (seconds) => {
             if (!seconds || isNaN(seconds) || !isFinite(seconds)) return '0:00';
             const m = Math.floor(seconds / 60);
@@ -960,16 +1201,48 @@
             return `${m}:${s < 10 ? '0' : ''}${s}`;
         };
 
+        const isAbortError = (err) => Boolean(err && (err.name === 'AbortError' || err.code === 20));
+
         const GDMusicAPI = {
-            async requestJson(params) {
-                const url = `${SP_CONFIG.API_BASE}?${new URLSearchParams(params).toString()}`;
-                const resp = await fetch(url, { referrerPolicy: 'no-referrer' });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const json = await resp.json();
-                if (json && typeof json === 'object' && !Array.isArray(json) && json.code && Number(json.code) >= 400) {
-                    throw new Error(json.msg || `API ${json.code}`);
+            async requestJson(params, options = {}) {
+                const { timeout = SP_CONFIG.REQUEST_TIMEOUT, signal } = options;
+                if (signal && signal.aborted) {
+                    const abortErr = new Error('请求已取消');
+                    abortErr.name = 'AbortError';
+                    throw abortErr;
                 }
-                return json;
+
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                let timedOut = false;
+                let onExternalAbort = null;
+                if (controller && signal) {
+                    onExternalAbort = () => controller.abort();
+                    signal.addEventListener('abort', onExternalAbort, { once: true });
+                }
+                const timer = controller ? setTimeout(() => {
+                    timedOut = true;
+                    controller.abort();
+                }, timeout) : null;
+
+                try {
+                    const url = `${SP_CONFIG.API_BASE}?${new URLSearchParams(params).toString()}`;
+                    const resp = await fetch(url, {
+                        referrerPolicy: 'no-referrer',
+                        signal: controller ? controller.signal : undefined
+                    });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    const json = await resp.json();
+                    if (json && typeof json === 'object' && !Array.isArray(json) && json.code && Number(json.code) >= 400) {
+                        throw new Error(json.msg || `API ${json.code}`);
+                    }
+                    return json;
+                } catch (err) {
+                    if (timedOut) throw new Error('请求超时');
+                    throw err;
+                } finally {
+                    if (timer) clearTimeout(timer);
+                    if (signal && onExternalAbort) signal.removeEventListener('abort', onExternalAbort);
+                }
             },
 
             normalizeArtist(artist) {
@@ -977,14 +1250,14 @@
                 return artist || '未知歌手';
             },
 
-            async search(keyword, source = 'netease', count = 15, pages = 1) {
+            async search(keyword, source = 'netease', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
                 const data = await this.requestJson({
                     types: 'search',
                     source,
                     name: keyword,
                     count: String(count),
                     pages: String(pages)
-                });
+                }, { signal });
                 const list = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : []);
                 return list.map(item => ({
                     id: String(item.id || ''),
@@ -997,72 +1270,103 @@
                 })).filter(item => item.id);
             },
 
-            async searchWithFallback(keyword, count = 15) {
+            async searchWithFallback(keyword, count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
                 for (const source of SP_CONFIG.SOURCES) {
+                    if (signal && signal.aborted) {
+                        const abortErr = new Error('请求已取消');
+                        abortErr.name = 'AbortError';
+                        throw abortErr;
+                    }
                     try {
-                        const list = await this.search(keyword, source, count, 1);
-                        if (list.length > 0) return list;
+                        const list = await this.search(keyword, source, count, pages, signal);
+                        if (list.length > 0) return { list, resolvedSource: source };
                     } catch (e) {
+                        if (isAbortError(e)) throw e;
                         console.warn(`[Spotify] 音源 ${source} 搜索失败:`, e);
                     }
                 }
-                return [];
+                return { list: [], resolvedSource: 'netease' };
             },
 
-            async getUrl(id, source = 'netease') {
+            async searchByMode(keyword, sourceMode = 'auto', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
+                if (!sourceMode || sourceMode === 'auto') {
+                    return this.searchWithFallback(keyword, count, pages, signal);
+                }
+                const list = await this.search(keyword, sourceMode, count, pages, signal);
+                return { list, resolvedSource: sourceMode };
+            },
+
+            async getUrl(id, source = 'netease', signal = null) {
                 const brList = ['320', '192', '128', '999'];
                 for (const br of brList) {
+                    if (signal && signal.aborted) {
+                        const abortErr = new Error('请求已取消');
+                        abortErr.name = 'AbortError';
+                        throw abortErr;
+                    }
                     try {
                         const data = await this.requestJson({
                             types: 'url',
                             source,
                             id: String(id),
                             br
-                        });
+                        }, { signal });
                         const rawUrl = (data && (data.url || (data.data && data.data.url))) || '';
                         const normUrl = spNormalizeUrl(rawUrl);
                         if (normUrl) return normUrl;
-                    } catch (e) {}
+                    } catch (e) {
+                        if (isAbortError(e)) throw e;
+                    }
                 }
                 return null;
             },
 
-            async getLyric(lyricId, source = 'netease') {
-                if (!lyricId) return '';
+            async getLyric(lyricId, source = 'netease', signal = null) {
+                if (!lyricId) return { lyric: '', tlyric: '' };
                 try {
                     const data = await this.requestJson({
                         types: 'lyric',
                         source,
                         id: String(lyricId)
-                    });
-                    return (data && (data.lyric || (data.data && data.data.lyric))) || '';
+                    }, { signal });
+                    const lyric = (data && (data.lyric || (data.data && data.data.lyric))) || '';
+                    const tlyric = (data && (data.tlyric || (data.data && data.data.tlyric))) || '';
+                    return { lyric, tlyric };
                 } catch (e) {
-                    return '';
+                    if (isAbortError(e)) throw e;
+                    return { lyric: '', tlyric: '' };
                 }
             },
 
-            async getPic(picId, source = 'netease') {
+            async getPic(picId, source = 'netease', signal = null) {
                 if (!picId) return '';
                 for (const size of ['300', '500']) {
+                    if (signal && signal.aborted) {
+                        const abortErr = new Error('请求已取消');
+                        abortErr.name = 'AbortError';
+                        throw abortErr;
+                    }
                     try {
                         const data = await this.requestJson({
                             types: 'pic',
                             source,
                             id: String(picId),
                             size
-                        });
+                        }, { signal });
                         const rawPic = (data && (data.url || (data.data && data.data.url))) || '';
                         if (rawPic) return spNormalizeUrl(rawPic);
-                    } catch (e) {}
+                    } catch (e) {
+                        if (isAbortError(e)) throw e;
+                    }
                 }
                 return '';
             },
 
-            async findCoverForSong(song) {
+            async findCoverForSong(song, signal = null) {
                 if (!song) return '';
                 const source = song.source || 'netease';
                 if (song.pic_id) {
-                    const directPic = await this.getPic(song.pic_id, source);
+                    const directPic = await this.getPic(song.pic_id, source, signal);
                     if (directPic) return directPic;
                 }
                 const kw = (song.name && song.artist && song.artist !== '未知歌手' && song.artist !== 'AI推荐')
@@ -1070,35 +1374,39 @@
                     : (song.keyword || song.name || '');
                 if (!kw) return '';
                 for (const src of SP_CONFIG.SOURCES) {
+                    if (signal && signal.aborted) return '';
                     try {
-                        const list = await this.search(kw, src, 5, 1);
+                        const list = await this.search(kw, src, 5, 1, signal);
                         const matched = list.find(item => item.pic_id && (
                             (song.id && item.id === String(song.id) && item.source === song.source) ||
                             item.name === song.name
                         )) || list.find(item => item.pic_id);
                         if (matched && matched.pic_id) {
                             song.pic_id = matched.pic_id;
-                            const picUrl = await this.getPic(matched.pic_id, matched.source || src);
+                            const picUrl = await this.getPic(matched.pic_id, matched.source || src, signal);
                             if (picUrl) return picUrl;
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        if (isAbortError(e)) return '';
+                    }
                 }
                 return '';
             },
 
-            async resolveTrack(track) {
+            async resolveTrack(track, signal = null) {
                 const source = track.source || 'netease';
-                const [url, lyric, pic] = await Promise.all([
-                    this.getUrl(track.id, source),
-                    this.getLyric(track.lyric_id || track.id, source),
-                    this.findCoverForSong(track)
+                const [url, lyricBundle, pic] = await Promise.all([
+                    this.getUrl(track.id, source, signal),
+                    this.getLyric(track.lyric_id || track.id, source, signal),
+                    this.findCoverForSong(track, signal)
                 ]);
                 if (!url) throw new Error('当前音源暂无可用直链');
                 return {
                     Url: url,
                     Name: track.name,
                     Singer: track.artist,
-                    Lyric: lyric,
+                    Lyric: lyricBundle.lyric || '',
+                    TLyric: lyricBundle.tlyric || '',
                     Pic: pic,
                     id: track.id,
                     pic_id: track.pic_id || '',
@@ -1107,24 +1415,34 @@
                 };
             },
 
-            async resolveByKeyword(keyword) {
+            async resolveByKeyword(keyword, options = {}) {
+                const { excludeSource = '', signal = null } = options;
                 const cleanKw = String(keyword || '').replace(/\s*-\s*AI推荐$/i, '').trim();
                 if (!cleanKw) throw new Error('缺少搜索关键词');
-                for (const source of SP_CONFIG.SOURCES) {
+                const sources = excludeSource
+                    ? SP_CONFIG.SOURCES.filter(s => s !== excludeSource)
+                    : SP_CONFIG.SOURCES;
+                for (const source of sources) {
+                    if (signal && signal.aborted) {
+                        const abortErr = new Error('请求已取消');
+                        abortErr.name = 'AbortError';
+                        throw abortErr;
+                    }
                     try {
-                        const candidates = await this.search(cleanKw, source, 5, 1);
+                        const candidates = await this.search(cleanKw, source, 5, 1, signal);
                         for (const cand of candidates) {
-                            const url = await this.getUrl(cand.id, cand.source);
+                            const url = await this.getUrl(cand.id, cand.source, signal);
                             if (url) {
-                                const [lyric, pic] = await Promise.all([
-                                    this.getLyric(cand.lyric_id || cand.id, cand.source),
-                                    this.getPic(cand.pic_id || '', cand.source)
+                                const [lyricBundle, pic] = await Promise.all([
+                                    this.getLyric(cand.lyric_id || cand.id, cand.source, signal),
+                                    this.getPic(cand.pic_id || '', cand.source, signal)
                                 ]);
                                 return {
                                     Url: url,
                                     Name: cand.name,
                                     Singer: cand.artist,
-                                    Lyric: lyric,
+                                    Lyric: lyricBundle.lyric || '',
+                                    TLyric: lyricBundle.tlyric || '',
                                     Pic: pic,
                                     id: cand.id,
                                     pic_id: cand.pic_id || '',
@@ -1133,10 +1451,52 @@
                                 };
                             }
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        if (isAbortError(e)) throw e;
+                    }
                 }
                 throw new Error('未找到可用音源');
             }
+        };
+
+        const getSpotifySongKey = (song) => {
+            if (!song) return '';
+            if (song.source && song.id) return `${song.source}:${song.id}`;
+            return song.keyword || `${song.name || ''}-${song.artist || ''}`;
+        };
+
+        const loadSavedLikedSongs = (playlistFallback) => {
+            let likedList = [];
+            try {
+                const raw = localStorage.getItem(SP_CONFIG.STORAGE_LIKED);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        likedList = parsed.map(spHydrateSong).filter(s => s.name || s.keyword);
+                    }
+                }
+            } catch (e) {}
+
+            // 兼容迁移：把旧版仅存于 spotifyLikedKeys 中的播放列表歌曲同步进独立收藏歌单
+            const legacyKeys = Array.isArray(localConfig.spotifyLikedKeys) ? localConfig.spotifyLikedKeys : [];
+            if (legacyKeys.length > 0 && Array.isArray(playlistFallback)) {
+                let migrated = false;
+                const existingKeys = new Set(likedList.map(getSpotifySongKey));
+                playlistFallback.forEach(song => {
+                    const key = getSpotifySongKey(song);
+                    if (key && legacyKeys.includes(key) && !existingKeys.has(key)) {
+                        likedList.push(spHydrateSong(song));
+                        existingKeys.add(key);
+                        migrated = true;
+                    }
+                });
+                if (migrated) {
+                    try {
+                        localStorage.setItem(SP_CONFIG.STORAGE_LIKED, JSON.stringify(likedList.map(spSerializeSong)));
+                    } catch (e) {}
+                }
+            }
+            return likedList;
         };
 
         // 初始化宿主级全局播放状态（支持手机切换页面或收起后后台持续播放）
@@ -1144,6 +1504,7 @@
             let initVol = 0.8;
             let initMuted = false;
             let initMode = 0;
+            let initAutoBgm = true;
             try {
                 const sv = localStorage.getItem(SP_CONFIG.STORAGE_VOL) ?? localStorage.getItem('mbp_volume');
                 if (sv !== null && !isNaN(parseFloat(sv))) initVol = Math.max(0, Math.min(1, parseFloat(sv)));
@@ -1154,6 +1515,8 @@
                     const pm = parseInt(smode, 10);
                     if (!isNaN(pm) && pm >= 0 && pm <= 2) initMode = pm;
                 }
+                const sbgm = localStorage.getItem(SP_CONFIG.STORAGE_AUTO_BGM);
+                if (sbgm === 'false') initAutoBgm = false;
             } catch (e) {}
 
             const spAudio = new Audio();
@@ -1166,18 +1529,7 @@
                 if (savedList) {
                     const parsed = JSON.parse(savedList);
                     if (Array.isArray(parsed)) {
-                        initList = parsed.map(s => ({
-                            name: s.name || '',
-                            artist: s.artist || '',
-                            keyword: s.keyword || '',
-                            id: s.id || '',
-                            pic_id: s.pic_id || '',
-                            lyric_id: s.lyric_id || '',
-                            source: s.source || '',
-                            url: null,
-                            pic: spNormalizeUrl(s.pic || ''),
-                            lyric: ''
-                        })).filter(s => s.name || s.keyword);
+                        initList = parsed.map(spHydrateSong).filter(s => s.name || s.keyword);
                     }
                 }
             } catch (e) {}
@@ -1185,8 +1537,10 @@
             hostWin.ST_PHONE_SPOTIFY_STATE = {
                 audio: spAudio,
                 playlist: initList,
+                likedSongs: loadSavedLikedSongs(initList),
                 currentIndex: -1,
                 mode: initMode,
+                autoBgmEnabled: initAutoBgm,
                 isPlaying: false,
                 isLoading: false,
                 cache: {},
@@ -1195,52 +1549,82 @@
                 volume: initVol,
                 isMuted: initMuted,
                 failStreak: 0,
-                audioBound: false
+                playReqId: 0,
+                playAbortController: null,
+                playHistory: [],
+                shufflePlayedKeys: [],
+                audioBound: false,
+                mediaSessionBound: false
             };
         }
 
         const spotifyState = hostWin.ST_PHONE_SPOTIFY_STATE;
 
+        // 兼容旧版宿主状态热更新：补全新增字段默认值
+        if (!Array.isArray(spotifyState.likedSongs)) {
+            spotifyState.likedSongs = loadSavedLikedSongs(spotifyState.playlist);
+        }
+        if (typeof spotifyState.autoBgmEnabled !== 'boolean') {
+            let initAutoBgm = true;
+            try {
+                if (localStorage.getItem(SP_CONFIG.STORAGE_AUTO_BGM) === 'false') initAutoBgm = false;
+            } catch (e) {}
+            spotifyState.autoBgmEnabled = initAutoBgm;
+        }
+        if (typeof spotifyState.playReqId !== 'number') spotifyState.playReqId = 0;
+        if (!Array.isArray(spotifyState.playHistory)) spotifyState.playHistory = [];
+        if (!Array.isArray(spotifyState.shufflePlayedKeys)) spotifyState.shufflePlayedKeys = [];
+
         const saveSpotifyPlaylist = () => {
             try {
-                const toSave = spotifyState.playlist.map(s => ({
-                    name: s.name,
-                    artist: s.artist,
-                    keyword: s.keyword,
-                    id: s.id || '',
-                    pic_id: s.pic_id || '',
-                    pic: s.pic || '',
-                    lyric_id: s.lyric_id || '',
-                    source: s.source || ''
-                }));
+                const toSave = spotifyState.playlist.map(spSerializeSong);
                 localStorage.setItem(SP_CONFIG.STORAGE_PLAYLIST, JSON.stringify(toSave));
             } catch (e) {}
         };
 
-        const getSpotifySongKey = (song) => {
-            if (!song) return '';
-            if (song.source && song.id) return `${song.source}:${song.id}`;
-            return song.keyword || `${song.name || ''}-${song.artist || ''}`;
+        const saveSpotifyLikedSongs = () => {
+            try {
+                const toSave = spotifyState.likedSongs.map(spSerializeSong);
+                localStorage.setItem(SP_CONFIG.STORAGE_LIKED, JSON.stringify(toSave));
+            } catch (e) {}
+        };
+
+        const isSameSongUtil = (a, b) => {
+            if (!a || !b) return false;
+            if (a.id && b.id && a.source && b.source) return a.id === b.id && a.source === b.source;
+            return Boolean(a.keyword && b.keyword && a.keyword === b.keyword);
         };
 
         const isSpotifySongLiked = (song) => {
+            if (!song) return false;
             const key = getSpotifySongKey(song);
-            if (!key) return false;
-            return Array.isArray(localConfig.spotifyLikedKeys) && localConfig.spotifyLikedKeys.includes(key);
+            if (spotifyState.likedSongs.some(s => isSameSongUtil(s, song) || (key && getSpotifySongKey(s) === key))) {
+                return true;
+            }
+            return Boolean(key && Array.isArray(localConfig.spotifyLikedKeys) && localConfig.spotifyLikedKeys.includes(key));
         };
 
         const toggleSpotifySongLike = (song) => {
+            if (!song) return false;
             const key = getSpotifySongKey(song);
             if (!key) return false;
             if (!Array.isArray(localConfig.spotifyLikedKeys)) localConfig.spotifyLikedKeys = [];
-            const idx = localConfig.spotifyLikedKeys.indexOf(key);
-            if (idx >= 0) {
-                localConfig.spotifyLikedKeys.splice(idx, 1);
+
+            const likedIdx = spotifyState.likedSongs.findIndex(s => isSameSongUtil(s, song) || getSpotifySongKey(s) === key);
+            const keyIdx = localConfig.spotifyLikedKeys.indexOf(key);
+
+            if (likedIdx >= 0 || keyIdx >= 0) {
+                if (likedIdx >= 0) spotifyState.likedSongs.splice(likedIdx, 1);
+                if (keyIdx >= 0) localConfig.spotifyLikedKeys.splice(keyIdx, 1);
+                saveSpotifyLikedSongs();
                 saveLocalConfig();
                 notifyIsland(`已取消收藏「${song.name}」`);
                 return false;
             }
+
+            spotifyState.likedSongs.unshift(spHydrateSong(song));
             localConfig.spotifyLikedKeys.push(key);
+            saveSpotifyLikedSongs();
             saveLocalConfig();
             notifyIsland(`💚 已收藏「${song.name}」`);
             return true;
@@ -1255,21 +1639,158 @@
             }
         };
 
+        const getMediaSessionObj = () => {
+            try {
+                if (hostWin && hostWin.navigator && hostWin.navigator.mediaSession) {
+                    return hostWin.navigator.mediaSession;
+                }
+            } catch (e) {}
+            try {
+                if (typeof navigator !== 'undefined' && navigator.mediaSession) {
+                    return navigator.mediaSession;
+                }
+            } catch (e) {}
+            return null;
+        };
+
+        const syncMediaSessionPosition = () => {
+            const ms = getMediaSessionObj();
+            if (!ms || typeof ms.setPositionState !== 'function') return;
+            const audio = spotifyState.audio;
+            if (!audio || !audio.src || !isFinite(audio.duration) || audio.duration <= 0) return;
+            try {
+                ms.setPositionState({
+                    duration: audio.duration,
+                    playbackRate: audio.playbackRate || 1,
+                    position: Math.max(0, Math.min(audio.duration, audio.currentTime || 0))
+                });
+            } catch (e) {}
+        };
+
+        const syncMediaSession = () => {
+            const ms = getMediaSessionObj();
+            if (!ms) return;
+            const curSong = (spotifyState.currentIndex >= 0 && spotifyState.playlist[spotifyState.currentIndex])
+                ? spotifyState.playlist[spotifyState.currentIndex]
+                : null;
+            try {
+                ms.playbackState = spotifyState.isPlaying ? 'playing' : (curSong ? 'paused' : 'none');
+                const MediaMetaCtor = (hostWin && hostWin.MediaMetadata) || (typeof MediaMetadata !== 'undefined' ? MediaMetadata : null);
+                if (curSong && MediaMetaCtor) {
+                    const picUrl = spNormalizeUrl(curSong.pic || '');
+                    ms.metadata = new MediaMetaCtor({
+                        title: curSong.name || '未知歌曲',
+                        artist: curSong.artist || '未知歌手',
+                        album: curSong.source ? `Spotify · ${curSong.source.toUpperCase()}` : 'Spotify',
+                        artwork: picUrl ? [{ src: picUrl, sizes: '300x300', type: 'image/jpeg' }] : []
+                    });
+                } else if (!curSong) {
+                    ms.metadata = null;
+                }
+            } catch (e) {}
+
+            if (!spotifyState.mediaSessionBound) {
+                spotifyState.mediaSessionBound = true;
+                const safeSetHandler = (action, fn) => {
+                    try { ms.setActionHandler(action, fn); } catch (e) {}
+                };
+                safeSetHandler('play', () => spotifyState._methods?.togglePlay());
+                safeSetHandler('pause', () => {
+                    if (spotifyState.isPlaying) spotifyState.audio.pause();
+                });
+                safeSetHandler('previoustrack', () => spotifyState._methods?.prev());
+                safeSetHandler('nexttrack', () => spotifyState._methods?.next());
+                safeSetHandler('seekto', (details) => {
+                    if (details && typeof details.seekTime === 'number' && spotifyState.audio.src) {
+                        spotifyState.audio.currentTime = Math.max(0, Math.min(spotifyState.audio.duration || details.seekTime, details.seekTime));
+                        syncMediaSessionPosition();
+                    }
+                });
+                safeSetHandler('seekbackward', (details) => {
+                    const step = (details && details.seekOffset) || 10;
+                    if (spotifyState.audio.src) {
+                        spotifyState.audio.currentTime = Math.max(0, (spotifyState.audio.currentTime || 0) - step);
+                        syncMediaSessionPosition();
+                    }
+                });
+                safeSetHandler('seekforward', (details) => {
+                    const step = (details && details.seekOffset) || 10;
+                    if (spotifyState.audio.src && spotifyState.audio.duration) {
+                        spotifyState.audio.currentTime = Math.min(spotifyState.audio.duration, (spotifyState.audio.currentTime || 0) + step);
+                        syncMediaSessionPosition();
+                    }
+                });
+            }
+            syncMediaSessionPosition();
+        };
+
+        const recordPlayHistory = (song) => {
+            const key = getSpotifySongKey(song);
+            if (!key) return;
+            const hist = spotifyState.playHistory;
+            if (hist.length > 0 && hist[hist.length - 1] === key) return;
+            hist.push(key);
+            if (hist.length > SP_CONFIG.HISTORY_LIMIT) {
+                hist.splice(0, hist.length - SP_CONFIG.HISTORY_LIMIT);
+            }
+        };
+
+        const pickNextShuffleIndex = () => {
+            const len = spotifyState.playlist.length;
+            if (len === 0) return -1;
+            if (len === 1) return 0;
+
+            const curSong = spotifyState.currentIndex >= 0 ? spotifyState.playlist[spotifyState.currentIndex] : null;
+            const curKey = curSong ? getSpotifySongKey(curSong) : '';
+            if (curKey && !spotifyState.shufflePlayedKeys.includes(curKey)) {
+                spotifyState.shufflePlayedKeys.push(curKey);
+            }
+
+            const playedSet = new Set(spotifyState.shufflePlayedKeys);
+            let candidates = [];
+            for (let i = 0; i < len; i++) {
+                if (i === spotifyState.currentIndex) continue;
+                const k = getSpotifySongKey(spotifyState.playlist[i]);
+                if (!playedSet.has(k)) candidates.push(i);
+            }
+
+            // 当前一轮全部播完后自动开启新一轮洗牌，并避免连续抽到刚播完的那首
+            if (candidates.length === 0) {
+                spotifyState.shufflePlayedKeys = curKey ? [curKey] : [];
+                for (let i = 0; i < len; i++) {
+                    if (i !== spotifyState.currentIndex) candidates.push(i);
+                }
+            }
+
+            const chosenIdx = candidates[Math.floor(Math.random() * candidates.length)];
+            const chosenKey = getSpotifySongKey(spotifyState.playlist[chosenIdx]);
+            if (chosenKey && !spotifyState.shufflePlayedKeys.includes(chosenKey)) {
+                spotifyState.shufflePlayedKeys.push(chosenKey);
+            }
+            return chosenIdx;
+        };
+
         const SpotifyMethods = {
-            checkAudioAvailability(url) {
+            checkAudioAvailability(url, signal = null) {
                 return new Promise(resolve => {
-                    if (!url) return resolve(false);
+                    if (!url || (signal && signal.aborted)) return resolve(false);
                     const a = new Audio();
                     a.referrerPolicy = 'no-referrer';
                     let settled = false;
+                    let onAbort = null;
                     const done = (okFlag) => {
                         if (settled) return;
                         settled = true;
                         clearTimeout(timer);
+                        if (signal && onAbort) signal.removeEventListener('abort', onAbort);
                         a.removeAttribute('src');
                         a.load();
                         resolve(okFlag);
                     };
+                    if (signal) {
+                        onAbort = () => done(false);
+                        signal.addEventListener('abort', onAbort, { once: true });
+                    }
                     a.preload = 'metadata';
                     a.src = url;
                     const timer = setTimeout(() => done(false), SP_CONFIG.AUDIO_CHECK_TIMEOUT);
@@ -1279,17 +1800,21 @@
                 });
             },
 
-            async fetchSongData(song) {
-                if (song.id && song.source) {
+            async fetchSongData(song, signal = null, excludeSource = '') {
+                if (!excludeSource && song.id && song.source) {
                     try {
-                        return await GDMusicAPI.resolveTrack(song);
+                        return await GDMusicAPI.resolveTrack(song, signal);
                     } catch (e) {
+                        if (isAbortError(e)) throw e;
                         const fallbackKw = song.keyword || `${song.name || ''} ${song.artist || ''}`.trim();
-                        if (fallbackKw) return GDMusicAPI.resolveByKeyword(fallbackKw);
+                        if (fallbackKw) {
+                            return GDMusicAPI.resolveByKeyword(fallbackKw, { excludeSource: song.source, signal });
+                        }
                         throw e;
                     }
                 }
-                return GDMusicAPI.resolveByKeyword(song.keyword || `${song.name} ${song.artist}`);
+                const kw = song.keyword || `${song.name || ''} ${song.artist || ''}`.trim();
+                return GDMusicAPI.resolveByKeyword(kw, { excludeSource, signal });
             },
 
             async ensureCover(song) {
@@ -1301,7 +1826,13 @@
                         song.pic = picUrl;
                         const key = getSpotifySongKey(song);
                         if (spotifyState.cache[key]) spotifyState.cache[key].Pic = picUrl;
+                        const likedMatch = spotifyState.likedSongs.find(s => isSameSongUtil(s, song));
+                        if (likedMatch && !likedMatch.pic) {
+                            likedMatch.pic = picUrl;
+                            saveSpotifyLikedSongs();
+                        }
                         saveSpotifyPlaylist();
+                        syncMediaSession();
                         emitSpotifyEvent('st-sp-update');
                     }
                 } catch (e) {} finally {
@@ -1310,23 +1841,108 @@
                 }
             },
 
-            async play(index, _fromAutoSkip = false) {
+            async play(index, _fromAutoSkip = false, _fromHistory = false) {
                 if (index < 0 || index >= spotifyState.playlist.length) return;
                 const song = spotifyState.playlist[index];
+                if (!song) return;
                 if (!_fromAutoSkip) spotifyState.failStreak = 0;
 
+                // 记录切歌前的曲目到播放历史栈（用于随机模式返回上一首）
+                if (!_fromHistory && !_fromAutoSkip && spotifyState.currentIndex >= 0 && spotifyState.currentIndex !== index) {
+                    const prevSong = spotifyState.playlist[spotifyState.currentIndex];
+                    if (prevSong) recordPlayHistory(prevSong);
+                }
+
+                // 中断上一次未完成的解析请求并递增竞态令牌
+                if (spotifyState.playAbortController) {
+                    try { spotifyState.playAbortController.abort(); } catch (e) {}
+                }
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                spotifyState.playAbortController = controller;
+                const signal = controller ? controller.signal : null;
+                const reqId = ++spotifyState.playReqId;
+                const isStale = () => reqId !== spotifyState.playReqId || Boolean(signal && signal.aborted);
+
+                const applyResolvedData = (res) => {
+                    song.url = res.Url;
+                    song.name = res.Name || song.name;
+                    song.artist = res.Singer || song.artist;
+                    song.lyric = res.Lyric || '';
+                    song.tlyric = res.TLyric || '';
+                    if (res.Pic) song.pic = spNormalizeUrl(res.Pic);
+                    if (res.id) song.id = res.id;
+                    if (res.pic_id) song.pic_id = res.pic_id;
+                    if (res.lyric_id) song.lyric_id = res.lyric_id;
+                    if (res.source) song.source = res.source;
+                };
+
                 const handleFailure = (msg) => {
+                    if (isStale()) return;
                     spotifyState.isLoading = false;
                     spotifyState.isPlaying = false;
+                    syncMediaSession();
                     emitSpotifyEvent('st-sp-update');
                     spotifyState.failStreak = (spotifyState.failStreak || 0) + 1;
                     if (spotifyState.playlist.length > 1 && spotifyState.failStreak < spotifyState.playlist.length && spotifyState.mode !== 1) {
                         notifyIsland(`⚠️ ${msg}，尝试下一首`);
-                        setTimeout(() => this.next(true), 360);
+                        setTimeout(() => {
+                            if (reqId === spotifyState.playReqId) this.next(true);
+                        }, 360);
                     } else {
                         spotifyState.failStreak = 0;
                         notifyIsland(`⚠️ ${msg}`);
                     }
+                };
+
+                const tryStartAudio = async (allowCrossSourceRetry = true) => {
+                    if (isStale()) return;
+                    spotifyState.currentIndex = index;
+                    spotifyState.parsedLyrics = spParseLyric(song.lyric, song.tlyric);
+                    spotifyState.currentLyricIdx = -1;
+                    spotifyState.audio.referrerPolicy = 'no-referrer';
+                    spotifyState.audio.src = song.url;
+                    spotifyState.audio.volume = spotifyState.isMuted ? 0 : spotifyState.volume;
+
+                    try {
+                        await spotifyState.audio.play();
+                    } catch (playErr) {
+                        if (isStale()) return;
+                        const failedSource = song.source || '';
+                        const oldKey = getSpotifySongKey(song);
+                        song.url = null;
+                        if (oldKey && spotifyState.cache[oldKey]) delete spotifyState.cache[oldKey];
+
+                        // 直链播放失败时先自动尝试跨音源匹配同名曲目，失败再跳下一首
+                        if (allowCrossSourceRetry && failedSource) {
+                            spotifyState.isLoading = true;
+                            emitSpotifyEvent('st-sp-update');
+                            try {
+                                const altRes = await this.fetchSongData(song, signal, failedSource);
+                                if (isStale()) return;
+                                applyResolvedData(altRes);
+                                const altKey = getSpotifySongKey(song);
+                                if (altKey) spotifyState.cache[altKey] = altRes;
+                                spotifyState.isLoading = false;
+                                notifyIsland(`🔄 已切换至 ${altRes.source.toUpperCase()} 音源播放`);
+                                await tryStartAudio(false);
+                                return;
+                            } catch (retryErr) {
+                                if (isStale() || isAbortError(retryErr)) return;
+                            }
+                        }
+                        handleFailure('音频播放失败，链接可能已失效');
+                        return;
+                    }
+
+                    if (isStale()) return;
+                    const playedKey = getSpotifySongKey(song);
+                    if (spotifyState.mode === 2 && playedKey && !spotifyState.shufflePlayedKeys.includes(playedKey)) {
+                        spotifyState.shufflePlayedKeys.push(playedKey);
+                    }
+                    saveSpotifyPlaylist();
+                    syncMediaSession();
+                    emitSpotifyEvent('st-sp-update');
+                    if (!song.pic) this.ensureCover(song);
                 };
 
                 if (!song.url) {
@@ -1337,47 +1953,29 @@
                         const cacheKey = getSpotifySongKey(song);
                         let cached = spotifyState.cache[cacheKey];
                         if (cached && cached.Url) {
-                            const ok = await this.checkAudioAvailability(cached.Url);
+                            const ok = await this.checkAudioAvailability(cached.Url, signal);
+                            if (isStale()) return;
                             if (!ok) cached = null;
                         }
                         if (!cached) {
-                            const res = await this.fetchSongData(song);
+                            const res = await this.fetchSongData(song, signal);
+                            if (isStale()) return;
                             cached = res;
                             spotifyState.cache[cacheKey] = res;
                             const newKey = getSpotifySongKey({ ...song, id: res.id || song.id, source: res.source || song.source });
                             if (newKey) spotifyState.cache[newKey] = res;
                         }
-                        song.url = cached.Url;
-                        song.name = cached.Name || song.name;
-                        song.artist = cached.Singer || song.artist;
-                        song.lyric = cached.Lyric || '';
-                        if (cached.Pic) song.pic = spNormalizeUrl(cached.Pic);
-                        if (cached.id) song.id = cached.id;
-                        if (cached.pic_id) song.pic_id = cached.pic_id;
-                        if (cached.lyric_id) song.lyric_id = cached.lyric_id;
-                        if (cached.source) song.source = cached.source;
+                        applyResolvedData(cached);
                     } catch (e) {
+                        if (isStale() || isAbortError(e)) return;
                         handleFailure((e && e.message) || '获取音源失败');
                         return;
                     }
+                    if (isStale()) return;
                     spotifyState.isLoading = false;
                 }
 
-                spotifyState.currentIndex = index;
-                spotifyState.parsedLyrics = spParseLyric(song.lyric);
-                spotifyState.currentLyricIdx = -1;
-                spotifyState.audio.referrerPolicy = 'no-referrer';
-                spotifyState.audio.src = song.url;
-                spotifyState.audio.volume = spotifyState.isMuted ? 0 : spotifyState.volume;
-                spotifyState.audio.play().catch(() => {
-                    song.url = null;
-                    const cacheKey = getSpotifySongKey(song);
-                    if (cacheKey && spotifyState.cache[cacheKey]) delete spotifyState.cache[cacheKey];
-                    handleFailure('音频播放失败，链接可能已失效');
-                });
-                saveSpotifyPlaylist();
-                emitSpotifyEvent('st-sp-update');
-                if (!song.pic) this.ensureCover(song);
+                await tryStartAudio(true);
             },
 
             togglePlay() {
@@ -1401,26 +1999,48 @@
             },
 
             next(_fromAutoSkip = false) {
-                if (spotifyState.playlist.length === 0 || spotifyState.isLoading) return;
+                if (spotifyState.playlist.length === 0) return;
                 const nextIdx = spotifyState.mode === 2
-                    ? Math.floor(Math.random() * spotifyState.playlist.length)
+                    ? pickNextShuffleIndex()
                     : (spotifyState.currentIndex + 1) % spotifyState.playlist.length;
-                this.play(nextIdx, _fromAutoSkip);
+                if (nextIdx >= 0) this.play(nextIdx, _fromAutoSkip, false);
             },
 
             prev() {
-                if (spotifyState.playlist.length === 0 || spotifyState.isLoading) return;
-                const prevIdx = spotifyState.mode === 2
-                    ? Math.floor(Math.random() * spotifyState.playlist.length)
-                    : (spotifyState.currentIndex - 1 + spotifyState.playlist.length) % spotifyState.playlist.length;
-                this.play(prevIdx, false);
+                if (spotifyState.playlist.length === 0) return;
+                if (spotifyState.mode === 2) {
+                    while (spotifyState.playHistory.length > 0) {
+                        const prevKey = spotifyState.playHistory.pop();
+                        const histIdx = spotifyState.playlist.findIndex((s, i) => i !== spotifyState.currentIndex && getSpotifySongKey(s) === prevKey);
+                        if (histIdx >= 0) {
+                            this.play(histIdx, false, true);
+                            return;
+                        }
+                    }
+                    const fallbackIdx = pickNextShuffleIndex();
+                    if (fallbackIdx >= 0) this.play(fallbackIdx, false, true);
+                    return;
+                }
+                const prevIdx = (spotifyState.currentIndex - 1 + spotifyState.playlist.length) % spotifyState.playlist.length;
+                this.play(prevIdx, false, true);
             },
 
             toggleMode() {
                 spotifyState.mode = (spotifyState.mode + 1) % 3;
+                if (spotifyState.mode === 2) {
+                    const curSong = spotifyState.currentIndex >= 0 ? spotifyState.playlist[spotifyState.currentIndex] : null;
+                    spotifyState.shufflePlayedKeys = curSong ? [getSpotifySongKey(curSong)] : [];
+                }
                 try { localStorage.setItem(SP_CONFIG.STORAGE_MODE, String(spotifyState.mode)); } catch (e) {}
                 const names = ['列表循环', '单曲循环', '随机播放'];
                 notifyIsland(`🎵 播放模式：${names[spotifyState.mode]}`);
+                emitSpotifyEvent('st-sp-update');
+            },
+
+            toggleAutoBgm() {
+                spotifyState.autoBgmEnabled = !spotifyState.autoBgmEnabled;
+                try { localStorage.setItem(SP_CONFIG.STORAGE_AUTO_BGM, spotifyState.autoBgmEnabled ? 'true' : 'false'); } catch (e) {}
+                notifyIsland(spotifyState.autoBgmEnabled ? '🎵 已开启 AI <bgm> 自动切歌' : '🔇 已暂停 AI <bgm> 自动切歌');
                 emitSpotifyEvent('st-sp-update');
             },
 
@@ -1454,12 +2074,26 @@
             },
 
             isSameSong(a, b) {
-                if (a.id && b.id && a.source && b.source) return a.id === b.id && a.source === b.source;
-                return Boolean(a.keyword && b.keyword && a.keyword === b.keyword);
+                return isSameSongUtil(a, b);
+            },
+
+            playSongOrAdd(songObj) {
+                const existIdx = spotifyState.playlist.findIndex(s => this.isSameSong(s, songObj));
+                if (existIdx >= 0) {
+                    if (!spotifyState.playlist[existIdx].pic_id && songObj.pic_id) {
+                        spotifyState.playlist[existIdx].pic_id = songObj.pic_id;
+                    }
+                    if (!spotifyState.playlist[existIdx].pic && songObj.pic) {
+                        spotifyState.playlist[existIdx].pic = songObj.pic;
+                    }
+                    this.play(existIdx);
+                } else {
+                    this.addSong(spHydrateSong(songObj), true);
+                }
             },
 
             playNext(songObj, fromIndex = -1) {
-                let targetSong = songObj;
+                let targetSong = spHydrateSong(songObj);
                 if (fromIndex >= 0 && fromIndex < spotifyState.playlist.length) {
                     const [removed] = spotifyState.playlist.splice(fromIndex, 1);
                     targetSong = removed;
@@ -1496,10 +2130,15 @@
                     spotifyState.currentIndex--;
                 }
                 saveSpotifyPlaylist();
+                syncMediaSession();
                 emitSpotifyEvent('st-sp-update');
             },
 
             clearAll() {
+                if (spotifyState.playAbortController) {
+                    try { spotifyState.playAbortController.abort(); } catch (e) {}
+                }
+                spotifyState.playReqId++;
                 spotifyState.audio.pause();
                 spotifyState.audio.removeAttribute('src');
                 spotifyState.playlist = [];
@@ -1509,10 +2148,18 @@
                 spotifyState.isPlaying = false;
                 spotifyState.isLoading = false;
                 spotifyState.failStreak = 0;
+                spotifyState.playHistory = [];
+                spotifyState.shufflePlayedKeys = [];
                 saveSpotifyPlaylist();
+                syncMediaSession();
                 emitSpotifyEvent('st-sp-update');
             }
         };
+
+        // 挂载最新方法供持久化 Audio 回调与 Media Session 复用
+        spotifyState._methods = SpotifyMethods;
+        spotifyState._syncMediaSession = syncMediaSession;
+        spotifyState._syncMediaSessionPosition = syncMediaSessionPosition;
 
         // 仅绑定一次底层 Audio 事件，防止重复注册
         if (!spotifyState.audioBound) {
@@ -1520,10 +2167,12 @@
             spotifyState.audio.addEventListener('play', () => {
                 spotifyState.isPlaying = true;
                 spotifyState.failStreak = 0;
+                spotifyState._syncMediaSession?.();
                 emitSpotifyEvent('st-sp-update');
             });
             spotifyState.audio.addEventListener('pause', () => {
                 spotifyState.isPlaying = false;
+                spotifyState._syncMediaSession?.();
                 emitSpotifyEvent('st-sp-update');
             });
             spotifyState.audio.addEventListener('ended', () => {
@@ -1531,13 +2180,14 @@
                     spotifyState.audio.currentTime = 0;
                     spotifyState.audio.play().catch(() => {});
                 } else {
-                    SpotifyMethods.next();
+                    spotifyState._methods?.next();
                 }
             });
             spotifyState.audio.addEventListener('error', () => {
                 if (!spotifyState.audio.src || spotifyState.audio.src === hostWin.location.href) return;
                 spotifyState.isPlaying = false;
                 spotifyState.isLoading = false;
+                spotifyState._syncMediaSession?.();
                 emitSpotifyEvent('st-sp-update');
             });
             spotifyState.audio.addEventListener('timeupdate', () => {
@@ -1554,15 +2204,21 @@
                     emitSpotifyEvent('st-sp-lyric');
                 }
             });
-            spotifyState.audio.addEventListener('loadedmetadata', () => emitSpotifyEvent('st-sp-progress'));
-            spotifyState.audio.addEventListener('durationchange', () => emitSpotifyEvent('st-sp-progress'));
+            spotifyState.audio.addEventListener('loadedmetadata', () => {
+                spotifyState._syncMediaSessionPosition?.();
+                emitSpotifyEvent('st-sp-progress');
+            });
+            spotifyState.audio.addEventListener('durationchange', () => {
+                spotifyState._syncMediaSessionPosition?.();
+                emitSpotifyEvent('st-sp-progress');
+            });
             spotifyState.audio.addEventListener('volumechange', () => emitSpotifyEvent('st-sp-volume'));
         }
 
-        // 监听 AI 消息中的 <bgm> 标签自动切歌
+        // 监听 AI 消息中的 <bgm> 标签自动切歌（受 autoBgmEnabled 开关控制）
         let lastAutoBgmKeyword = '';
         const handleSpotifyBgmFromText = (text) => {
-            if (!text) return;
+            if (!text || !spotifyState.autoBgmEnabled) return;
             const match = String(text).match(/<bgm>\s*(?:当前\s*bgm\s*[:：]\s*)?([\s\S]+?)\s*<\/bgm>/i);
             if (!match || !match[1]) return;
             const keyword = match[1].replace(/\s+/g, ' ').trim();
@@ -1583,13 +2239,18 @@
                     source: '',
                     url: null,
                     pic: '',
-                    lyric: ''
+                    lyric: '',
+                    tlyric: ''
                 }, true);
             }
             notifyIsland(`🎵 Spotify 正在播放：${keyword}`);
         };
 
-        // Spotify 实时 DOM 局部更新器（进度条、歌词、音量与跑马灯，避免整页重绘抖动）
+        // 搜索请求竞态控制（模块实例级）
+        let searchReqId = 0;
+        let searchAbortController = null;
+
+        // Spotify 实时 DOM 局部更新器（进度条、双语歌词、音量、跑马灯与搜索页局部状态）
         let spProgressDragging = false;
         let spVolumeDragging = false;
 
@@ -1644,31 +2305,138 @@
         const syncSpotifyLyricDOM = () => {
             if (!uiState.isPhoneOpen || uiState.currentApp !== 'spotify') return;
             const curLineEl = shadow.getElementById('sp-lyric-cur');
+            const transLineEl = shadow.getElementById('sp-lyric-trans');
             const nextLineEl = shadow.getElementById('sp-lyric-next');
             const lyrics = spotifyState.parsedLyrics || [];
             const idx = spotifyState.currentLyricIdx;
+            const showTrans = uiState.spotifyShowTrans !== false;
 
             if (curLineEl && nextLineEl) {
                 if (lyrics.length === 0) {
                     curLineEl.textContent = spotifyState.currentIndex >= 0 ? '纯音乐或暂无滚动歌词，请欣赏' : '搜索歌曲或选择歌单开始播放';
+                    if (transLineEl) transLineEl.textContent = '';
                     nextLineEl.textContent = '';
                 } else if (idx >= 0 && lyrics[idx]) {
                     curLineEl.textContent = lyrics[idx].text;
+                    if (transLineEl) transLineEl.textContent = showTrans ? (lyrics[idx].trans || '') : '';
                     nextLineEl.textContent = lyrics[idx + 1] ? lyrics[idx + 1].text : '';
                 } else {
                     curLineEl.textContent = '♪ 前奏中...';
+                    if (transLineEl) transLineEl.textContent = '';
                     nextLineEl.textContent = lyrics[0] ? lyrics[0].text : '';
                 }
             }
 
             const fullList = shadow.getElementById('sp-lyrics-full-list');
             if (fullList) {
-                fullList.querySelectorAll('.sp-lyric-row').forEach((row, i) => {
-                    const isAct = i === idx;
-                    row.classList.toggle('active', isAct);
-                    if (isAct) {
-                        const top = row.offsetTop - fullList.clientHeight * 0.38;
+                const prevActive = fullList.querySelector('.sp-lyric-row.active');
+                if (prevActive) prevActive.classList.remove('active');
+                if (idx >= 0) {
+                    const targetRow = fullList.querySelector(`.sp-lyric-row[data-sp-lyric-idx="${idx}"]`);
+                    if (targetRow) {
+                        targetRow.classList.add('active');
+                        const top = targetRow.offsetTop - fullList.clientHeight * 0.38;
                         fullList.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                    }
+                }
+            }
+        };
+
+        const buildMiniPlayerHtml = (curSong) => {
+            if (!curSong) return '';
+            const curPic = spNormalizeUrl(curSong.pic || '');
+            const miniThumbStyle = curPic ? `background-image:url('${curPic.replace(/'/g, "\\'")}');` : '';
+            return `
+                <div class="sp-mini-bar" id="sp-mini-bar" title="点击打开正在播放页">
+                    <div class="sp-track-thumb" id="sp-mini-thumb" style="width:36px;height:36px;${miniThumbStyle}">
+                        ${curPic ? '' : '<i class="fas fa-compact-disc"></i>'}
+                    </div>
+                    <div class="sp-track-info">
+                        <div class="sp-track-row-title" id="sp-mini-title">${spEscapeHtml(curSong.name || '未知歌曲')}</div>
+                        <div class="sp-track-row-sub" id="sp-mini-artist">${spEscapeHtml(curSong.artist || '未知歌手')}</div>
+                    </div>
+                    <button class="sp-mini-play-btn" id="sp-mini-play-btn" title="播放/暂停">
+                        ${spotifyState.isLoading
+                            ? '<i class="fas fa-spinner fa-spin"></i>'
+                            : (spotifyState.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play" style="margin-left:1px;"></i>')}
+                    </button>
+                </div>
+            `;
+        };
+
+        const bindMiniPlayerEvents = (rootEl) => {
+            if (!rootEl) return;
+            rootEl.querySelector('#sp-mini-bar')?.addEventListener('click', (e) => {
+                if (e.target.closest('#sp-mini-play-btn')) return;
+                uiState.spotifyTab = 'player';
+                renderCurrentApp();
+            });
+            rootEl.querySelector('#sp-mini-play-btn')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                SpotifyMethods.togglePlay();
+            });
+        };
+
+        const syncSearchTabPartialDOM = () => {
+            const curSong = (spotifyState.currentIndex >= 0 && spotifyState.playlist[spotifyState.currentIndex])
+                ? spotifyState.playlist[spotifyState.currentIndex]
+                : null;
+
+            // 同步顶栏播放律动与 BGM 开关状态
+            const headerEq = shadow.getElementById('sp-header-eq');
+            if (headerEq) headerEq.style.display = spotifyState.isPlaying ? 'inline-flex' : 'none';
+            const bgmBtn = shadow.getElementById('sp-bgm-toggle');
+            if (bgmBtn) {
+                bgmBtn.classList.toggle('active', spotifyState.autoBgmEnabled);
+                bgmBtn.title = spotifyState.autoBgmEnabled ? 'AI <bgm> 自动切歌：已开启（点击暂停）' : 'AI <bgm> 自动切歌：已暂停（点击开启）';
+            }
+
+            // 动态插入、更新或移除底部 Mini Player（不打断搜索输入）
+            const miniSlot = shadow.getElementById('sp-mini-slot');
+            if (miniSlot) {
+                if (!curSong) {
+                    miniSlot.innerHTML = '';
+                } else {
+                    const existingBar = miniSlot.querySelector('#sp-mini-bar');
+                    if (!existingBar) {
+                        miniSlot.innerHTML = buildMiniPlayerHtml(curSong);
+                        bindMiniPlayerEvents(miniSlot);
+                    } else {
+                        const miniThumb = miniSlot.querySelector('#sp-mini-thumb');
+                        const miniTitle = miniSlot.querySelector('#sp-mini-title');
+                        const miniArtist = miniSlot.querySelector('#sp-mini-artist');
+                        const miniBtn = miniSlot.querySelector('#sp-mini-play-btn');
+                        const curPic = spNormalizeUrl(curSong.pic || '');
+                        if (miniThumb) {
+                            miniThumb.style.backgroundImage = curPic ? `url('${curPic.replace(/'/g, "\\'")}')` : '';
+                            miniThumb.innerHTML = curPic ? '' : '<i class="fas fa-compact-disc"></i>';
+                        }
+                        if (miniTitle) miniTitle.textContent = curSong.name || '未知歌曲';
+                        if (miniArtist) miniArtist.textContent = curSong.artist || '未知歌手';
+                        if (miniBtn) {
+                            miniBtn.innerHTML = spotifyState.isLoading
+                                ? '<i class="fas fa-spinner fa-spin"></i>'
+                                : (spotifyState.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play" style="margin-left:1px;"></i>');
+                        }
+                    }
+                }
+            }
+
+            // 同步搜索结果列表中的 .playing 高亮和播放图标
+            const results = Array.isArray(uiState.spotifySearchResults) ? uiState.spotifySearchResults : [];
+            const trackListEl = shadow.getElementById('sp-search-track-list');
+            if (trackListEl && results.length > 0) {
+                trackListEl.querySelectorAll('[data-sp-search-play]').forEach(row => {
+                    const idx = parseInt(row.getAttribute('data-sp-search-play'), 10);
+                    const track = results[idx];
+                    if (!track) return;
+                    const isPlayingThis = Boolean(curSong && SpotifyMethods.isSameSong(curSong, track));
+                    row.classList.toggle('playing', isPlayingThis);
+                    const thumb = row.querySelector('.sp-track-thumb');
+                    if (thumb) {
+                        thumb.innerHTML = (isPlayingThis && spotifyState.isPlaying)
+                            ? '<div class="sp-eq-bars"><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span></div>'
+                            : '<i class="fas fa-music"></i>';
                     }
                 });
             }
@@ -1678,18 +2446,7 @@
             if (!rootContainer.isConnected) return;
             if (uiState.isPhoneOpen && (uiState.currentApp === 'spotify' || uiState.currentApp === 'home')) {
                 if (uiState.currentApp === 'spotify' && uiState.spotifyTab === 'search') {
-                    // 搜索页正在输入时不整体重绘输入框，仅局部刷新 Mini Player
-                    const miniTitle = shadow.getElementById('sp-mini-title');
-                    const miniArtist = shadow.getElementById('sp-mini-artist');
-                    const miniBtn = shadow.getElementById('sp-mini-play-btn');
-                    const curSong = spotifyState.currentIndex >= 0 ? spotifyState.playlist[spotifyState.currentIndex] : null;
-                    if (miniTitle && curSong) miniTitle.textContent = curSong.name || '未知歌曲';
-                    if (miniArtist && curSong) miniArtist.textContent = curSong.artist || '未知歌手';
-                    if (miniBtn) {
-                        miniBtn.innerHTML = spotifyState.isLoading
-                            ? '<i class="fas fa-spinner fa-spin"></i>'
-                            : (spotifyState.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play" style="margin-left:1px;"></i>');
-                    }
+                    syncSearchTabPartialDOM();
                     return;
                 }
                 renderCurrentApp();
@@ -1720,35 +2477,19 @@
             const isMuted = spotifyState.isMuted || curVol === 0;
             const volIconCls = isMuted ? 'fa-volume-xmark' : (curVol < 0.5 ? 'fa-volume-low' : 'fa-volume-high');
 
-            const renderMiniPlayerHtml = () => {
-                if (!curSong) return '';
-                const miniThumbStyle = curPic ? `background-image:url('${curPic.replace(/'/g, "\\'")}');` : '';
-                return `
-                    <div class="sp-mini-bar" id="sp-mini-bar" title="点击打开正在播放页">
-                        <div class="sp-track-thumb" style="width:36px;height:36px;${miniThumbStyle}">
-                            ${curPic ? '' : '<i class="fas fa-compact-disc"></i>'}
-                        </div>
-                        <div class="sp-track-info">
-                            <div class="sp-track-row-title" id="sp-mini-title">${spEscapeHtml(curSong.name || '未知歌曲')}</div>
-                            <div class="sp-track-row-sub" id="sp-mini-artist">${spEscapeHtml(curSong.artist || '未知歌手')}</div>
-                        </div>
-                        <button class="sp-mini-play-btn" id="sp-mini-play-btn" title="播放/暂停">
-                            ${spotifyState.isLoading
-                                ? '<i class="fas fa-spinner fa-spin"></i>'
-                                : (spotifyState.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play" style="margin-left:1px;"></i>')}
-                        </button>
-                    </div>
-                `;
-            };
-
             let bodyHtml = '';
 
             if (curTab === 'player') {
                 const lyrics = spotifyState.parsedLyrics || [];
                 const lIdx = spotifyState.currentLyricIdx;
+                const showTrans = uiState.spotifyShowTrans !== false;
+                const hasTrans = lyrics.some(l => Boolean(l.trans));
                 const curLyricText = lyrics.length === 0
                     ? (curSong ? '纯音乐或暂无滚动歌词，请欣赏' : '搜索歌曲或从歌单点播一首歌吧')
                     : (lIdx >= 0 && lyrics[lIdx] ? lyrics[lIdx].text : '♪ 前奏中...');
+                const curTransText = (showTrans && lIdx >= 0 && lyrics[lIdx] && lyrics[lIdx].trans)
+                    ? lyrics[lIdx].trans
+                    : '';
                 const nextLyricText = lyrics.length > 0
                     ? (lIdx >= 0 ? (lyrics[lIdx + 1] ? lyrics[lIdx + 1].text : '') : (lyrics[0] ? lyrics[0].text : ''))
                     : '';
@@ -1756,12 +2497,18 @@
                 const lyricsContentHtml = uiState.spotifyLyricsExpanded && lyrics.length > 0
                     ? `
                         <div class="sp-lyrics-full-list" id="sp-lyrics-full-list">
-                            ${lyrics.map((l, i) => `<div class="sp-lyric-row ${i === lIdx ? 'active' : ''}" data-sp-seek-time="${l.time}">${spEscapeHtml(l.text)}</div>`).join('')}
+                            ${lyrics.map((l, i) => `
+                                <div class="sp-lyric-row ${i === lIdx ? 'active' : ''}" data-sp-lyric-idx="${i}" data-sp-seek-time="${l.time}">
+                                    <span>${spEscapeHtml(l.text)}</span>
+                                    ${showTrans && l.trans ? `<span class="sp-lyric-row-trans">${spEscapeHtml(l.trans)}</span>` : ''}
+                                </div>
+                            `).join('')}
                         </div>
                     `
                     : `
                         <div class="sp-lyrics-mini">
                             <div class="sp-lyric-cur" id="sp-lyric-cur">${spEscapeHtml(curLyricText)}</div>
+                            <div class="sp-lyric-trans" id="sp-lyric-trans">${spEscapeHtml(curTransText)}</div>
                             <div class="sp-lyric-next" id="sp-lyric-next">${spEscapeHtml(nextLyricText)}</div>
                         </div>
                     `;
@@ -1847,22 +2594,27 @@
                         <div class="sp-lyrics-card">
                             <div class="sp-lyrics-header">
                                 <span><i class="fas fa-align-left" style="margin-right:5px;"></i>实时歌词 · LYRICS</span>
-                                ${lyrics.length > 0 ? `<button class="sp-lyrics-toggle-btn" id="sp-toggle-lyrics">${uiState.spotifyLyricsExpanded ? '收起' : '展开全部'}</button>` : ''}
+                                <div class="sp-lyrics-actions">
+                                    ${hasTrans ? `<button class="sp-lyrics-toggle-btn ${showTrans ? 'active' : ''}" id="sp-toggle-trans" title="切换中文翻译歌词">译</button>` : ''}
+                                    ${lyrics.length > 0 ? `<button class="sp-lyrics-toggle-btn" id="sp-toggle-lyrics">${uiState.spotifyLyricsExpanded ? '收起' : '展开全部'}</button>` : ''}
+                                </div>
                             </div>
                             ${lyricsContentHtml}
                         </div>
                     </div>
                 `;
             } else if (curTab === 'search') {
-                const quickTags = ['周杰伦', 'Taylor Swift', 'The Weeknd', 'City Pop', 'Lofi', '林俊杰'];
+                const activeSource = uiState.spotifySearchSource || 'auto';
+                const searchQuery = uiState.spotifySearchQuery || '';
                 const results = Array.isArray(uiState.spotifySearchResults) ? uiState.spotifySearchResults : [];
                 let listHtml = '';
                 if (uiState.spotifySearchLoading) {
-                    listHtml = `<div class="sp-empty-box"><i class="fas fa-spinner fa-spin" style="font-size:20px;color:var(--sp-green-bright);margin-bottom:8px;display:block;"></i>正在多音源检索歌曲...</div>`;
+                    const srcLabel = (SP_CONFIG.SOURCE_OPTIONS.find(o => o.id === activeSource) || {}).label || '多音源';
+                    listHtml = `<div class="sp-empty-box"><i class="fas fa-spinner fa-spin" style="font-size:20px;color:var(--sp-green-bright);margin-bottom:8px;display:block;"></i>正在从「${spEscapeHtml(srcLabel)}」检索歌曲...</div>`;
                 } else if (uiState.spotifySearchError) {
                     listHtml = `<div class="sp-empty-box" style="color:var(--sp-danger);">${spEscapeHtml(uiState.spotifySearchError)}</div>`;
                 } else if (results.length === 0) {
-                    listHtml = `<div class="sp-empty-box"><i class="fab fa-spotify" style="font-size:28px;color:var(--sp-green);margin-bottom:8px;display:block;opacity:0.7;"></i>输入歌名或歌手搜索全网曲库<br>点击单曲立即播放，或加入待播歌单</div>`;
+                    listHtml = `<div class="sp-empty-box"><i class="fab fa-spotify" style="font-size:28px;color:var(--sp-green);margin-bottom:8px;display:block;opacity:0.7;"></i>输入歌名或歌手搜索全网曲库<br>若某音源无版权，可点击上方胶囊切换音源</div>`;
                 } else {
                     listHtml = results.map((track, idx) => {
                         const isPlayingThis = Boolean(curSong && SpotifyMethods.isSameSong(curSong, track));
@@ -1887,6 +2639,18 @@
                             </div>
                         `;
                     }).join('');
+
+                    if (uiState.spotifySearchHasMore) {
+                        listHtml += `
+                            <div class="sp-load-more-wrap">
+                                <button class="sp-load-more-btn" id="sp-search-load-more" ${uiState.spotifySearchLoadingMore ? 'disabled' : ''}>
+                                    ${uiState.spotifySearchLoadingMore
+                                        ? '<i class="fas fa-spinner fa-spin"></i><span>正在加载更多...</span>'
+                                        : '<i class="fas fa-chevron-down"></i><span>加载更多歌曲</span>'}
+                                </button>
+                            </div>
+                        `;
+                    }
                 }
 
                 bodyHtml = `
@@ -1894,37 +2658,47 @@
                         <div class="sp-search-bar-wrap">
                             <div class="sp-search-box">
                                 <i class="fas fa-magnifying-glass" style="color:#4b5563;font-size:13px;"></i>
-                                <input class="sp-search-input" id="sp-search-input" value="${spEscapeHtml(uiState.spotifySearchQuery || '')}" placeholder="想听什么歌？输入 歌名 / 歌手...">
+                                <input class="sp-search-input" id="sp-search-input" value="${spEscapeHtml(searchQuery)}" placeholder="想听什么歌？输入 歌名 / 歌手...">
+                                <button class="sp-search-clear ${searchQuery ? 'visible' : ''}" id="sp-search-clear" type="button" title="清空搜索">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
                                 <button class="sp-search-submit" id="sp-search-go">搜索</button>
                             </div>
+                            <div class="sp-source-pills" title="切换搜索音源">
+                                ${SP_CONFIG.SOURCE_OPTIONS.map(opt => `
+                                    <button class="sp-src-switch-pill ${activeSource === opt.id ? 'active' : ''}" data-sp-source="${opt.id}" type="button">${spEscapeHtml(opt.label)}</button>
+                                `).join('')}
+                            </div>
                             <div class="sp-quick-chips">
-                                ${quickTags.map(t => `<span class="sp-chip" data-sp-quick-tag="${spEscapeHtml(t)}">${spEscapeHtml(t)}</span>`).join('')}
+                                ${SP_CONFIG.QUICK_TAGS.map(t => `<span class="sp-chip" data-sp-quick-tag="${spEscapeHtml(t)}">${spEscapeHtml(t)}</span>`).join('')}
                             </div>
                         </div>
-                        <div class="sp-track-list">${listHtml}</div>
-                        ${renderMiniPlayerHtml()}
+                        <div class="sp-track-list" id="sp-search-track-list">${listHtml}</div>
+                        <div class="sp-mini-slot" id="sp-mini-slot">${buildMiniPlayerHtml(curSong)}</div>
                     </div>
                 `;
             } else {
-                // 歌单队列页 (library)
+                // 歌单队列页 (library) — 播放列表与独立「我喜欢」解耦
                 const filterMode = uiState.spotifyLibraryFilter || 'all';
-                const indexedList = spotifyState.playlist.map((song, idx) => ({ song, idx }));
-                const filtered = filterMode === 'liked'
-                    ? indexedList.filter(item => isSpotifySongLiked(item.song))
-                    : indexedList;
+                const isLikedView = filterMode === 'liked';
+                const displayItems = isLikedView
+                    ? spotifyState.likedSongs.map((song, idx) => ({ song, idx }))
+                    : spotifyState.playlist.map((song, idx) => ({ song, idx }));
 
-                const listHtml = filtered.length === 0 ? `
+                const listHtml = displayItems.length === 0 ? `
                     <div class="sp-empty-box">
-                        <i class="fas ${filterMode === 'liked' ? 'fa-heart' : 'fa-compact-disc'}" style="font-size:26px;color:var(--sp-green);margin-bottom:8px;display:block;opacity:0.65;"></i>
-                        ${filterMode === 'liked' ? '还没有收藏过喜欢的歌曲' : '播放列表为空'}<br>点击底部「搜索」添加你想听的歌曲吧
+                        <i class="fas ${isLikedView ? 'fa-heart' : 'fa-compact-disc'}" style="font-size:26px;color:var(--sp-green);margin-bottom:8px;display:block;opacity:0.65;"></i>
+                        ${isLikedView ? '还没有收藏过喜欢的歌曲' : '播放列表为空'}<br>点击底部「搜索」添加你想听的歌曲吧
                     </div>
-                ` : filtered.map(({ song, idx }) => {
-                    const isCur = idx === spotifyState.currentIndex;
-                    const liked = isSpotifySongLiked(song);
+                ` : displayItems.map(({ song, idx }) => {
+                    const isCur = isLikedView
+                        ? Boolean(curSong && SpotifyMethods.isSameSong(curSong, song))
+                        : idx === spotifyState.currentIndex;
+                    const liked = isLikedView ? true : isSpotifySongLiked(song);
                     const picUrl = spNormalizeUrl(song.pic || '');
                     const thumbStyle = picUrl ? `background-image:url('${picUrl.replace(/'/g, "\\'")}');` : '';
                     return `
-                        <div class="sp-track-row ${isCur ? 'playing' : ''}" data-sp-lib-play="${idx}">
+                        <div class="sp-track-row ${isCur ? 'playing' : ''}" data-sp-lib-play="${idx}" data-sp-lib-scope="${isLikedView ? 'liked' : 'all'}">
                             <div class="sp-track-thumb" style="${thumbStyle}">
                                 ${picUrl ? '' : (isCur && spotifyState.isPlaying
                                     ? '<div class="sp-eq-bars"><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span></div>'
@@ -1941,9 +2715,9 @@
                                 </div>
                             </div>
                             <div class="sp-track-actions">
-                                <button class="sp-row-action-btn ${liked ? 'liked' : ''}" data-sp-lib-like="${idx}" title="${liked ? '取消收藏' : '收藏'}"><i class="${liked ? 'fas' : 'far'} fa-heart"></i></button>
-                                ${!isCur ? `<button class="sp-row-action-btn" data-sp-lib-next="${idx}" title="下一首播放"><i class="fas fa-level-down-alt"></i></button>` : ''}
-                                <button class="sp-row-action-btn danger" data-sp-lib-del="${idx}" title="从歌单移除"><i class="fas fa-xmark"></i></button>
+                                <button class="sp-row-action-btn ${liked ? 'liked' : ''}" data-sp-lib-like="${idx}" data-sp-lib-scope="${isLikedView ? 'liked' : 'all'}" title="${liked ? '取消收藏' : '收藏'}"><i class="${liked ? 'fas' : 'far'} fa-heart"></i></button>
+                                ${!isCur ? `<button class="sp-row-action-btn" data-sp-lib-next="${idx}" data-sp-lib-scope="${isLikedView ? 'liked' : 'all'}" title="下一首播放"><i class="fas fa-level-down-alt"></i></button>` : ''}
+                                ${!isLikedView ? `<button class="sp-row-action-btn danger" data-sp-lib-del="${idx}" title="从播放列表移除"><i class="fas fa-xmark"></i></button>` : ''}
                             </div>
                         </div>
                     `;
@@ -1953,16 +2727,16 @@
                     <div class="sp-page-body">
                         <div class="sp-lib-toolbar">
                             <div class="sp-lib-pills">
-                                <button class="sp-lib-pill ${filterMode === 'all' ? 'active' : ''}" data-sp-lib-filter="all">全部 (${spotifyState.playlist.length})</button>
-                                <button class="sp-lib-pill ${filterMode === 'liked' ? 'active' : ''}" data-sp-lib-filter="liked">我喜欢</button>
+                                <button class="sp-lib-pill ${!isLikedView ? 'active' : ''}" data-sp-lib-filter="all">队列 (${spotifyState.playlist.length})</button>
+                                <button class="sp-lib-pill ${isLikedView ? 'active' : ''}" data-sp-lib-filter="liked">我喜欢 (${spotifyState.likedSongs.length})</button>
                             </div>
                             <div style="display:flex;align-items:center;gap:6px;">
-                                ${spotifyState.playlist.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-shuffle-play" title="随机播放歌单" style="background:var(--sp-green);color:#06140b;"><i class="fas fa-shuffle"></i></button>` : ''}
-                                ${spotifyState.playlist.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-clear-all" title="清空播放列表"><i class="fas fa-trash-can"></i></button>` : ''}
+                                ${displayItems.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-shuffle-play" title="${isLikedView ? '随机播放「我喜欢」' : '随机播放队列'}" style="background:var(--sp-green);color:#06140b;"><i class="fas fa-shuffle"></i></button>` : ''}
+                                ${!isLikedView && spotifyState.playlist.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-clear-all" title="清空播放队列（不影响「我喜欢」）"><i class="fas fa-trash-can"></i></button>` : ''}
                             </div>
                         </div>
                         <div class="sp-track-list">${listHtml}</div>
-                        ${renderMiniPlayerHtml()}
+                        <div class="sp-mini-slot">${buildMiniPlayerHtml(curSong)}</div>
                     </div>
                 `;
             }
@@ -1980,8 +2754,16 @@
                                 </div>
                             </div>
                         </div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            ${spotifyState.isPlaying ? '<div class="sp-eq-bars" title="正在播放"><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span><span class="sp-eq-bar"></span></div>' : ''}
+                        <div class="sp-header-right">
+                            <button class="sp-bgm-pill ${spotifyState.autoBgmEnabled ? 'active' : ''}" id="sp-bgm-toggle" type="button" title="${spotifyState.autoBgmEnabled ? 'AI <bgm> 自动切歌：已开启（点击暂停）' : 'AI <bgm> 自动切歌：已暂停（点击开启）'}">
+                                <span class="sp-bgm-dot"></span>
+                                <span>BGM</span>
+                            </button>
+                            <div class="sp-eq-bars" id="sp-header-eq" title="正在播放" style="display:${spotifyState.isPlaying ? 'inline-flex' : 'none'};">
+                                <span class="sp-eq-bar"></span>
+                                <span class="sp-eq-bar"></span>
+                                <span class="sp-eq-bar"></span>
+                            </div>
                         </div>
                     </div>
 
@@ -2010,6 +2792,10 @@
                 renderCurrentApp();
             });
 
+            viewport.querySelector('#sp-bgm-toggle')?.addEventListener('click', () => {
+                SpotifyMethods.toggleAutoBgm();
+            });
+
             viewport.querySelectorAll('[data-sp-tab]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     uiState.spotifyTab = btn.getAttribute('data-sp-tab') || 'player';
@@ -2018,15 +2804,7 @@
             });
 
             // Mini Player 交互
-            viewport.querySelector('#sp-mini-bar')?.addEventListener('click', (e) => {
-                if (e.target.closest('#sp-mini-play-btn')) return;
-                uiState.spotifyTab = 'player';
-                renderCurrentApp();
-            });
-            viewport.querySelector('#sp-mini-play-btn')?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                SpotifyMethods.togglePlay();
-            });
+            bindMiniPlayerEvents(viewport);
 
             // 正在播放页专属绑定
             if (curTab === 'player') {
@@ -2055,6 +2833,11 @@
                     renderCurrentApp();
                 });
                 viewport.querySelector('#sp-mute-btn')?.addEventListener('click', () => SpotifyMethods.toggleMute());
+                viewport.querySelector('#sp-toggle-trans')?.addEventListener('click', () => {
+                    uiState.spotifyShowTrans = uiState.spotifyShowTrans === false;
+                    renderCurrentApp();
+                    if (uiState.spotifyLyricsExpanded) requestAnimationFrame(syncSpotifyLyricDOM);
+                });
                 viewport.querySelector('#sp-toggle-lyrics')?.addEventListener('click', () => {
                     uiState.spotifyLyricsExpanded = !uiState.spotifyLyricsExpanded;
                     renderCurrentApp();
@@ -2065,6 +2848,7 @@
                         const t = parseFloat(row.getAttribute('data-sp-seek-time'));
                         if (!isNaN(t) && spotifyState.audio.src) {
                             spotifyState.audio.currentTime = t;
+                            syncMediaSessionPosition();
                             if (!spotifyState.isPlaying) spotifyState.audio.play().catch(() => {});
                         }
                     });
@@ -2113,6 +2897,7 @@
                         hostDoc.removeEventListener('touchend', onPUp);
                         if (spotifyState.audio.duration) {
                             spotifyState.audio.currentTime = targetPct * spotifyState.audio.duration;
+                            syncMediaSessionPosition();
                         }
                     };
                     pBar.addEventListener('mousedown', onPDown);
@@ -2156,32 +2941,139 @@
             // 搜索页专属绑定
             if (curTab === 'search') {
                 const searchInp = viewport.querySelector('#sp-search-input');
-                const executeSearch = async (rawKw) => {
+                const clearBtn = viewport.querySelector('#sp-search-clear');
+
+                const executeSearch = async (rawKw, options = {}) => {
+                    const { append = false, sourceOverride = null } = options;
                     const kw = String(rawKw !== undefined ? rawKw : (searchInp ? searchInp.value : '')).trim();
                     if (!kw) return notifyIsland('请输入歌名或歌手关键词');
+
+                    if (searchAbortController) {
+                        try { searchAbortController.abort(); } catch (e) {}
+                    }
+                    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    searchAbortController = controller;
+                    const reqId = ++searchReqId;
+                    const signal = controller ? controller.signal : null;
+
+                    const sourceMode = sourceOverride || uiState.spotifySearchSource || 'auto';
+                    const targetPage = append ? ((uiState.spotifySearchPage || 1) + 1) : 1;
+                    const effectiveSource = append
+                        ? (uiState.spotifySearchResolvedSource || (sourceMode === 'auto' ? 'netease' : sourceMode))
+                        : sourceMode;
+
                     uiState.spotifySearchQuery = kw;
-                    uiState.spotifySearchLoading = true;
-                    uiState.spotifySearchError = '';
+                    if (append) {
+                        uiState.spotifySearchLoadingMore = true;
+                    } else {
+                        uiState.spotifySearchLoading = true;
+                        uiState.spotifySearchError = '';
+                        uiState.spotifySearchPage = 1;
+                        uiState.spotifySearchHasMore = false;
+                    }
                     renderCurrentApp();
+
                     try {
-                        const list = await GDMusicAPI.searchWithFallback(kw, 15);
-                        uiState.spotifySearchResults = list;
-                        if (list.length === 0) uiState.spotifySearchError = '未找到相关歌曲，试试更换关键词';
+                        const { list, resolvedSource } = await GDMusicAPI.searchByMode(
+                            kw,
+                            effectiveSource,
+                            SP_CONFIG.SEARCH_PAGE_SIZE,
+                            targetPage,
+                            signal
+                        );
+                        if (reqId !== searchReqId) return;
+
+                        if (append) {
+                            const existing = Array.isArray(uiState.spotifySearchResults) ? uiState.spotifySearchResults : [];
+                            const seen = new Set(existing.map(t => `${t.source}:${t.id}`));
+                            const merged = [...existing];
+                            list.forEach(item => {
+                                const k = `${item.source}:${item.id}`;
+                                if (!seen.has(k)) {
+                                    seen.add(k);
+                                    merged.push(item);
+                                }
+                            });
+                            uiState.spotifySearchResults = merged;
+                            uiState.spotifySearchPage = targetPage;
+                            uiState.spotifySearchHasMore = list.length >= SP_CONFIG.SEARCH_PAGE_SIZE;
+                            if (list.length === 0) notifyIsland('没有更多搜索结果了');
+                        } else {
+                            uiState.spotifySearchResults = list;
+                            uiState.spotifySearchPage = 1;
+                            uiState.spotifySearchResolvedSource = resolvedSource;
+                            uiState.spotifySearchHasMore = list.length >= SP_CONFIG.SEARCH_PAGE_SIZE;
+                            if (list.length === 0) {
+                                uiState.spotifySearchError = sourceMode === 'auto'
+                                    ? '未找到相关歌曲，试试更换关键词'
+                                    : '当前音源未找到结果，试试切换上方其他音源';
+                            }
+                        }
                     } catch (e) {
-                        uiState.spotifySearchResults = [];
-                        uiState.spotifySearchError = '搜索失败，请检查网络连接或稍后重试';
+                        if (reqId !== searchReqId || isAbortError(e)) return;
+                        if (append) {
+                            notifyIsland('加载更多失败，请稍后重试');
+                        } else {
+                            uiState.spotifySearchResults = [];
+                            uiState.spotifySearchHasMore = false;
+                            uiState.spotifySearchError = '搜索失败，请检查网络连接或切换音源重试';
+                        }
                     } finally {
-                        uiState.spotifySearchLoading = false;
-                        if (uiState.isPhoneOpen && uiState.currentApp === 'spotify') renderCurrentApp();
+                        if (reqId === searchReqId) {
+                            uiState.spotifySearchLoading = false;
+                            uiState.spotifySearchLoadingMore = false;
+                            if (uiState.isPhoneOpen && uiState.currentApp === 'spotify') renderCurrentApp();
+                        }
                     }
                 };
+
+                searchInp?.addEventListener('input', () => {
+                    uiState.spotifySearchQuery = searchInp.value;
+                    if (clearBtn) clearBtn.classList.toggle('visible', Boolean(searchInp.value));
+                });
+
+                clearBtn?.addEventListener('click', () => {
+                    if (searchAbortController) {
+                        try { searchAbortController.abort(); } catch (e) {}
+                    }
+                    searchReqId++;
+                    uiState.spotifySearchQuery = '';
+                    uiState.spotifySearchResults = [];
+                    uiState.spotifySearchError = '';
+                    uiState.spotifySearchLoading = false;
+                    uiState.spotifySearchLoadingMore = false;
+                    uiState.spotifySearchPage = 1;
+                    uiState.spotifySearchHasMore = false;
+                    renderCurrentApp();
+                    requestAnimationFrame(() => shadow.getElementById('sp-search-input')?.focus());
+                });
 
                 viewport.querySelector('#sp-search-go')?.addEventListener('click', () => executeSearch());
                 searchInp?.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') executeSearch();
                 });
+
+                viewport.querySelectorAll('[data-sp-source]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const nextSrc = btn.getAttribute('data-sp-source') || 'auto';
+                        if (uiState.spotifySearchSource === nextSrc) return;
+                        uiState.spotifySearchSource = nextSrc;
+                        const currentKw = (searchInp ? searchInp.value : (uiState.spotifySearchQuery || '')).trim();
+                        if (currentKw) {
+                            executeSearch(currentKw, { sourceOverride: nextSrc });
+                        } else {
+                            renderCurrentApp();
+                        }
+                    });
+                });
+
                 viewport.querySelectorAll('[data-sp-quick-tag]').forEach(chip => {
                     chip.addEventListener('click', () => executeSearch(chip.getAttribute('data-sp-quick-tag')));
+                });
+
+                viewport.querySelector('#sp-search-load-more')?.addEventListener('click', () => {
+                    if (uiState.spotifySearchLoadingMore) return;
+                    executeSearch(uiState.spotifySearchQuery || (searchInp ? searchInp.value : ''), { append: true });
                 });
 
                 const buildSongFromTrack = (track) => ({
@@ -2194,7 +3086,8 @@
                     source: track.source || 'netease',
                     url: null,
                     pic: '',
-                    lyric: ''
+                    lyric: '',
+                    tlyric: ''
                 });
 
                 viewport.querySelectorAll('[data-sp-search-play]').forEach(row => {
@@ -2204,16 +3097,8 @@
                         const track = uiState.spotifySearchResults[idx];
                         if (!track) return;
                         const songObj = buildSongFromTrack(track);
-                        const existIdx = spotifyState.playlist.findIndex(s => SpotifyMethods.isSameSong(s, songObj));
                         uiState.spotifyTab = 'player';
-                        if (existIdx >= 0) {
-                            if (!spotifyState.playlist[existIdx].pic_id && songObj.pic_id) {
-                                spotifyState.playlist[existIdx].pic_id = songObj.pic_id;
-                            }
-                            SpotifyMethods.play(existIdx);
-                        } else {
-                            SpotifyMethods.addSong(songObj, true);
-                        }
+                        SpotifyMethods.playSongOrAdd(songObj);
                         renderCurrentApp();
                     });
                 });
@@ -2226,10 +3111,10 @@
                         if (!track) return;
                         const songObj = buildSongFromTrack(track);
                         if (spotifyState.playlist.some(s => SpotifyMethods.isSameSong(s, songObj))) {
-                            notifyIsland(`「${songObj.name}」已在歌单中`);
+                            notifyIsland(`「${songObj.name}」已在播放队列中`);
                         } else {
                             SpotifyMethods.addSong(songObj, false);
-                            notifyIsland(`➕ 已将「${songObj.name}」加入歌单`);
+                            notifyIsland(`➕ 已将「${songObj.name}」加入播放队列`);
                         }
                     });
                 });
@@ -2249,6 +3134,8 @@
 
             // 歌单队列页专属绑定
             if (curTab === 'library') {
+                const isLikedView = (uiState.spotifyLibraryFilter || 'all') === 'liked';
+
                 viewport.querySelectorAll('[data-sp-lib-filter]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         uiState.spotifyLibraryFilter = btn.getAttribute('data-sp-lib-filter') || 'all';
@@ -2257,10 +3144,33 @@
                 });
 
                 viewport.querySelector('#sp-lib-shuffle-play')?.addEventListener('click', () => {
-                    if (spotifyState.playlist.length === 0) return;
+                    const sourceList = isLikedView ? spotifyState.likedSongs : spotifyState.playlist;
+                    if (sourceList.length === 0) return;
+
+                    // 若在「我喜欢」页签触发随机播放，确保喜欢的歌曲都已载入队列
+                    if (isLikedView) {
+                        let added = false;
+                        spotifyState.likedSongs.forEach(ls => {
+                            if (!spotifyState.playlist.some(s => SpotifyMethods.isSameSong(s, ls))) {
+                                spotifyState.playlist.push(spHydrateSong(ls));
+                                added = true;
+                            }
+                        });
+                        if (added) saveSpotifyPlaylist();
+                    }
+
                     spotifyState.mode = 2;
+                    spotifyState.shufflePlayedKeys = [];
                     try { localStorage.setItem(SP_CONFIG.STORAGE_MODE, '2'); } catch (e) {}
-                    const randIdx = Math.floor(Math.random() * spotifyState.playlist.length);
+
+                    const poolIndices = isLikedView
+                        ? spotifyState.likedSongs
+                            .map(ls => spotifyState.playlist.findIndex(s => SpotifyMethods.isSameSong(s, ls)))
+                            .filter(i => i >= 0)
+                        : spotifyState.playlist.map((_, i) => i);
+
+                    if (poolIndices.length === 0) return;
+                    const randIdx = poolIndices[Math.floor(Math.random() * poolIndices.length)];
                     uiState.spotifyTab = 'player';
                     SpotifyMethods.play(randIdx);
                     renderCurrentApp();
@@ -2268,13 +3178,13 @@
 
                 viewport.querySelector('#sp-lib-clear-all')?.addEventListener('click', () => {
                     uiState.confirmModalConfig = {
-                        title: '清空 Spotify 歌单',
-                        desc: '确定要清空当前播放列表中的全部歌曲吗？',
+                        title: '清空播放队列',
+                        desc: '确定要清空当前播放队列吗？（已收藏到「我喜欢」的歌曲会被保留）',
                         confirmText: '确认清空',
                         isDanger: true,
                         onConfirm: () => {
                             SpotifyMethods.clearAll();
-                            notifyIsland('已清空 Spotify 播放列表');
+                            notifyIsland('已清空 Spotify 播放队列');
                         }
                     };
                     renderCurrentApp();
@@ -2284,8 +3194,14 @@
                     row.addEventListener('click', (e) => {
                         if (e.target.closest('button')) return;
                         const idx = parseInt(row.getAttribute('data-sp-lib-play'), 10);
+                        const scope = row.getAttribute('data-sp-lib-scope');
                         uiState.spotifyTab = 'player';
-                        SpotifyMethods.play(idx);
+                        if (scope === 'liked') {
+                            const likedSong = spotifyState.likedSongs[idx];
+                            if (likedSong) SpotifyMethods.playSongOrAdd(likedSong);
+                        } else {
+                            SpotifyMethods.play(idx);
+                        }
                         renderCurrentApp();
                     });
                 });
@@ -2294,7 +3210,8 @@
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const idx = parseInt(btn.getAttribute('data-sp-lib-like'), 10);
-                        const song = spotifyState.playlist[idx];
+                        const scope = btn.getAttribute('data-sp-lib-scope');
+                        const song = scope === 'liked' ? spotifyState.likedSongs[idx] : spotifyState.playlist[idx];
                         if (song) {
                             toggleSpotifySongLike(song);
                             renderCurrentApp();
@@ -2306,10 +3223,19 @@
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const idx = parseInt(btn.getAttribute('data-sp-lib-next'), 10);
-                        const song = spotifyState.playlist[idx];
-                        if (song) {
-                            SpotifyMethods.playNext(song, idx);
-                            notifyIsland(`⏭️「${song.name}」将在下一首播放`);
+                        const scope = btn.getAttribute('data-sp-lib-scope');
+                        if (scope === 'liked') {
+                            const song = spotifyState.likedSongs[idx];
+                            if (song) {
+                                SpotifyMethods.playNext(song);
+                                notifyIsland(`⏭️「${song.name}」将在下一首播放`);
+                            }
+                        } else {
+                            const song = spotifyState.playlist[idx];
+                            if (song) {
+                                SpotifyMethods.playNext(song, idx);
+                                notifyIsland(`⏭️「${song.name}」将在下一首播放`);
+                            }
                         }
                     });
                 });
@@ -2336,8 +3262,18 @@
                 hostWin.removeEventListener('st-sp-progress', syncSpotifyProgressDOM);
                 hostWin.removeEventListener('st-sp-lyric', syncSpotifyLyricDOM);
                 hostWin.removeEventListener('st-sp-volume', syncSpotifyVolumeDOM);
+                if (searchAbortController) {
+                    try { searchAbortController.abort(); } catch (e) {}
+                }
+                if (spotifyState && spotifyState.playAbortController) {
+                    try { spotifyState.playAbortController.abort(); } catch (e) {}
+                }
                 if (spotifyState && spotifyState.audio) {
                     try { spotifyState.audio.pause(); } catch (e) {}
+                }
+                const ms = getMediaSessionObj();
+                if (ms) {
+                    try { ms.playbackState = 'none'; } catch (e) {}
                 }
             }
         };
