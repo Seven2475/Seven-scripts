@@ -1296,13 +1296,13 @@
         .cp-tab-btn.active { color: var(--cp-accent); }
         .cp-tab-dot {
             position: absolute;
-            top: 2px;
-            right: calc(50% - 17px);
-            min-width: 14px;
-            height: 14px;
-            padding: 0 3.5px;
+            top: 1px;
+            right: calc(50% - 18px);
+            min-width: 15px;
+            height: 15px;
+            padding: 0 4px;
             border-radius: 999px;
-            background: var(--cp-accent);
+            background: var(--cp-red, #ff3b30);
             color: #ffffff;
             font-size: 9px;
             font-weight: 800;
@@ -1310,6 +1310,366 @@
             align-items: center;
             justify-content: center;
             line-height: 1;
+            box-shadow: 0 1px 4px rgba(255, 59, 48, 0.45);
+        }
+        .cp-seg-unread {
+            min-width: 15px;
+            height: 15px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: var(--cp-red, #ff3b30);
+            color: #ffffff;
+            font-size: 9px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            box-shadow: 0 1px 3px rgba(255, 59, 48, 0.4);
+        }
+
+        /* 紧凑翻页器（方案一：校报 & 匿名榜共用） */
+        .cp-pager-bar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px;
+            border-radius: 13px;
+            background: var(--cp-surface);
+            border: 1px solid var(--cp-border);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            flex-shrink: 0;
+        }
+        .cp-pager-bar.is-news { --cp-pg-accent: var(--cp-news-accent); --cp-pg-soft: var(--cp-news-accent-soft); }
+        .cp-pager-bar.is-cute { --cp-pg-accent: var(--cp-cute-accent); --cp-pg-soft: var(--cp-cute-soft); }
+        .cp-pager-bar.is-ug   { --cp-pg-accent: var(--cp-ug-accent); --cp-pg-soft: rgba(225, 29, 116, 0.14); }
+        .cp-pager-nav,
+        .cp-pager-star {
+            width: 28px;
+            height: 28px;
+            border-radius: 9px;
+            border: none;
+            background: var(--cp-surface-soft);
+            color: var(--cp-text);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+        }
+        .cp-pager-nav:active:not(:disabled),
+        .cp-pager-star:active { transform: scale(0.92); }
+        .cp-pager-nav:disabled {
+            opacity: 0.34;
+            cursor: default;
+        }
+        .cp-pager-star {
+            color: var(--cp-muted);
+        }
+        .cp-pager-star.starred {
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+        }
+        .cp-pager-center {
+            flex: 1;
+            min-width: 0;
+            height: 28px;
+            border: none;
+            border-radius: 9px;
+            background: var(--cp-pg-soft, var(--cp-accent-soft));
+            color: var(--cp-text);
+            padding: 0 9px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: filter 0.15s ease, transform 0.12s ease;
+        }
+        .cp-pager-center:active { transform: scale(0.98); }
+        .cp-pager-idx {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--cp-pg-accent, var(--cp-accent));
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+        .cp-pager-title {
+            flex: 1;
+            min-width: 0;
+            font-size: 11.5px;
+            font-weight: 750;
+            color: var(--cp-text);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: left;
+        }
+        .cp-pager-caret {
+            font-size: 10px;
+            color: var(--cp-pg-accent, var(--cp-accent));
+            flex-shrink: 0;
+        }
+
+        /* 往期归档抽屉（支持搜索 & 收藏） */
+        @keyframes cpSlideUp {
+            from { transform: translateY(22px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .cp-archive-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            background: rgba(15, 23, 42, 0.48);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+        .cp-archive-sheet {
+            max-height: 82%;
+            background: var(--cp-surface);
+            color: var(--cp-text);
+            border-radius: 20px 20px 0 0;
+            border-top: 1px solid var(--cp-border);
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: cpSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .cp-archive-sheet.is-news { --cp-ar-accent: var(--cp-news-accent); --cp-ar-soft: var(--cp-news-accent-soft); }
+        .cp-archive-sheet.is-cute { --cp-ar-accent: var(--cp-cute-accent); --cp-ar-soft: var(--cp-cute-soft); }
+        .cp-archive-sheet.is-ug   { --cp-ar-accent: var(--cp-ug-accent); --cp-ar-soft: rgba(225, 29, 116, 0.14); }
+        .cp-archive-handle {
+            width: 36px;
+            height: 4px;
+            border-radius: 999px;
+            background: var(--cp-border);
+            margin: 8px auto 2px;
+            flex-shrink: 0;
+        }
+        .cp-archive-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 14px 8px;
+            flex-shrink: 0;
+        }
+        .cp-archive-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .cp-archive-title {
+            font-size: 14.5px;
+            font-weight: 850;
+            color: var(--cp-text);
+        }
+        .cp-archive-total {
+            font-size: 10.5px;
+            font-weight: 750;
+            color: var(--cp-ar-accent, var(--cp-accent));
+            background: var(--cp-ar-soft, var(--cp-accent-soft));
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+        .cp-archive-close {
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            border: none;
+            background: var(--cp-surface-soft);
+            color: var(--cp-sub);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .cp-archive-close:active { transform: scale(0.92); }
+        .cp-archive-controls {
+            padding: 0 14px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-bottom: 1px solid var(--cp-border);
+            flex-shrink: 0;
+        }
+        .cp-archive-search-wrap {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background: var(--cp-surface-soft);
+            border: 1px solid transparent;
+            border-radius: 11px;
+            padding: 6px 10px;
+            transition: border-color 0.15s ease;
+        }
+        .cp-archive-search-wrap:focus-within {
+            border-color: var(--cp-ar-accent, var(--cp-accent));
+        }
+        .cp-archive-search-wrap i {
+            font-size: 11.5px;
+            color: var(--cp-muted);
+            flex-shrink: 0;
+        }
+        .cp-archive-search-input {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: var(--cp-text);
+            font-size: 12.5px;
+            font-family: inherit;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .cp-archive-search-input::placeholder {
+            color: var(--cp-muted);
+        }
+        .cp-archive-clear-btn {
+            border: none;
+            background: transparent;
+            color: var(--cp-muted);
+            font-size: 12px;
+            padding: 0 2px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+        }
+        .cp-archive-filters {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .cp-archive-filter-btn {
+            border: 1px solid var(--cp-border);
+            background: transparent;
+            color: var(--cp-sub);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .cp-archive-filter-btn.active {
+            background: var(--cp-ar-accent, var(--cp-accent));
+            border-color: var(--cp-ar-accent, var(--cp-accent));
+            color: #ffffff;
+        }
+        .cp-archive-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+            padding: 10px 12px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .cp-archive-list > * { flex-shrink: 0; }
+        .cp-archive-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 11px;
+            border-radius: 13px;
+            background: var(--cp-bg);
+            border: 1px solid var(--cp-border);
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+        }
+        .cp-archive-row:active { transform: scale(0.985); }
+        .cp-archive-row.active {
+            border-color: var(--cp-ar-accent, var(--cp-accent));
+            background: var(--cp-ar-soft, var(--cp-accent-soft));
+        }
+        .cp-archive-row-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .cp-archive-row-meta {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .cp-archive-num {
+            font-size: 10px;
+            font-weight: 850;
+            color: var(--cp-ar-accent, var(--cp-accent));
+            font-variant-numeric: tabular-nums;
+        }
+        .cp-archive-pill {
+            font-size: 9px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 5px;
+            background: var(--cp-surface-soft);
+            color: var(--cp-sub);
+        }
+        .cp-archive-pill.is-latest {
+            background: var(--cp-ar-soft, var(--cp-accent-soft));
+            color: var(--cp-ar-accent, var(--cp-accent));
+        }
+        .cp-archive-pill.is-current {
+            background: var(--cp-ar-accent, var(--cp-accent));
+            color: #ffffff;
+        }
+        .cp-archive-row-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--cp-text);
+            line-height: 1.35;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .cp-archive-row-snippet {
+            font-size: 11px;
+            color: var(--cp-sub);
+            line-height: 1.4;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .cp-archive-row-star {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            border: none;
+            background: transparent;
+            color: var(--cp-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .cp-archive-row-star.starred {
+            color: #f59e0b;
+        }
+        .cp-archive-empty {
+            text-align: center;
+            padding: 28px 14px;
+            font-size: 12px;
+            color: var(--cp-sub);
+            line-height: 1.6;
         }
     `;
 
@@ -1860,6 +2220,8 @@
 
         const TODO_STORAGE_PREFIX = 'st_phone_campus_todo_v1::';
         const VOTE_STORAGE_PREFIX = 'st_phone_campus_vote_v1::';
+        const READ_STORAGE_PREFIX = 'st_phone_campus_read_v1::';
+        const STAR_STORAGE_PREFIX = 'st_phone_campus_star_v1::';
 
         let scheduleRecords = [];
         let newspaperIssues = [];
@@ -1874,7 +2236,10 @@
             secretTypedIds: {},          // { issueId: true } 已完成过打字机动画
             rankingSubTab: '',           // ''(auto) | 'sfw' | 'underground'
             sfwSelectedId: '',
-            ugSelectedId: ''
+            ugSelectedId: '',
+            archiveKind: '',             // '' | 'news' | 'sfw' | 'underground'
+            archiveQuery: '',
+            archiveFilter: 'all'         // 'all' | 'starred'
         };
 
         let activeTypingToken = 0;
@@ -1901,6 +2266,285 @@
             try {
                 localStorage.setItem(prefix + getChatKeySafe(), JSON.stringify(map || {}));
             } catch (e) {}
+        };
+
+        // 已读状态持久化（按聊天隔离）：校报点进即清，匿名榜按心动/地下分栏细粒度消红点
+        const loadReadState = () => {
+            const raw = loadChatJsonMap(READ_STORAGE_PREFIX);
+            return {
+                news: (raw.news && typeof raw.news === 'object') ? raw.news : {},
+                sfw: (raw.sfw && typeof raw.sfw === 'object') ? raw.sfw : {},
+                underground: (raw.underground && typeof raw.underground === 'object') ? raw.underground : {}
+            };
+        };
+
+        const markCategoryRead = (kind, list) => {
+            if (!['news', 'sfw', 'underground'].includes(kind)) return false;
+            const arr = Array.isArray(list) ? list : [];
+            if (arr.length === 0) return false;
+            const state = loadReadState();
+            let changed = false;
+            arr.forEach((item) => {
+                if (item && item.id && !state[kind][item.id]) {
+                    state[kind][item.id] = 1;
+                    changed = true;
+                }
+            });
+            if (changed) saveChatJsonMap(READ_STORAGE_PREFIX, state);
+            return changed;
+        };
+
+        const getUnreadCounts = () => {
+            const state = loadReadState();
+            const news = (newspaperIssues || []).filter(n => n && n.id && !state.news[n.id]).length;
+            const sfw = (rankingData.sfw || []).filter(p => p && p.id && !state.sfw[p.id]).length;
+            const underground = (rankingData.underground || []).filter(p => p && p.id && !state.underground[p.id]).length;
+            const ranking = sfw + underground;
+            return { news, sfw, underground, ranking, total: news + ranking };
+        };
+
+        const resolveEffectiveRankingSubTab = () => {
+            const sfwList = rankingData.sfw || [];
+            const ugList = rankingData.underground || [];
+            let subTab = localView.rankingSubTab;
+            if (!subTab) {
+                subTab = rankingData.latestKind || (sfwList.length > 0 ? 'sfw' : 'underground');
+            }
+            if (subTab === 'sfw' && sfwList.length === 0 && ugList.length > 0) subTab = 'underground';
+            if (subTab === 'underground' && ugList.length === 0 && sfwList.length > 0) subTab = 'sfw';
+            return subTab;
+        };
+
+        // 收藏夹持久化（按聊天隔离，校报与匿名榜共用）
+        const toggleItemStar = (itemId) => {
+            if (!itemId) return false;
+            const map = loadChatJsonMap(STAR_STORAGE_PREFIX);
+            if (map[itemId]) {
+                delete map[itemId];
+                saveChatJsonMap(STAR_STORAGE_PREFIX, map);
+                return false;
+            }
+            map[itemId] = 1;
+            saveChatJsonMap(STAR_STORAGE_PREFIX, map);
+            return true;
+        };
+
+        // 统一提取归档列表元信息（用于翻页条、归档列表展示与全文搜索）
+        const getArchiveMetaForItem = (kind, item) => {
+            if (kind === 'news') {
+                const lead = (item.official && item.official[0] && item.official[0].title)
+                    || (item.gossip && item.gossip[0] && item.gossip[0].title)
+                    || item.label
+                    || `第 ${item.issueNo} 期`;
+                const counts = [];
+                if (item.official && item.official.length) counts.push(`公告 ${item.official.length}`);
+                if (item.gossip && item.gossip.length) counts.push(`传闻 ${item.gossip.length}`);
+                if (item.secrets && item.secrets.length) counts.push(`绝密 ${item.secrets.length}`);
+                const pagerTitle = item.label && item.label !== `第 ${item.issueNo} 期`
+                    ? `第${item.issueNo}期 · ${item.label}`
+                    : `第${item.issueNo}期 · ${lead}`;
+                const searchBlob = [
+                    `第${item.issueNo}期`,
+                    item.label,
+                    ...(item.official || []).map(a => `${a.type} ${a.title} ${a.body} ${a.date}`),
+                    ...(item.gossip || []).map(g => `${g.tag} ${g.title} ${g.body} ${g.author}`),
+                    ...(item.secrets || []).map(s => `${s.target} ${s.text}`)
+                ].join(' ').toLowerCase();
+                return {
+                    id: item.id,
+                    numLabel: `第 ${item.issueNo} 期`,
+                    pagerTitle,
+                    rowTitle: lead,
+                    snippet: `${item.label ? item.label + ' · ' : ''}${counts.join(' · ') || '校园专刊'}`,
+                    searchBlob
+                };
+            }
+            if (kind === 'sfw') {
+                const names = (item.items || []).map(it => it.name || it.reason).filter(Boolean).slice(0, 3);
+                const snippet = names.length > 0
+                    ? names.join(' / ')
+                    : (item.comment || '校园匿名心动投递');
+                const searchBlob = [
+                    `#${item.indexNo}`,
+                    `第${item.indexNo}期`,
+                    item.title,
+                    ...(item.items || []).map(it => `${it.name} ${it.reason}`),
+                    ...(item.extraItems || []).map(it => `${it.name} ${it.reason}`),
+                    item.comment
+                ].join(' ').toLowerCase();
+                return {
+                    id: item.id,
+                    numLabel: `#${item.indexNo}`,
+                    pagerTitle: `#${item.indexNo} ${item.title}`,
+                    rowTitle: item.title || '校园匿名心动榜',
+                    snippet,
+                    searchBlob
+                };
+            }
+            // underground
+            const firstLine = String(item.content || '').split(/\r?\n/).map(s => s.trim()).find(Boolean) || item.comment || 'WCMH 地下八卦推送';
+            const searchBlob = [
+                `#${item.indexNo}`,
+                `第${item.indexNo}期`,
+                item.title,
+                item.content,
+                item.comment
+            ].join(' ').toLowerCase();
+            return {
+                id: item.id,
+                numLabel: `#${item.indexNo}`,
+                pagerTitle: `#${item.indexNo} ${item.title}`,
+                rowTitle: item.title || 'WCMH 地下匿名榜',
+                snippet: firstLine,
+                searchBlob
+            };
+        };
+
+        const renderPagerBarHtml = (kind, list, activeItem, starMap) => {
+            if (!Array.isArray(list) || list.length <= 1 || !activeItem) return '';
+            const curIdx = list.findIndex(x => x.id === activeItem.id);
+            const safeIdx = curIdx >= 0 ? curIdx : list.length - 1;
+            const meta = getArchiveMetaForItem(kind, activeItem);
+            const isStarred = Boolean(starMap && starMap[activeItem.id]);
+            const themeCls = kind === 'news' ? 'is-news' : (kind === 'sfw' ? 'is-cute' : 'is-ug');
+            return `
+                <div class="cp-pager-bar ${themeCls}">
+                    <button class="cp-pager-nav" data-cp-page-kind="${kind}" data-cp-page-step="-1" ${safeIdx <= 0 ? 'disabled' : ''} title="上一期（更早）">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <button class="cp-pager-center" data-cp-open-archive="${kind}" title="查看全部往期归档与搜索">
+                        <span class="cp-pager-idx">${safeIdx + 1}/${list.length}</span>
+                        <span class="cp-pager-title">${cpEscapeHtml(meta.pagerTitle)}</span>
+                        <i class="fas fa-chevron-down cp-pager-caret"></i>
+                    </button>
+                    <button class="cp-pager-star ${isStarred ? 'starred' : ''}" data-cp-star-id="${cpEscapeHtml(activeItem.id)}" title="${isStarred ? '取消收藏' : '收藏本期'}">
+                        <i class="${isStarred ? 'fas' : 'far'} fa-star"></i>
+                    </button>
+                    <button class="cp-pager-nav" data-cp-page-kind="${kind}" data-cp-page-step="1" ${safeIdx >= list.length - 1 ? 'disabled' : ''} title="下一期（更新）">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            `;
+        };
+
+        const getArchiveListByKind = (kind) => {
+            if (kind === 'news') return newspaperIssues || [];
+            if (kind === 'sfw') return rankingData.sfw || [];
+            if (kind === 'underground') return rankingData.underground || [];
+            return [];
+        };
+
+        const getSelectedIdByKind = (kind) => {
+            if (kind === 'news') return localView.newsSelectedId;
+            if (kind === 'sfw') return localView.sfwSelectedId;
+            if (kind === 'underground') return localView.ugSelectedId;
+            return '';
+        };
+
+        const setSelectedIdByKind = (kind, id) => {
+            if (kind === 'news') localView.newsSelectedId = id;
+            else if (kind === 'sfw') localView.sfwSelectedId = id;
+            else if (kind === 'underground') localView.ugSelectedId = id;
+        };
+
+        const renderArchiveListItemsHtml = (kind, queryText, filterMode) => {
+            const list = getArchiveListByKind(kind);
+            const starMap = loadChatJsonMap(STAR_STORAGE_PREFIX);
+            const selectedId = getSelectedIdByKind(kind);
+            const latestId = list.length > 0 ? list[list.length - 1].id : '';
+            const q = String(queryText || '').trim().toLowerCase();
+
+            const reversed = list.slice().reverse();
+            const filtered = reversed.filter((item) => {
+                if (filterMode === 'starred' && !starMap[item.id]) return false;
+                if (q) {
+                    const meta = getArchiveMetaForItem(kind, item);
+                    if (meta.searchBlob.indexOf(q) === -1) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                if (filterMode === 'starred' && !q) {
+                    return `<div class="cp-archive-empty"><i class="far fa-star" style="font-size:20px;display:block;margin-bottom:6px;opacity:0.6;"></i>还没有收藏过任何期数<br>点击翻页条或右侧星标即可加入收藏</div>`;
+                }
+                return `<div class="cp-archive-empty"><i class="fas fa-magnifying-glass" style="font-size:18px;display:block;margin-bottom:6px;opacity:0.55;"></i>没有找到包含「${cpEscapeHtml(queryText.trim())}」的往期记录</div>`;
+            }
+
+            return filtered.map((item) => {
+                const meta = getArchiveMetaForItem(kind, item);
+                const isLatest = item.id === latestId;
+                const isCurrent = item.id === selectedId;
+                const isStarred = Boolean(starMap[item.id]);
+                return `
+                    <div class="cp-archive-row ${isCurrent ? 'active' : ''}" data-cp-archive-select="${cpEscapeHtml(item.id)}">
+                        <div class="cp-archive-row-main">
+                            <div class="cp-archive-row-meta">
+                                <span class="cp-archive-num">${cpEscapeHtml(meta.numLabel)}</span>
+                                ${isLatest ? '<span class="cp-archive-pill is-latest">最新</span>' : ''}
+                                ${isCurrent ? '<span class="cp-archive-pill is-current">当前</span>' : ''}
+                            </div>
+                            <div class="cp-archive-row-title">${cpEscapeHtml(meta.rowTitle)}</div>
+                            <div class="cp-archive-row-snippet">${cpEscapeHtml(meta.snippet)}</div>
+                        </div>
+                        <button class="cp-archive-row-star ${isStarred ? 'starred' : ''}" data-cp-archive-star="${cpEscapeHtml(item.id)}" title="${isStarred ? '取消收藏' : '收藏'}">
+                            <i class="${isStarred ? 'fas' : 'far'} fa-star"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const renderArchiveDrawerHtml = () => {
+            const kind = localView.archiveKind;
+            if (!kind) return '';
+            const list = getArchiveListByKind(kind);
+            if (list.length === 0) return '';
+            const starMap = loadChatJsonMap(STAR_STORAGE_PREFIX);
+            const starredCount = list.filter(it => Boolean(starMap[it.id])).length;
+            const themeCls = kind === 'news' ? 'is-news' : (kind === 'sfw' ? 'is-cute' : 'is-ug');
+            const titleText = kind === 'news'
+                ? '📰 校报往期归档'
+                : (kind === 'sfw' ? '💌 心动榜往期归档' : '💋 地下榜往期归档');
+            const q = localView.archiveQuery || '';
+            const filterMode = localView.archiveFilter === 'starred' ? 'starred' : 'all';
+
+            return `
+                <div class="cp-archive-overlay" id="cp-archive-overlay">
+                    <div class="cp-archive-sheet ${themeCls}" id="cp-archive-sheet">
+                        <div class="cp-archive-handle"></div>
+                        <div class="cp-archive-head">
+                            <div class="cp-archive-title-wrap">
+                                <span class="cp-archive-title">${titleText}</span>
+                                <span class="cp-archive-total">共 ${list.length} 期</span>
+                            </div>
+                            <button class="cp-archive-close" id="cp-archive-close-btn" title="关闭归档">
+                                <i class="fas fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="cp-archive-controls">
+                            <div class="cp-archive-search-wrap">
+                                <i class="fas fa-magnifying-glass"></i>
+                                <input type="text" class="cp-archive-search-input" id="cp-archive-search-input" value="${cpEscapeHtml(q)}" placeholder="搜索标题、人名或正文关键词…" autocomplete="off" />
+                                <button class="cp-archive-clear-btn" id="cp-archive-clear-btn" style="${q ? '' : 'display:none;'}" title="清空搜索">
+                                    <i class="fas fa-circle-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="cp-archive-filters" id="cp-archive-filters">
+                                <button class="cp-archive-filter-btn ${filterMode === 'all' ? 'active' : ''}" data-cp-archive-filter="all">
+                                    全部 (${list.length})
+                                </button>
+                                <button class="cp-archive-filter-btn ${filterMode === 'starred' ? 'active' : ''}" data-cp-archive-filter="starred" id="cp-archive-star-filter-btn">
+                                    <i class="fas fa-star"></i> 已收藏 (${starredCount})
+                                </button>
+                            </div>
+                        </div>
+                        <div class="cp-archive-list scroll-y" id="cp-archive-list">
+                            ${renderArchiveListItemsHtml(kind, q, filterMode)}
+                        </div>
+                    </div>
+                </div>
+            `;
         };
 
         const syncFromFloors = (floorTexts) => {
@@ -1933,12 +2577,13 @@
 
             if (nextSfwId && nextSfwId !== prevSfwId) {
                 localView.sfwSelectedId = nextSfwId;
+                if (uiState.campusTab !== 'ranking') localView.rankingSubTab = '';
             } else if (localView.sfwSelectedId && !rankingData.sfw.some(p => p.id === localView.sfwSelectedId)) {
                 localView.sfwSelectedId = nextSfwId || '';
             }
-
             if (nextUgId && nextUgId !== prevUgId) {
                 localView.ugSelectedId = nextUgId;
+                if (uiState.campusTab !== 'ranking') localView.rankingSubTab = '';
             } else if (localView.ugSelectedId && !rankingData.underground.some(p => p.id === localView.ugSelectedId)) {
                 localView.ugSelectedId = nextUgId || '';
             }
@@ -2233,20 +2878,8 @@
             const isSecretOpen = Boolean(localView.secretRevealedIds[activeIssue.id]);
             const isSecretAlreadyTyped = Boolean(localView.secretTypedIds[activeIssue.id]);
 
-            const issueStripHtml = newspaperIssues.length > 1 ? `
-                <div class="cp-date-strip">
-                    ${newspaperIssues.map((iss, idx) => {
-                        const isLatest = idx === newspaperIssues.length - 1;
-                        const isActive = iss.id === activeIssue.id;
-                        return `
-                            <button class="cp-date-pill ${isActive ? 'active' : ''}" data-cp-news-id="${cpEscapeHtml(iss.id)}">
-                                <span>第${iss.issueNo}期 · ${cpEscapeHtml(iss.label)}</span>
-                                ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
-                            </button>
-                        `;
-                    }).join('')}
-                </div>
-            ` : '';
+            const starMap = loadChatJsonMap(STAR_STORAGE_PREFIX);
+            const issueStripHtml = renderPagerBarHtml('news', newspaperIssues, activeIssue, starMap);
 
             const segHtml = `
                 <div class="cp-segment">
@@ -2351,7 +2984,7 @@
         // ---------------------------------------------------------------------
         // Tab 3 视图：匿名榜（SFW 心动榜 + 地下八卦榜）
         // ---------------------------------------------------------------------
-        const renderRankingTabHtml = () => {
+        const renderRankingTabHtml = (unreadCounts) => {
             const sfwList = rankingData.sfw || [];
             const ugList = rankingData.underground || [];
 
@@ -2371,22 +3004,22 @@
             }
 
             // 自动选中有内容的默认分栏
-            let subTab = localView.rankingSubTab;
-            if (!subTab) {
-                subTab = rankingData.latestKind || (sfwList.length > 0 ? 'sfw' : 'underground');
-            }
-            if (subTab === 'sfw' && sfwList.length === 0 && ugList.length > 0) subTab = 'underground';
-            if (subTab === 'underground' && ugList.length === 0 && sfwList.length > 0) subTab = 'sfw';
+            const subTab = resolveEffectiveRankingSubTab();
+            const starMap = loadChatJsonMap(STAR_STORAGE_PREFIX);
+            const sfwUnread = unreadCounts ? unreadCounts.sfw : 0;
+            const ugUnread = unreadCounts ? unreadCounts.underground : 0;
 
             const segHtml = `
                 <div class="cp-segment">
                     <button class="cp-seg-btn is-cute ${subTab === 'sfw' ? 'active' : ''}" data-cp-rank-sub="sfw">
                         <span>💌 心动榜</span>
                         <span class="cp-seg-count">${sfwList.length}</span>
+                        ${sfwUnread > 0 ? `<span class="cp-seg-unread">${sfwUnread > 99 ? '99+' : sfwUnread}</span>` : ''}
                     </button>
                     <button class="cp-seg-btn is-ug ${subTab === 'underground' ? 'active' : ''}" data-cp-rank-sub="underground">
                         <span>💋 地下榜</span>
                         <span class="cp-seg-count">${ugList.length}</span>
+                        ${ugUnread > 0 ? `<span class="cp-seg-unread">${ugUnread > 99 ? '99+' : ugUnread}</span>` : ''}
                     </button>
                 </div>
             `;
@@ -2406,20 +3039,7 @@
                 const poster = sfwList.find(p => p.id === localView.sfwSelectedId) || sfwList[sfwList.length - 1];
                 localView.sfwSelectedId = poster.id;
 
-                const stripHtml = sfwList.length > 1 ? `
-                    <div class="cp-date-strip">
-                        ${sfwList.map((p, idx) => {
-                            const isLatest = idx === sfwList.length - 1;
-                            const isActive = p.id === poster.id;
-                            return `
-                                <button class="cp-date-pill is-cute ${isActive ? 'active' : ''}" data-cp-sfw-id="${cpEscapeHtml(p.id)}">
-                                    <span>#${p.indexNo} ${cpEscapeHtml(p.title)}</span>
-                                    ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
-                ` : '';
+                const stripHtml = renderPagerBarHtml('sfw', sfwList, poster, starMap);
 
                 const renderCuteRows = (arr) => arr.map(it => `
                     <div class="cp-cute-item">
@@ -2470,20 +3090,7 @@
             const ugPoster = ugList.find(p => p.id === localView.ugSelectedId) || ugList[ugList.length - 1];
             localView.ugSelectedId = ugPoster.id;
 
-            const ugStripHtml = ugList.length > 1 ? `
-                <div class="cp-date-strip">
-                    ${ugList.map((p, idx) => {
-                        const isLatest = idx === ugList.length - 1;
-                        const isActive = p.id === ugPoster.id;
-                        return `
-                            <button class="cp-date-pill is-ug ${isActive ? 'active' : ''}" data-cp-ug-id="${cpEscapeHtml(p.id)}">
-                                <span>#${p.indexNo} ${cpEscapeHtml(p.title)}</span>
-                                ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
-                            </button>
-                        `;
-                    }).join('')}
-                </div>
-            ` : '';
+            const ugStripHtml = renderPagerBarHtml('underground', ugList, ugPoster, starMap);
 
             return `
                 ${segHtml}
@@ -2575,6 +3182,20 @@
                     ? '匿名榜 · Pulse'
                     : (activeRole === 'faculty' ? '教务 · Faculty' : '学生 · Student'));
 
+            // 查看即已读：校报点进即消除全部校报红点；匿名榜按当前所在子分栏（心动/地下）分别消红点
+            if (curTab === 'news' && newspaperIssues.length > 0) {
+                markCategoryRead('news', newspaperIssues);
+            } else if (curTab === 'ranking') {
+                const effRankSub = resolveEffectiveRankingSubTab();
+                if (effRankSub === 'sfw' && rankingData.sfw.length > 0) {
+                    markCategoryRead('sfw', rankingData.sfw);
+                } else if (effRankSub === 'underground' && rankingData.underground.length > 0) {
+                    markCategoryRead('underground', rankingData.underground);
+                }
+            }
+
+            const unreadCounts = getUnreadCounts();
+
             let bodyHtml = '';
             let activeNewsIssue = null;
             if (curTab === 'schedule') {
@@ -2588,10 +3209,10 @@
                     activeNewsIssue = newsRes.activeIssue;
                 }
             } else {
-                bodyHtml = renderRankingTabHtml();
+                bodyHtml = renderRankingTabHtml(unreadCounts);
             }
 
-            const totalRankCount = (rankingData.sfw.length || 0) + (rankingData.underground.length || 0);
+            const archiveDrawerHtml = (curTab === 'news' || curTab === 'ranking') ? renderArchiveDrawerHtml() : '';
 
             viewport.innerHTML = `
                 <div class="cp-container role-${activeRole}">
@@ -2630,14 +3251,15 @@
                         <button class="cp-tab-btn ${curTab === 'news' ? 'active' : ''}" data-cp-tab="news">
                             <i class="fas fa-newspaper"></i>
                             <span>校报</span>
-                            ${newspaperIssues.length > 0 ? `<span class="cp-tab-dot">${newspaperIssues.length}</span>` : ''}
+                            ${unreadCounts.news > 0 ? `<span class="cp-tab-dot">${unreadCounts.news > 99 ? '99+' : unreadCounts.news}</span>` : ''}
                         </button>
                         <button class="cp-tab-btn ${curTab === 'ranking' ? 'active' : ''}" data-cp-tab="ranking">
                             <i class="fas fa-fire"></i>
                             <span>匿名榜</span>
-                            ${totalRankCount > 0 ? `<span class="cp-tab-dot">${totalRankCount}</span>` : ''}
+                            ${unreadCounts.ranking > 0 ? `<span class="cp-tab-dot">${unreadCounts.ranking > 99 ? '99+' : unreadCounts.ranking}</span>` : ''}
                         </button>
                     </div>
+                    ${archiveDrawerHtml}
                 </div>
             `;
 
@@ -2671,6 +3293,9 @@
                 btn.addEventListener('click', () => {
                     const nextTab = btn.getAttribute('data-cp-tab');
                     if (nextTab && nextTab !== uiState.campusTab) {
+                        localView.archiveKind = '';
+                        localView.archiveQuery = '';
+                        localView.archiveFilter = 'all';
                         uiState.campusTab = nextTab;
                         renderCurrentApp();
                     }
@@ -2781,23 +3406,141 @@
                 viewport.querySelectorAll('[data-cp-rank-sub]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         localView.rankingSubTab = btn.getAttribute('data-cp-rank-sub') || 'sfw';
+                        localView.archiveKind = '';
+                        localView.archiveQuery = '';
+                        localView.archiveFilter = 'all';
+                        renderCurrentApp();
+                    });
+                });
+            }
+
+            // --- 通用翻页条 & 往期归档抽屉事件（校报 & 匿名榜共用） ---
+            if (curTab === 'news' || curTab === 'ranking') {
+                viewport.querySelectorAll('[data-cp-page-step]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const kind = btn.getAttribute('data-cp-page-kind');
+                        const step = parseInt(btn.getAttribute('data-cp-page-step'), 10);
+                        const list = getArchiveListByKind(kind);
+                        if (!list.length || !step) return;
+                        const curId = getSelectedIdByKind(kind);
+                        const curIdx = list.findIndex(x => x.id === curId);
+                        const baseIdx = curIdx >= 0 ? curIdx : list.length - 1;
+                        const nextIdx = Math.max(0, Math.min(list.length - 1, baseIdx + step));
+                        if (nextIdx !== baseIdx) {
+                            setSelectedIdByKind(kind, list[nextIdx].id);
+                            renderCurrentApp();
+                        }
+                    });
+                });
+
+                viewport.querySelectorAll('[data-cp-star-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-cp-star-id');
+                        if (!id) return;
+                        const starred = toggleItemStar(id);
+                        notifyIsland(starred ? '⭐ 已收藏本期内容' : '已取消收藏');
                         renderCurrentApp();
                     });
                 });
 
-                viewport.querySelectorAll('[data-cp-sfw-id]').forEach(btn => {
+                viewport.querySelectorAll('[data-cp-open-archive]').forEach(btn => {
                     btn.addEventListener('click', () => {
-                        localView.sfwSelectedId = btn.getAttribute('data-cp-sfw-id') || '';
+                        const kind = btn.getAttribute('data-cp-open-archive') || '';
+                        localView.archiveKind = kind;
+                        localView.archiveQuery = '';
+                        localView.archiveFilter = 'all';
                         renderCurrentApp();
                     });
                 });
 
-                viewport.querySelectorAll('[data-cp-ug-id]').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        localView.ugSelectedId = btn.getAttribute('data-cp-ug-id') || '';
+                const overlayEl = viewport.querySelector('#cp-archive-overlay');
+                if (overlayEl && localView.archiveKind) {
+                    const activeKind = localView.archiveKind;
+                    const closeArchive = () => {
+                        localView.archiveKind = '';
+                        localView.archiveQuery = '';
+                        localView.archiveFilter = 'all';
                         renderCurrentApp();
+                    };
+
+                    overlayEl.addEventListener('click', (e) => {
+                        if (e.target === overlayEl) closeArchive();
                     });
-                });
+                    viewport.querySelector('#cp-archive-close-btn')?.addEventListener('click', closeArchive);
+
+                    const listEl = viewport.querySelector('#cp-archive-list');
+                    const searchInput = viewport.querySelector('#cp-archive-search-input');
+                    const clearBtn = viewport.querySelector('#cp-archive-clear-btn');
+                    const starFilterBtn = viewport.querySelector('#cp-archive-star-filter-btn');
+
+                    const bindArchiveListEvents = () => {
+                        if (!listEl) return;
+                        listEl.querySelectorAll('[data-cp-archive-select]').forEach(row => {
+                            row.addEventListener('click', () => {
+                                const selId = row.getAttribute('data-cp-archive-select');
+                                if (!selId) return;
+                                setSelectedIdByKind(activeKind, selId);
+                                localView.archiveKind = '';
+                                localView.archiveQuery = '';
+                                localView.archiveFilter = 'all';
+                                renderCurrentApp();
+                                const bodyEl = viewport.querySelector('.cp-body');
+                                if (bodyEl) bodyEl.scrollTop = 0;
+                            });
+                        });
+                        listEl.querySelectorAll('[data-cp-archive-star]').forEach(starBtn => {
+                            starBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                const sid = starBtn.getAttribute('data-cp-archive-star');
+                                if (!sid) return;
+                                toggleItemStar(sid);
+                                refreshArchiveListInPlace();
+                            });
+                        });
+                    };
+
+                    const refreshArchiveListInPlace = () => {
+                        if (!listEl) return;
+                        listEl.innerHTML = renderArchiveListItemsHtml(activeKind, localView.archiveQuery, localView.archiveFilter);
+                        if (clearBtn) clearBtn.style.display = localView.archiveQuery ? '' : 'none';
+                        if (starFilterBtn) {
+                            const fullList = getArchiveListByKind(activeKind);
+                            const sMap = loadChatJsonMap(STAR_STORAGE_PREFIX);
+                            const sCount = fullList.filter(it => Boolean(sMap[it.id])).length;
+                            starFilterBtn.innerHTML = `<i class="fas fa-star"></i> 已收藏 (${sCount})`;
+                        }
+                        bindArchiveListEvents();
+                    };
+
+                    bindArchiveListEvents();
+
+                    if (searchInput) {
+                        searchInput.addEventListener('input', () => {
+                            localView.archiveQuery = searchInput.value;
+                            refreshArchiveListInPlace();
+                        });
+                    }
+                    if (clearBtn) {
+                        clearBtn.addEventListener('click', () => {
+                            localView.archiveQuery = '';
+                            if (searchInput) {
+                                searchInput.value = '';
+                                searchInput.focus();
+                            }
+                            refreshArchiveListInPlace();
+                        });
+                    }
+                    viewport.querySelectorAll('[data-cp-archive-filter]').forEach(fBtn => {
+                        fBtn.addEventListener('click', () => {
+                            const mode = fBtn.getAttribute('data-cp-archive-filter') || 'all';
+                            localView.archiveFilter = mode;
+                            viewport.querySelectorAll('[data-cp-archive-filter]').forEach(b => {
+                                b.classList.toggle('active', b.getAttribute('data-cp-archive-filter') === mode);
+                            });
+                            refreshArchiveListInPlace();
+                        });
+                    });
+                }
             }
         };
 
@@ -2823,7 +3566,20 @@
                 localView.rankingSubTab = '';
                 localView.sfwSelectedId = '';
                 localView.ugSelectedId = '';
+                localView.archiveKind = '';
+                localView.archiveQuery = '';
+                localView.archiveFilter = 'all';
             },
+            getUnreadCount: () => {
+                if (scheduleRecords.length === 0 && newspaperIssues.length === 0 && rankingData.sfw.length === 0 && rankingData.underground.length === 0) {
+                    if (typeof getChatFloorTexts === 'function') {
+                        const floors = getChatFloorTexts();
+                        if (Array.isArray(floors) && floors.length > 0) syncFromFloors(floors);
+                    }
+                }
+                return getUnreadCounts().total;
+            },
+            getUnreadDetail: () => getUnreadCounts(),
             getSchedules: () => scheduleRecords,
             getNewspapers: () => newspaperIssues,
             getRankings: () => rankingData,
