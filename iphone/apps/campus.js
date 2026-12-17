@@ -210,10 +210,15 @@
             flex: 1;
             min-height: 0;
             overflow-y: auto;
-            padding: 12px 13px 16px;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+            padding: 12px 13px 18px;
             display: flex;
             flex-direction: column;
             gap: 12px;
+        }
+        .cp-body > * {
+            flex-shrink: 0;
         }
         .cp-body::-webkit-scrollbar { width: 4px; }
         .cp-body::-webkit-scrollbar-thumb {
@@ -301,7 +306,7 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            max-width: 170px;
+            max-width: 240px;
             transition: all 0.16s ease;
         }
         .cp-date-pill > span:first-child {
@@ -337,10 +342,11 @@
            TAB 1：日程 (Schedule)
            ================================================================ */
         .cp-hero-card {
+            flex-shrink: 0;
             background: var(--cp-surface);
             border: 1px solid var(--cp-border);
             border-radius: 16px;
-            padding: 14px 15px;
+            padding: 15px 15px 13px;
             box-shadow: var(--cp-shadow);
             position: relative;
             overflow: hidden;
@@ -358,14 +364,15 @@
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 10px;
+            flex-wrap: wrap;
+            gap: 8px 10px;
         }
         .cp-hero-date {
-            font-size: 17px;
+            font-size: 16.5px;
             font-weight: 850;
-            line-height: 1.3;
+            line-height: 1.35;
             color: var(--cp-text);
-            letter-spacing: -0.3px;
+            letter-spacing: -0.25px;
             word-break: break-word;
         }
         .cp-hero-sub {
@@ -377,9 +384,11 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 6px;
+            line-height: 1.4;
         }
         .cp-now-chip {
             flex-shrink: 0;
+            max-width: 100%;
             display: inline-flex;
             align-items: center;
             gap: 5px;
@@ -389,7 +398,10 @@
             color: var(--cp-red);
             font-size: 12px;
             font-weight: 800;
+            line-height: 1.3;
             font-variant-numeric: tabular-nums;
+            white-space: normal;
+            word-break: break-word;
         }
         .cp-now-dot {
             width: 6px;
@@ -675,6 +687,27 @@
             gap: 6px;
         }
         .cp-todo-list { display: flex; flex-direction: column; }
+        .cp-todo-subheading {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--cp-accent);
+            letter-spacing: 0.3px;
+            padding: 8px 0 3px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .cp-todo-subheading:first-child {
+            padding-top: 2px;
+        }
+        .cp-todo-subheading::before {
+            content: '';
+            width: 3px;
+            height: 10px;
+            border-radius: 2px;
+            background: var(--cp-accent);
+            flex-shrink: 0;
+        }
         .cp-todo-row {
             display: flex;
             align-items: flex-start;
@@ -1095,8 +1128,8 @@
 
         /* 地下八卦榜卡片 */
         .cp-ug-sheet {
+            flex-shrink: 0;
             border-radius: 18px;
-            overflow: hidden;
             border: 1px solid rgba(236, 72, 153, 0.35);
             box-shadow: var(--cp-shadow);
             background: var(--cp-ug-banner);
@@ -1451,16 +1484,85 @@
         return items;
     };
 
+    const TODO_HEADING_KEYWORDS = [
+        '今日待办', '待办事项', '今日提醒', '提醒事项', '重要提醒', '注意事项',
+        '温馨提示', '备忘事项', '备忘录', '备忘', '教务待办', '待处理教务',
+        '待处理事项', '作业提醒', '作业与提醒', '特别提醒', '今日备忘',
+        'to-do', 'todo', 'to-do & notes', 'notes', 'reminders', 'pending tasks'
+    ];
+
+    const isEmptyPlaceholderText = (text) => /^(?:无|暂无|暂无事项|暂无待办|暂无提醒|没有|none|n\/a|-|—|——)$/i.test(String(text || '').trim());
+
+    const matchTodoHeadingLine = (line) => {
+        const stripped = String(line || '')
+            .replace(/^[\s\-*•·☐□\[\]()（）【】📌📝📋⚠️🔔✨💡🔖📅>]+/, '')
+            .trim();
+        if (!stripped) return null;
+
+        // 1) 整行就是一个标题，如「今日待办：」「【提醒事项】」「📌 提醒事项」
+        const pureLabel = stripped
+            .replace(/[\s*】\]）)「」『』]+$/g, '')
+            .replace(/[:：—–-]+$/g, '')
+            .trim();
+        const pureLower = pureLabel.toLowerCase();
+        if (TODO_HEADING_KEYWORDS.includes(pureLower)) {
+            return { heading: pureLabel, rest: '' };
+        }
+
+        // 2) 标题 + 冒号 + 同行内容，如「提醒事项：下午放学去体育馆」
+        const colonMatch = stripped.match(/^([^:：]{1,18})[:：]\s*(.+)$/);
+        if (colonMatch) {
+            const left = colonMatch[1]
+                .replace(/^[\s*【\[（(「『]+|[\s*】\]）)」』]+$/g, '')
+                .trim();
+            const right = colonMatch[2].trim();
+            if (TODO_HEADING_KEYWORDS.includes(left.toLowerCase())) {
+                return { heading: left, rest: right };
+            }
+        }
+        return null;
+    };
+
     const parseTodoLines = (rawNotes) => {
-        return cpNormalizeTextBlock(rawNotes)
+        const rawLines = cpNormalizeTextBlock(rawNotes)
             .split(/\r?\n/)
             .map(s => s.trim())
-            .filter(Boolean)
-            .map((line, idx) => {
-                const cleaned = line.replace(/^(?:[-•*·]|☐|□|\[\s?\]|\d+[.、)])\s*/, '').trim();
-                return { idx, text: cleaned || line };
-            })
-            .filter(item => item.text && !/^(?:无|暂无|none|n\/a)$/i.test(item.text));
+            .filter(Boolean);
+
+        const entries = [];
+        rawLines.forEach((line) => {
+            // 跳过纯分割线
+            if (/^[-_=—–~·*•]{3,}$/.test(line)) return;
+
+            const headHit = matchTodoHeadingLine(line);
+            if (headHit) {
+                entries.push({ kind: 'heading', text: headHit.heading });
+                if (headHit.rest && !isEmptyPlaceholderText(headHit.rest)) {
+                    const cleanedRest = headHit.rest.replace(/^(?:[-•*·]|☐|□|\[\s?\]|\d+[.、)])\s*/, '').trim();
+                    if (cleanedRest && !isEmptyPlaceholderText(cleanedRest)) {
+                        entries.push({ kind: 'item', text: cleanedRest });
+                    }
+                }
+                return;
+            }
+
+            const cleaned = line.replace(/^(?:[-•*·]|☐|□|\[\s?\]|\d+[.、)])\s*/, '').trim();
+            const finalText = cleaned || line;
+            if (!finalText || isEmptyPlaceholderText(finalText)) return;
+            entries.push({ kind: 'item', text: finalText });
+        });
+
+        // 清理空标题（如果某个标题下面紧跟另一个标题或已到末尾且没有实际待办项，则不显示）
+        const pruned = [];
+        for (let i = 0; i < entries.length; i++) {
+            const cur = entries[i];
+            if (cur.kind === 'heading') {
+                const next = entries[i + 1];
+                if (!next || next.kind === 'heading') continue;
+            }
+            pruned.push(Object.assign({}, cur, { idx: pruned.length }));
+        }
+        return pruned;
     };
 
     const extractSchedulesFromFloors = (floorTexts) => {
@@ -2047,15 +2149,20 @@
 
             const todoCheckedMap = loadChatJsonMap(TODO_STORAGE_PREFIX);
             const todos = Array.isArray(activeRecord.todos) ? activeRecord.todos : [];
+            const actionableTodos = todos.filter(t => t.kind !== 'heading');
+            const doneTodoCount = actionableTodos.filter(t => todoCheckedMap[`${activeRecord.key}::${t.text}`]).length;
             const todoSectionTitle = activeRole === 'faculty' ? 'PENDING TASKS · 待处理教务' : 'TO-DO & NOTES · 提醒事项';
-            const todoHtml = todos.length > 0 ? `
+            const todoHtml = actionableTodos.length > 0 ? `
                 <div class="cp-section-head" style="margin-top:2px;">
                     <span class="cp-section-title"><i class="fas fa-list-check"></i>${todoSectionTitle}</span>
-                    <span class="cp-section-hint">${todos.filter(t => todoCheckedMap[`${activeRecord.key}::${t.text}`]).length}/${todos.length} 已完成</span>
+                    <span class="cp-section-hint">${doneTodoCount}/${actionableTodos.length} 已完成</span>
                 </div>
                 <div class="cp-todo-card">
                     <div class="cp-todo-list">
                         ${todos.map((td, idx) => {
+                            if (td.kind === 'heading') {
+                                return `<div class="cp-todo-subheading">${cpEscapeHtml(td.text)}</div>`;
+                            }
                             const tdKey = `${activeRecord.key}::${td.text}`;
                             const isDone = Boolean(todoCheckedMap[tdKey]);
                             return `
@@ -2140,14 +2247,6 @@
                     }).join('')}
                 </div>
             ` : '';
-
-            const mastheadHtml = `
-                <div class="cp-tribune-masthead">
-                    <div class="cp-tribune-eyebrow">West Coast Memorial High School</div>
-                    <div class="cp-tribune-title">The Sharks Tribune</div>
-                    <div class="cp-tribune-sub">Official Bulletin &amp; Underground Chronicle</div>
-                </div>
-            `;
 
             const segHtml = `
                 <div class="cp-segment">
@@ -2244,7 +2343,7 @@
             }
 
             return {
-                html: `${issueStripHtml}${mastheadHtml}${segHtml}${feedHtml}`,
+                html: `${issueStripHtml}${segHtml}${feedHtml}`,
                 activeIssue
             };
         };
@@ -2610,7 +2709,7 @@
                         el.addEventListener('click', () => {
                             const idx = parseInt(el.getAttribute('data-cp-todo-toggle'), 10);
                             const td = activeRecord.todos[idx];
-                            if (!td) return;
+                            if (!td || td.kind === 'heading') return;
                             const map = loadChatJsonMap(TODO_STORAGE_PREFIX);
                             const tdKey = `${activeRecord.key}::${td.text}`;
                             if (map[tdKey]) delete map[tdKey];
@@ -2625,7 +2724,7 @@
                             e.stopPropagation();
                             const idx = parseInt(btn.getAttribute('data-cp-todo-send'), 10);
                             const td = activeRecord.todos[idx];
-                            if (!td) return;
+                            if (!td || td.kind === 'heading') return;
                             const text = buildActionText(activeRecord.role, '', td.text);
                             fillCampusTextToHostInput(text, `📋 已填入待办：${td.text}`);
                         });
