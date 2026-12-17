@@ -1,10 +1,10 @@
 // ============================================================================
 // iOS 全景智能终端系统 — 独立应用模块：Campus 校园门户 App
 // 仓库路径：https://github.com/Seven2475/Seven-scripts/blob/main/iphone/apps/campus.js
-// 模块结构：
-//   - Tab 1: 日程 (Schedule) — 自动兼容学生版 (<日程面板>) 与教职工版 (<日程日期>) 双格式
-//   - Tab 2: 校报 (News)     — 预留扩展位（后续直接接入）
-//   - Tab 3: 匿名榜 (Ranking)— 预留扩展位（后续直接接入）
+// 三大完整功能模块：
+//   - Tab 1: 日程 (Schedule) — 自动兼容学生版 (<日程面板>) 与教职工版 (<日程日期>)
+//   - Tab 2: 校报 (News)     — 《The Sharks Tribune》(<wcmh_newspaper>) 官方/传闻/隐秘情报
+//   - Tab 3: 匿名榜 (Ranking)— SFW 心动榜 (<cute_poster>) + 地下八卦榜 (<gossip_poster>)
 // ============================================================================
 
 (function registerCampusPhoneApp(globalScope) {
@@ -14,7 +14,7 @@
 
     const STYLE_TEXT = `
         /* ====================================================================
-           Campus 校园 App 专属样式 (iOS 18 日历 / 提醒事项风格 + 身份色系自动适配)
+           Campus 校园 App 专属样式 (iOS 18 日历 / 校报 / 双风格匿名榜)
            ==================================================================== */
         .cp-container {
             --cp-bg: #f2f2f7;
@@ -33,7 +33,31 @@
             --cp-amber-soft: rgba(255, 149, 0, 0.14);
             --cp-green: #34c759;
             --cp-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-            --cp-tab-bg: rgba(249, 249, 251, 0.92);
+            --cp-tab-bg: rgba(249, 249, 251, 0.94);
+
+            /* 校报 The Sharks Tribune 配色 */
+            --cp-news-bg: #ffffff;
+            --cp-news-accent: #2563eb;
+            --cp-news-accent-soft: rgba(37, 99, 235, 0.1);
+            --cp-news-masthead-bg: linear-gradient(150deg, #0f1f35 0%, #162e4d 100%);
+            --cp-news-secret-accent: #2563eb;
+
+            /* SFW 心动榜配色 */
+            --cp-cute-bg: #fff9fb;
+            --cp-cute-card: #ffffff;
+            --cp-cute-accent: #ec5d84;
+            --cp-cute-soft: rgba(236, 93, 132, 0.12);
+            --cp-cute-border: rgba(236, 93, 132, 0.26);
+            --cp-cute-marker: linear-gradient(transparent 58%, rgba(255, 166, 193, 0.52) 58%);
+
+            /* 地下八卦榜配色 */
+            --cp-ug-banner: linear-gradient(135deg, #db2777 0%, #7e22ce 100%);
+            --cp-ug-accent: #e11d74;
+            --cp-ug-neon: #ff2e97;
+            --cp-ug-paper: #fffdf8;
+            --cp-ug-paper-line: rgba(15, 23, 42, 0.06);
+            --cp-ug-comment-bg: #ffe0ec;
+            --cp-ug-comment-text: #880e3b;
 
             display: flex;
             flex-direction: column;
@@ -68,7 +92,28 @@
             --cp-amber-soft: rgba(255, 159, 10, 0.18);
             --cp-green: #30d158;
             --cp-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
-            --cp-tab-bg: rgba(22, 22, 24, 0.92);
+            --cp-tab-bg: rgba(22, 22, 24, 0.94);
+
+            --cp-news-bg: #0f1f35;
+            --cp-news-accent: #4da8da;
+            --cp-news-accent-soft: rgba(77, 168, 218, 0.16);
+            --cp-news-masthead-bg: linear-gradient(150deg, #091424 0%, #122640 100%);
+            --cp-news-secret-accent: #60a5fa;
+
+            --cp-cute-bg: #231929;
+            --cp-cute-card: #2d2136;
+            --cp-cute-accent: #ffa6c9;
+            --cp-cute-soft: rgba(255, 166, 201, 0.15);
+            --cp-cute-border: rgba(255, 166, 201, 0.28);
+            --cp-cute-marker: linear-gradient(transparent 58%, rgba(219, 112, 160, 0.45) 58%);
+
+            --cp-ug-banner: linear-gradient(135deg, #3b0764 0%, #9d174d 100%);
+            --cp-ug-accent: #ff4fa3;
+            --cp-ug-neon: #ff4fa3;
+            --cp-ug-paper: #1a1820;
+            --cp-ug-paper-line: rgba(255, 255, 255, 0.06);
+            --cp-ug-comment-bg: rgba(219, 39, 119, 0.22);
+            --cp-ug-comment-text: #ffc2dc;
         }
         .phone-shell.theme-dark .cp-container.role-faculty {
             --cp-accent: #fb7185;
@@ -176,7 +221,64 @@
             border-radius: 4px;
         }
 
-        /* 历史日期切换条 */
+        /* 通用分段控件 (iOS Segmented Control) */
+        .cp-segment {
+            display: flex;
+            background: var(--cp-surface-soft);
+            border-radius: 12px;
+            padding: 3px;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+        .cp-seg-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--cp-sub);
+            font-size: 12px;
+            font-weight: 750;
+            padding: 7px 8px;
+            border-radius: 9px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.18s ease;
+        }
+        .cp-seg-btn.active {
+            background: var(--cp-surface);
+            color: var(--cp-text);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        }
+        .cp-seg-count {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background: var(--cp-surface-soft);
+            color: var(--cp-sub);
+        }
+        .cp-seg-btn.active .cp-seg-count {
+            background: var(--cp-accent-soft);
+            color: var(--cp-accent);
+        }
+        .cp-seg-btn.is-cute.active {
+            color: var(--cp-cute-accent);
+        }
+        .cp-seg-btn.is-cute.active .cp-seg-count {
+            background: var(--cp-cute-soft);
+            color: var(--cp-cute-accent);
+        }
+        .cp-seg-btn.is-ug.active {
+            color: var(--cp-ug-accent);
+        }
+        .cp-seg-btn.is-ug.active .cp-seg-count {
+            background: rgba(225, 29, 116, 0.14);
+            color: var(--cp-ug-accent);
+        }
+
+        /* 历史期数 / 日期切换条 */
         .cp-date-strip {
             display: flex;
             gap: 6px;
@@ -199,7 +301,13 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
+            max-width: 170px;
             transition: all 0.16s ease;
+        }
+        .cp-date-pill > span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .cp-date-pill.active {
             background: var(--cp-accent);
@@ -207,14 +315,27 @@
             color: #ffffff;
             box-shadow: 0 3px 10px var(--cp-accent-soft);
         }
+        .cp-date-pill.is-cute.active {
+            background: var(--cp-cute-accent);
+            border-color: var(--cp-cute-accent);
+            color: #ffffff;
+        }
+        .cp-date-pill.is-ug.active {
+            background: var(--cp-ug-accent);
+            border-color: var(--cp-ug-accent);
+            color: #ffffff;
+        }
         .cp-date-pill-tag {
             font-size: 9px;
             padding: 1px 4px;
             border-radius: 4px;
             background: rgba(255, 255, 255, 0.22);
+            flex-shrink: 0;
         }
 
-        /* 顶部日程概览大卡 */
+        /* ================================================================
+           TAB 1：日程 (Schedule)
+           ================================================================ */
         .cp-hero-card {
             background: var(--cp-surface);
             border: 1px solid var(--cp-border);
@@ -310,7 +431,6 @@
             border-radius: 50%;
         }
 
-        /* 区块标题 */
         .cp-section-head {
             display: flex;
             align-items: center;
@@ -332,7 +452,6 @@
             color: var(--cp-muted);
         }
 
-        /* 已完成日程折叠条 */
         .cp-past-toggle {
             width: 100%;
             border: 1px dashed var(--cp-border);
@@ -350,7 +469,6 @@
         }
         .cp-past-toggle:active { opacity: 0.75; }
 
-        /* iOS 红色当前时间分割线 */
         .cp-now-divider {
             display: flex;
             align-items: center;
@@ -379,7 +497,6 @@
             font-variant-numeric: tabular-nums;
         }
 
-        /* 时间轴日程卡片 */
         .cp-timeline {
             display: flex;
             flex-direction: column;
@@ -397,16 +514,12 @@
             position: relative;
             transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         }
-        .cp-event-card.is-clickable {
-            cursor: pointer;
-        }
+        .cp-event-card.is-clickable { cursor: pointer; }
         .cp-event-card.is-clickable:hover {
             border-color: var(--cp-accent-border);
             transform: translateY(-1px);
         }
-        .cp-event-card.is-clickable:active {
-            transform: scale(0.985);
-        }
+        .cp-event-card.is-clickable:active { transform: scale(0.985); }
         .cp-event-bar {
             width: 3.5px;
             border-radius: 4px;
@@ -446,10 +559,7 @@
             border-radius: 999px;
             white-space: nowrap;
         }
-        .cp-mini-badge.live {
-            background: var(--cp-red);
-            color: #ffffff;
-        }
+        .cp-mini-badge.live { background: var(--cp-red); color: #ffffff; }
         .cp-mini-badge.exam {
             background: var(--cp-red-soft);
             color: var(--cp-red);
@@ -494,46 +604,31 @@
             flex-shrink: 0;
             padding-left: 2px;
         }
-
-        /* 状态样式：进行中 / 已结束 / 考试 */
         .cp-event-card.state-current {
             background: linear-gradient(135deg, var(--cp-accent-soft) 0%, var(--cp-surface) 72%);
             border-color: var(--cp-accent-border);
             box-shadow: 0 4px 14px var(--cp-accent-soft);
         }
-        .cp-event-card.state-current .cp-event-bar {
-            background: var(--cp-red);
-        }
-        .cp-event-card.state-current .cp-event-time {
-            color: var(--cp-red);
-        }
+        .cp-event-card.state-current .cp-event-bar { background: var(--cp-red); }
+        .cp-event-card.state-current .cp-event-time { color: var(--cp-red); }
         .cp-event-card.is-exam {
             border-color: rgba(255, 59, 48, 0.35);
             background: linear-gradient(135deg, var(--cp-red-soft) 0%, var(--cp-surface) 75%);
         }
-        .cp-event-card.is-exam .cp-event-bar {
-            background: var(--cp-red);
-        }
-        .cp-event-card.is-exam .cp-event-title {
-            color: var(--cp-red);
-        }
+        .cp-event-card.is-exam .cp-event-bar { background: var(--cp-red); }
+        .cp-event-card.is-exam .cp-event-title { color: var(--cp-red); }
         .cp-event-card.state-past {
             opacity: 0.56;
             box-shadow: none;
             pointer-events: none;
         }
-        .cp-event-card.state-past .cp-event-bar {
-            background: var(--cp-muted);
-        }
-        .cp-event-card.state-past .cp-event-time {
-            color: var(--cp-muted);
-        }
+        .cp-event-card.state-past .cp-event-bar { background: var(--cp-muted); }
+        .cp-event-card.state-past .cp-event-time { color: var(--cp-muted); }
         .cp-event-card.state-past .cp-event-title {
             text-decoration: line-through;
             color: var(--cp-sub);
         }
 
-        /* 全天横幅（周末 / 假期 / 自由日程） */
         .cp-weekend-card {
             background: linear-gradient(135deg, var(--cp-accent-soft) 0%, var(--cp-surface) 100%);
             border: 1.5px solid var(--cp-accent-border);
@@ -569,7 +664,6 @@
             margin-top: 2px;
         }
 
-        /* 底部 iOS 提醒事项风格 To-Do 卡片 */
         .cp-todo-card {
             background: var(--cp-surface);
             border: 1px solid var(--cp-border);
@@ -580,10 +674,7 @@
             flex-direction: column;
             gap: 6px;
         }
-        .cp-todo-list {
-            display: flex;
-            flex-direction: column;
-        }
+        .cp-todo-list { display: flex; flex-direction: column; }
         .cp-todo-row {
             display: flex;
             align-items: flex-start;
@@ -639,20 +730,464 @@
             font-size: 10.5px;
             cursor: pointer;
             flex-shrink: 0;
-            transition: color 0.15s ease, background 0.15s ease;
         }
         .cp-todo-send-btn:hover {
             background: var(--cp-accent-soft);
             color: var(--cp-accent);
         }
 
-        /* 空状态 & 预留 Tab 卡片 */
+        /* ================================================================
+           TAB 2：校报 (The Sharks Tribune)
+           ================================================================ */
+        .cp-tribune-masthead {
+            background: var(--cp-news-masthead-bg);
+            color: #f8fafc;
+            border-radius: 16px;
+            padding: 16px 14px 14px;
+            text-align: center;
+            position: relative;
+            box-shadow: var(--cp-shadow);
+            border: 1px solid rgba(77, 168, 218, 0.25);
+        }
+        .cp-tribune-masthead::after {
+            content: '';
+            display: block;
+            width: 56px;
+            height: 2px;
+            background: #4da8da;
+            opacity: 0.7;
+            margin: 9px auto 0;
+            border-radius: 2px;
+        }
+        .cp-tribune-eyebrow {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 2.2px;
+            text-transform: uppercase;
+            color: #7dd3fc;
+            margin-bottom: 4px;
+        }
+        .cp-tribune-title {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: -0.3px;
+            line-height: 1.15;
+            color: #ffffff;
+        }
+        .cp-tribune-sub {
+            font-family: Georgia, serif;
+            font-style: italic;
+            font-size: 11px;
+            color: rgba(226, 232, 240, 0.78);
+            margin-top: 4px;
+        }
+
+        /* 官方版文章卡片 */
+        .cp-news-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .cp-news-article {
+            background: var(--cp-news-bg);
+            border: 1px solid var(--cp-border);
+            border-radius: 15px;
+            padding: 14px 15px;
+            box-shadow: var(--cp-shadow);
+        }
+        .cp-news-article.is-lead {
+            border-top: 3px solid var(--cp-news-accent);
+        }
+        .cp-news-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .cp-news-tag {
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            color: var(--cp-news-accent);
+            background: var(--cp-news-accent-soft);
+            padding: 2.5px 8px;
+            border-radius: 6px;
+        }
+        .cp-news-date {
+            font-size: 10.5px;
+            color: var(--cp-muted);
+            font-variant-numeric: tabular-nums;
+        }
+        .cp-news-headline {
+            font-size: 15.5px;
+            font-weight: 850;
+            line-height: 1.38;
+            color: var(--cp-text);
+            margin: 0 0 8px 0;
+            word-break: break-word;
+        }
+        .cp-news-article.is-lead .cp-news-headline {
+            font-size: 17px;
+        }
+        .cp-news-body {
+            font-size: 12.5px;
+            line-height: 1.72;
+            color: var(--cp-sub);
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* 校报八卦卡片 */
+        .cp-gossip-card {
+            background: var(--cp-news-bg);
+            border: 1px solid var(--cp-border);
+            border-radius: 16px;
+            padding: 14px 15px;
+            box-shadow: var(--cp-shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cp-gossip-tag {
+            align-self: flex-start;
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--cp-news-accent);
+            background: var(--cp-news-accent-soft);
+            padding: 3px 9px;
+            border-radius: 999px;
+            letter-spacing: 0.5px;
+        }
+        .cp-gossip-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            line-height: 1.4;
+            color: var(--cp-text);
+            margin: 0;
+        }
+        .cp-gossip-text {
+            font-size: 12.5px;
+            line-height: 1.68;
+            color: var(--cp-sub);
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .cp-gossip-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 9px;
+            border-top: 1px dashed var(--cp-border);
+        }
+        .cp-gossip-author {
+            font-size: 11px;
+            font-style: italic;
+            color: var(--cp-muted);
+        }
+        .cp-vote-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .cp-vote-btn {
+            border: none;
+            background: var(--cp-surface-soft);
+            color: var(--cp-sub);
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .cp-vote-btn:active { transform: scale(0.93); }
+        .cp-vote-btn.active.up {
+            background: var(--cp-news-accent-soft);
+            color: var(--cp-news-accent);
+        }
+        .cp-vote-btn.active.down {
+            background: var(--cp-red-soft);
+            color: var(--cp-red);
+        }
+
+        /* 隐秘情报区 (Classified Intel) */
+        .cp-secret-zone {
+            margin-top: 4px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--cp-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .cp-secret-trigger {
+            border: 1px solid var(--cp-border);
+            background: var(--cp-surface);
+            color: var(--cp-sub);
+            border-radius: 999px;
+            padding: 8px 18px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.18s ease;
+        }
+        .cp-secret-trigger.revealed {
+            border-color: var(--cp-news-secret-accent);
+            color: var(--cp-news-secret-accent);
+            background: var(--cp-news-accent-soft);
+        }
+        .cp-secret-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cp-secret-entry {
+            background: var(--cp-news-bg);
+            border: 1px solid var(--cp-border);
+            border-left: 3.5px solid var(--cp-news-secret-accent);
+            border-radius: 12px;
+            padding: 12px 13px;
+            box-shadow: var(--cp-shadow);
+        }
+        .cp-secret-target {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--cp-news-secret-accent);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .cp-secret-text {
+            font-size: 12.5px;
+            line-height: 1.65;
+            color: var(--cp-text);
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-height: 18px;
+        }
+        .cp-caret {
+            display: inline-block;
+            color: var(--cp-news-secret-accent);
+            font-weight: 900;
+            margin-left: 2px;
+            animation: cpBlink 0.9s step-end infinite;
+        }
+        @keyframes cpBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* ================================================================
+           TAB 3：匿名榜 — SFW 心动榜 & 地下八卦榜
+           ================================================================ */
+        /* SFW 心动榜卡片 */
+        .cp-cute-sheet {
+            background: var(--cp-cute-bg);
+            border: 1.5px solid var(--cp-cute-border);
+            border-radius: 18px;
+            padding: 16px 14px;
+            box-shadow: var(--cp-shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+        }
+        .cp-cute-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            align-self: center;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--cp-cute-accent);
+            background: var(--cp-cute-soft);
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+        .cp-cute-title {
+            text-align: center;
+            font-size: 16.5px;
+            font-weight: 900;
+            line-height: 1.4;
+            color: var(--cp-text);
+        }
+        .cp-cute-title span {
+            background: var(--cp-cute-marker);
+            padding: 0 6px;
+            border-radius: 4px;
+            box-decoration-break: clone;
+            -webkit-box-decoration-break: clone;
+        }
+        .cp-cute-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cp-cute-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            background: var(--cp-cute-card);
+            border: 1px dashed var(--cp-cute-border);
+            border-radius: 13px;
+            padding: 10px 12px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: var(--cp-text);
+            word-break: break-word;
+        }
+        .cp-cute-emoji {
+            font-size: 16px;
+            line-height: 1.3;
+            flex-shrink: 0;
+        }
+        .cp-cute-name {
+            font-weight: 850;
+            color: var(--cp-cute-accent);
+            margin-right: 5px;
+        }
+        .cp-cute-extra {
+            background: var(--cp-cute-soft);
+            border: 1.5px dashed var(--cp-cute-border);
+            border-radius: 14px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cp-cute-extra-title {
+            text-align: center;
+            font-size: 13px;
+            font-weight: 850;
+            color: var(--cp-cute-accent);
+        }
+        .cp-cute-comment {
+            background: var(--cp-cute-card);
+            border-left: 3.5px solid var(--cp-cute-accent);
+            border-radius: 4px 13px 13px 13px;
+            padding: 11px 13px;
+            font-size: 12.5px;
+            line-height: 1.65;
+            font-style: italic;
+            color: var(--cp-text);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* 地下八卦榜卡片 */
+        .cp-ug-sheet {
+            border-radius: 18px;
+            overflow: hidden;
+            border: 1px solid rgba(236, 72, 153, 0.35);
+            box-shadow: var(--cp-shadow);
+            background: var(--cp-ug-banner);
+            padding: 14px 13px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+        }
+        .cp-ug-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+        }
+        .cp-ug-live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.42);
+            padding: 3px 9px;
+            border-radius: 999px;
+            color: #ffd1e8;
+        }
+        .cp-ug-title-wrap {
+            text-align: center;
+        }
+        .cp-ug-title {
+            display: inline-block;
+            background: #0b0b0f;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 900;
+            line-height: 1.4;
+            padding: 7px 12px;
+            border-radius: 8px;
+            letter-spacing: 0.5px;
+            text-shadow: 1.5px 1.5px 0 #ff1493, -1px -1px 0 #22d3ee;
+            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+            word-break: break-word;
+        }
+        .cp-ug-paper {
+            background: var(--cp-ug-paper);
+            background-image: repeating-linear-gradient(transparent, transparent 25px, var(--cp-ug-paper-line) 26px);
+            color: var(--cp-text);
+            border-radius: 12px;
+            padding: 14px 13px;
+            font-size: 12.5px;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            word-break: break-word;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+        }
+        .cp-ug-comment {
+            background: var(--cp-ug-comment-bg);
+            color: var(--cp-ug-comment-text);
+            border-radius: 12px;
+            padding: 12px 13px 16px;
+            font-size: 12.5px;
+            line-height: 1.65;
+            font-style: italic;
+            font-weight: 600;
+            position: relative;
+            box-shadow: -3px 3px 0 rgba(255, 46, 151, 0.45);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .cp-ug-comment::after {
+            content: 'XOXO';
+            position: absolute;
+            right: 10px;
+            bottom: 4px;
+            font-size: 13px;
+            font-style: normal;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: var(--cp-ug-neon);
+            opacity: 0.9;
+        }
+
+        /* 空状态卡片 */
         .cp-empty-card {
             margin: auto 0;
             background: var(--cp-surface);
             border: 1px solid var(--cp-border);
             border-radius: 18px;
-            padding: 26px 18px;
+            padding: 24px 18px;
             text-align: center;
             display: flex;
             flex-direction: column;
@@ -661,15 +1196,15 @@
             box-shadow: var(--cp-shadow);
         }
         .cp-empty-icon {
-            width: 52px;
-            height: 52px;
-            border-radius: 16px;
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
             background: var(--cp-accent-soft);
             color: var(--cp-accent);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 22px;
+            font-size: 21px;
         }
         .cp-empty-title {
             font-size: 15px;
@@ -680,7 +1215,7 @@
             font-size: 12px;
             line-height: 1.6;
             color: var(--cp-sub);
-            max-width: 260px;
+            max-width: 265px;
         }
         .cp-empty-btn {
             margin-top: 4px;
@@ -719,16 +1254,35 @@
             gap: 3px;
             padding: 4px 2px;
             cursor: pointer;
+            position: relative;
             transition: color 0.15s ease, transform 0.12s ease;
         }
         .cp-tab-btn:active { transform: scale(0.93); }
         .cp-tab-btn i { font-size: 16px; }
         .cp-tab-btn span { font-size: 10px; font-weight: 700; }
-        .cp-tab-btn.active {
-            color: var(--cp-accent);
+        .cp-tab-btn.active { color: var(--cp-accent); }
+        .cp-tab-dot {
+            position: absolute;
+            top: 2px;
+            right: calc(50% - 17px);
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3.5px;
+            border-radius: 999px;
+            background: var(--cp-accent);
+            color: #ffffff;
+            font-size: 9px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
         }
     `;
 
+    // =========================================================================
+    // 通用文本处理工具
+    // =========================================================================
     const cpEscapeHtml = (str) => {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -737,6 +1291,25 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    };
+
+    const cpNormalizeTextBlock = (raw) => {
+        return String(raw == null ? '' : raw)
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&amp;/g, '&')
+            .trim();
+    };
+
+    const cpStableHash = (str) => {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
     };
 
     const cpParseMinutes = (str) => {
@@ -754,10 +1327,12 @@
             .filter(Boolean);
     };
 
-    // 解析学生版时间轴：开始时间-结束时间|内容|叠加日程  或  周末|说明文字|叠加日程
+    // =========================================================================
+    // 1. 日程数据解析器（学生版 <日程面板> + 教职工版 <日程日期>）
+    // =========================================================================
     const parseStudentTimeline = (rawText, nowStr) => {
         const nowMin = cpParseMinutes(nowStr);
-        const lines = String(rawText || '')
+        const lines = cpNormalizeTextBlock(rawText)
             .split(/\r?\n/)
             .map(s => s.trim())
             .filter(Boolean);
@@ -809,10 +1384,9 @@
         return items;
     };
 
-    // 解析教职工版时间轴：[状态|时间段|日程名称|备注]（同时兼容无方括号与周末行）
     const parseFacultyTimeline = (rawText, nowStr) => {
         const nowMin = cpParseMinutes(nowStr);
-        const lines = String(rawText || '')
+        const lines = cpNormalizeTextBlock(rawText)
             .split(/\r?\n/)
             .map(s => s.trim())
             .filter(Boolean);
@@ -846,7 +1420,6 @@
                 title = parts[2] || '';
                 note = parts.slice(3).join('|').trim();
             } else {
-                // 兼容未写状态前缀的教职工行
                 time = first;
                 title = parts[1] || '';
                 note = parts.slice(2).join('|').trim();
@@ -865,17 +1438,13 @@
             const isExam = title.indexOf('【考试】') !== -1 || title.indexOf('监考') !== -1;
             const cleanTitle = title.replace(/【考试】/g, '').trim();
 
-            const overlays = note
-                ? [{ text: note, alert: state === 'current' }]
-                : [];
-
             items.push({
                 kind: 'event',
                 time,
                 title: cleanTitle || title || '教务安排',
                 state,
                 isExam,
-                overlays
+                overlays: note ? [{ text: note, alert: state === 'current' }] : []
             });
         });
 
@@ -883,21 +1452,17 @@
     };
 
     const parseTodoLines = (rawNotes) => {
-        return String(rawNotes || '')
+        return cpNormalizeTextBlock(rawNotes)
             .split(/\r?\n/)
             .map(s => s.trim())
             .filter(Boolean)
             .map((line, idx) => {
                 const cleaned = line.replace(/^(?:[-•*·]|☐|□|\[\s?\]|\d+[.、)])\s*/, '').trim();
-                return {
-                    idx,
-                    text: cleaned || line
-                };
+                return { idx, text: cleaned || line };
             })
             .filter(item => item.text && !/^(?:无|暂无|none|n\/a)$/i.test(item.text));
     };
 
-    // 从全部聊天楼层文本中提取所有学生版与教职工版日程（同身份同日期以最新楼层为准）
     const extractSchedulesFromFloors = (floorTexts) => {
         const list = Array.isArray(floorTexts) ? floorTexts : [];
         const studentRe = /<日程面板>[\s\S]*?<日期>([\s\S]*?)<\/日期>[\s\S]*?<阶段>([\s\S]*?)<\/阶段>[\s\S]*?<时间>([\s\S]*?)<\/时间>[\s\S]*?<时间轴>([\s\S]*?)<\/时间轴>[\s\S]*?<底栏>([\s\S]*?)<\/底栏>[\s\S]*?<\/日程面板>/g;
@@ -913,7 +1478,6 @@
             if (!byKey[key]) {
                 orderedKeys.push(key);
             } else {
-                // 保持按最新更新顺序排在后面（便于默认定位最新一天）
                 const oldIdx = orderedKeys.indexOf(key);
                 if (oldIdx >= 0) orderedKeys.splice(oldIdx, 1);
                 orderedKeys.push(key);
@@ -924,8 +1488,6 @@
         list.forEach((rawFloor, floorIdx) => {
             const text = String(rawFloor || '');
             if (!text) return;
-
-            // 在同一楼层内按出现位置收集，确保多个块按真实先后顺序更新
             const hits = [];
 
             let m;
@@ -946,7 +1508,7 @@
                         nowTime,
                         items: parseStudentTimeline(rawTimeline, nowTime),
                         todos: parseTodoLines(rawNotes),
-                        rawNotes
+                        rawNotes: cpNormalizeTextBlock(rawNotes)
                     }
                 });
             }
@@ -968,7 +1530,7 @@
                         nowTime,
                         items: parseFacultyTimeline(rawTimeline, nowTime),
                         todos: parseTodoLines(rawNotes),
-                        rawNotes
+                        rawNotes: cpNormalizeTextBlock(rawNotes)
                     }
                 });
             }
@@ -979,12 +1541,195 @@
         return orderedKeys.map(k => byKey[k]);
     };
 
+    // =========================================================================
+    // 2. 校报解析器 (<wcmh_newspaper>) — Official / Gossip / Secret
+    // =========================================================================
+    const extractNewsSection = (text, name) => {
+        const re = new RegExp(`\\[${name}\\]([\\s\\S]*?)(?=\\[Official\\]|\\[Gossip\\]|\\[Secret\\]|$)`, 'i');
+        const m = String(text || '').match(re);
+        return m ? m[1].trim() : '';
+    };
+
+    const parseNewsEntries = (sectionText) => {
+        const lines = cpNormalizeTextBlock(sectionText).split(/\r?\n/);
+        const results = [];
+        lines.forEach((rawLine) => {
+            const line = rawLine.trim();
+            if (line.startsWith('[') && line.endsWith(']')) {
+                const parts = line.slice(1, -1).split('|').map(s => s.trim());
+                if (parts.length > 1) results.push(parts);
+            }
+        });
+        return results;
+    };
+
+    const extractNewspapersFromFloors = (floorTexts) => {
+        const list = Array.isArray(floorTexts) ? floorTexts : [];
+        const newsRe = /<wcmh_newspaper>\s*([\s\S]*?)(?:<\/wcmh_newspaper>|$)/gi;
+        const issues = [];
+        const seenFp = new Set();
+
+        list.forEach((rawFloor, floorIdx) => {
+            const text = String(rawFloor || '');
+            if (!text || text.toLowerCase().indexOf('<wcmh_newspaper>') === -1) return;
+            newsRe.lastIndex = 0;
+            let m;
+            while ((m = newsRe.exec(text)) !== null) {
+                const rawBody = (m[1] || '').trim();
+                if (!rawBody) continue;
+                const fp = cpStableHash(rawBody).toString(36);
+                if (seenFp.has(fp)) continue;
+                seenFp.add(fp);
+
+                const official = parseNewsEntries(extractNewsSection(rawBody, 'Official')).map(p => ({
+                    type: p[0] || 'Notice',
+                    title: p[1] || 'Untitled',
+                    body: p[2] || '',
+                    date: p[3] || ''
+                }));
+                const gossip = parseNewsEntries(extractNewsSection(rawBody, 'Gossip')).map((p, idx) => {
+                    const title = p[1] || 'Untitled';
+                    const body = p[2] || '';
+                    const seed = cpStableHash(`${fp}:${idx}:${title}`);
+                    return {
+                        id: `${fp}_g_${idx}`,
+                        tag: p[0] || 'Rumor',
+                        title,
+                        body,
+                        author: p[3] || 'Anonymous',
+                        baseUp: (seed % 45) + 6,
+                        baseDown: ((seed >>> 8) % 8)
+                    };
+                });
+                const secrets = parseNewsEntries(extractNewsSection(rawBody, 'Secret')).map(p => ({
+                    target: p[0] || 'Unknown',
+                    text: p.length > 2 ? p.slice(1).join(' | ') : (p[1] || '')
+                }));
+
+                if (official.length === 0 && gossip.length === 0 && secrets.length === 0) continue;
+
+                const issueDate = (official.find(a => a.date) && official.find(a => a.date).date) || `第 ${issues.length + 1} 期`;
+                issues.push({
+                    id: `news_${issues.length}_${fp}`,
+                    issueNo: issues.length + 1,
+                    label: issueDate,
+                    floorIdx,
+                    official,
+                    gossip,
+                    secrets
+                });
+            }
+        });
+
+        return issues;
+    };
+
+    // =========================================================================
+    // 3. 匿名榜单解析器（SFW 心动榜 <cute_poster> + 地下榜 <gossip_poster>）
+    // =========================================================================
+    const parseCuteListLines = (rawText) => {
+        const emojis = ['🌸', '🍓', '🎀', '✨', '🐾', '🍒', '🐰'];
+        return cpNormalizeTextBlock(rawText)
+            .split(/\r?\n/)
+            .map(l => l.trim())
+            .filter(Boolean)
+            .map((line, idx) => {
+                const splitMatch = line.match(/^([^:：\-—]+)[:：\-—]\s*(.+)$/);
+                return {
+                    emoji: emojis[idx % emojis.length],
+                    name: splitMatch ? splitMatch[1].trim() : '',
+                    reason: splitMatch ? splitMatch[2].trim() : line
+                };
+            });
+    };
+
+    const extractRankingsFromFloors = (floorTexts) => {
+        const list = Array.isArray(floorTexts) ? floorTexts : [];
+        const cuteRe = /<cute_poster>\s*<榜单标题>([\s\S]*?)<\/榜单标题>\s*<榜单内容>([\s\S]*?)<\/榜单内容>\s*(?:<附加环节>([\s\S]*?)<\/附加环节>\s*)?<结语点评>([\s\S]*?)<\/结语点评>\s*<\/cute_poster>/gi;
+        const gossipRe = /<gossip_poster>\s*<榜单标题>([\s\S]*?)<\/榜单标题>\s*<榜单内容>([\s\S]*?)<\/榜单内容>\s*<恶俗点评>([\s\S]*?)<\/恶俗点评>\s*<\/gossip_poster>/gi;
+
+        const sfwPosters = [];
+        const undergroundPosters = [];
+        const seenSfw = new Set();
+        const seenUg = new Set();
+        let latestKind = '';
+
+        list.forEach((rawFloor, floorIdx) => {
+            const text = String(rawFloor || '');
+            if (!text) return;
+
+            const hits = [];
+            let m;
+
+            cuteRe.lastIndex = 0;
+            while ((m = cuteRe.exec(text)) !== null) {
+                hits.push({
+                    kind: 'sfw',
+                    pos: m.index,
+                    title: cpNormalizeTextBlock(m[1]),
+                    contentRaw: cpNormalizeTextBlock(m[2]),
+                    extraRaw: cpNormalizeTextBlock(m[3] || ''),
+                    comment: cpNormalizeTextBlock(m[4])
+                });
+            }
+
+            gossipRe.lastIndex = 0;
+            while ((m = gossipRe.exec(text)) !== null) {
+                hits.push({
+                    kind: 'underground',
+                    pos: m.index,
+                    title: cpNormalizeTextBlock(m[1]),
+                    content: cpNormalizeTextBlock(m[2]),
+                    comment: cpNormalizeTextBlock(m[3])
+                });
+            }
+
+            hits.sort((a, b) => a.pos - b.pos).forEach(h => {
+                if (h.kind === 'sfw') {
+                    const fp = cpStableHash(`${h.title}|${h.contentRaw}|${h.comment}`).toString(36);
+                    if (seenSfw.has(fp)) return;
+                    seenSfw.add(fp);
+                    const extraItems = (h.extraRaw && h.extraRaw !== 'undefined' && h.extraRaw.length > 2)
+                        ? parseCuteListLines(h.extraRaw)
+                        : [];
+                    sfwPosters.push({
+                        id: `sfw_${sfwPosters.length}_${fp}`,
+                        indexNo: sfwPosters.length + 1,
+                        floorIdx,
+                        title: h.title || '校园匿名心动榜',
+                        items: parseCuteListLines(h.contentRaw),
+                        extraItems,
+                        comment: h.comment
+                    });
+                    latestKind = 'sfw';
+                } else {
+                    const fp = cpStableHash(`${h.title}|${h.content}|${h.comment}`).toString(36);
+                    if (seenUg.has(fp)) return;
+                    seenUg.add(fp);
+                    undergroundPosters.push({
+                        id: `ug_${undergroundPosters.length}_${fp}`,
+                        indexNo: undergroundPosters.length + 1,
+                        floorIdx,
+                        title: h.title || 'WCMH 地下匿名榜',
+                        content: h.content,
+                        comment: h.comment
+                    });
+                    latestKind = 'underground';
+                }
+            });
+        });
+
+        return { sfw: sfwPosters, underground: undergroundPosters, latestKind };
+    };
+
+    // =========================================================================
+    // Campus App 主工厂
+    // =========================================================================
     const createCampusApp = (ctx) => {
         const {
             hostWin,
             hostDoc,
             shadow,
-            localConfig,
             uiState,
             notifyIsland,
             renderCurrentApp,
@@ -1003,7 +1748,6 @@
                 ? globalScope.triggerSlash
                 : (hostWin && typeof hostWin.triggerSlash === 'function' ? hostWin.triggerSlash : undefined));
 
-        // 注入 Campus 专属样式到手机 Shadow DOM（自动去重）
         const styleId = 'st-phone-app-style-campus';
         if (shadow && !shadow.getElementById(styleId)) {
             const stEl = hostDoc.createElement('style');
@@ -1013,8 +1757,25 @@
         }
 
         const TODO_STORAGE_PREFIX = 'st_phone_campus_todo_v1::';
+        const VOTE_STORAGE_PREFIX = 'st_phone_campus_vote_v1::';
+
         let scheduleRecords = [];
+        let newspaperIssues = [];
+        let rankingData = { sfw: [], underground: [], latestKind: '' };
         let lastCampusInsertedText = '';
+
+        // 校报 & 匿名榜局部视图状态（独立在模块内部，无需改动主手机 uiState）
+        const localView = {
+            newsSubTab: 'official',      // 'official' | 'gossip'
+            newsSelectedId: '',
+            secretRevealedIds: {},       // { issueId: true }
+            secretTypedIds: {},          // { issueId: true } 已完成过打字机动画
+            rankingSubTab: '',           // ''(auto) | 'sfw' | 'underground'
+            sfwSelectedId: '',
+            ugSelectedId: ''
+        };
+
+        let activeTypingToken = 0;
 
         const getChatKeySafe = () => {
             try {
@@ -1023,9 +1784,9 @@
             return 'default_chat';
         };
 
-        const loadTodoCheckedMap = () => {
+        const loadChatJsonMap = (prefix) => {
             try {
-                const raw = localStorage.getItem(TODO_STORAGE_PREFIX + getChatKeySafe());
+                const raw = localStorage.getItem(prefix + getChatKeySafe());
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === 'object') return parsed;
@@ -1034,26 +1795,53 @@
             return {};
         };
 
-        const saveTodoCheckedMap = (map) => {
+        const saveChatJsonMap = (prefix, map) => {
             try {
-                localStorage.setItem(TODO_STORAGE_PREFIX + getChatKeySafe(), JSON.stringify(map || {}));
+                localStorage.setItem(prefix + getChatKeySafe(), JSON.stringify(map || {}));
             } catch (e) {}
         };
 
         const syncFromFloors = (floorTexts) => {
-            const prevLen = scheduleRecords.length;
-            const prevLatestKey = prevLen > 0 ? scheduleRecords[prevLen - 1].key : '';
+            // 1) 日程
+            const prevLatestSchKey = scheduleRecords.length > 0 ? scheduleRecords[scheduleRecords.length - 1].key : '';
             scheduleRecords = extractSchedulesFromFloors(floorTexts);
-            const nextLatestKey = scheduleRecords.length > 0 ? scheduleRecords[scheduleRecords.length - 1].key : '';
-            // 如果产生了更新的日程日期，自动跟随最新日期
-            if (nextLatestKey && nextLatestKey !== prevLatestKey) {
-                uiState.campusSelectedKey = nextLatestKey;
+            const nextLatestSchKey = scheduleRecords.length > 0 ? scheduleRecords[scheduleRecords.length - 1].key : '';
+            if (nextLatestSchKey && nextLatestSchKey !== prevLatestSchKey) {
+                uiState.campusSelectedKey = nextLatestSchKey;
             } else if (uiState.campusSelectedKey && !scheduleRecords.some(r => r.key === uiState.campusSelectedKey)) {
-                uiState.campusSelectedKey = nextLatestKey || '';
+                uiState.campusSelectedKey = nextLatestSchKey || '';
+            }
+
+            // 2) 校报
+            const prevLatestNewsId = newspaperIssues.length > 0 ? newspaperIssues[newspaperIssues.length - 1].id : '';
+            newspaperIssues = extractNewspapersFromFloors(floorTexts);
+            const nextLatestNewsId = newspaperIssues.length > 0 ? newspaperIssues[newspaperIssues.length - 1].id : '';
+            if (nextLatestNewsId && nextLatestNewsId !== prevLatestNewsId) {
+                localView.newsSelectedId = nextLatestNewsId;
+            } else if (localView.newsSelectedId && !newspaperIssues.some(n => n.id === localView.newsSelectedId)) {
+                localView.newsSelectedId = nextLatestNewsId || '';
+            }
+
+            // 3) 匿名榜单
+            const prevSfwId = rankingData.sfw.length > 0 ? rankingData.sfw[rankingData.sfw.length - 1].id : '';
+            const prevUgId = rankingData.underground.length > 0 ? rankingData.underground[rankingData.underground.length - 1].id : '';
+            rankingData = extractRankingsFromFloors(floorTexts);
+            const nextSfwId = rankingData.sfw.length > 0 ? rankingData.sfw[rankingData.sfw.length - 1].id : '';
+            const nextUgId = rankingData.underground.length > 0 ? rankingData.underground[rankingData.underground.length - 1].id : '';
+
+            if (nextSfwId && nextSfwId !== prevSfwId) {
+                localView.sfwSelectedId = nextSfwId;
+            } else if (localView.sfwSelectedId && !rankingData.sfw.some(p => p.id === localView.sfwSelectedId)) {
+                localView.sfwSelectedId = nextSfwId || '';
+            }
+
+            if (nextUgId && nextUgId !== prevUgId) {
+                localView.ugSelectedId = nextUgId;
+            } else if (localView.ugSelectedId && !rankingData.underground.some(p => p.id === localView.ugSelectedId)) {
+                localView.ugSelectedId = nextUgId || '';
             }
         };
 
-        // 初始化时立刻拉取一次主手机已同步的聊天楼层文本
         if (typeof getChatFloorTexts === 'function') {
             syncFromFloors(getChatFloorTexts());
         }
@@ -1100,6 +1888,9 @@
             return `${prefix}{{user}}去执行日程：${title}`;
         };
 
+        // ---------------------------------------------------------------------
+        // Tab 1 视图：日程
+        // ---------------------------------------------------------------------
         const renderScheduleTabHtml = (activeRecord, visibleRecords, activeRole) => {
             if (!activeRecord) {
                 return `
@@ -1125,9 +1916,8 @@
             const hasActiveOrFuture = currentEvents.length > 0 || futureEvents.length > 0 || weekendItems.length > 0;
             const showPast = Boolean(uiState.campusPastExpanded) || !hasActiveOrFuture;
 
-            // 历史日期胶囊条（超过 1 天时显示）
             const dateStripHtml = visibleRecords.length > 1 ? `
-                <div class="cp-date-strip" id="cp-date-strip">
+                <div class="cp-date-strip">
                     ${visibleRecords.map((rec, idx) => {
                         const isLatest = idx === visibleRecords.length - 1;
                         const isActive = rec.key === activeRecord.key;
@@ -1141,7 +1931,6 @@
                 </div>
             ` : '';
 
-            // 概览卡片
             const roleSubtitlePrefix = activeRole === 'faculty'
                 ? '<i class="fas fa-id-badge"></i>'
                 : '<i class="fas fa-graduation-cap"></i>';
@@ -1211,7 +2000,6 @@
                 `;
             };
 
-            // 组合时间轴 DOM（保持原顺序，同时把已结束项可折叠、在首个 current 前插入 iOS 红线）
             const pastToggleHtml = (pastEvents.length > 0 && hasActiveOrFuture) ? `
                 <button class="cp-past-toggle" id="cp-past-toggle-btn">
                     <span><i class="fas fa-check-double" style="margin-right:6px;"></i>已结束日程（${pastEvents.length} 项）</span>
@@ -1257,8 +2045,7 @@
                 timelineParts.push(renderEventCard(it, idx));
             });
 
-            // 底部 To-Do & Notes 区域（iOS 提醒事项风格可勾选清单）
-            const todoCheckedMap = loadTodoCheckedMap();
+            const todoCheckedMap = loadChatJsonMap(TODO_STORAGE_PREFIX);
             const todos = Array.isArray(activeRecord.todos) ? activeRecord.todos : [];
             const todoSectionTitle = activeRole === 'faculty' ? 'PENDING TASKS · 待处理教务' : 'TO-DO & NOTES · 提醒事项';
             const todoHtml = todos.length > 0 ? `
@@ -1311,35 +2098,352 @@
             `;
         };
 
-        const renderPlaceholderTabHtml = (tabKey) => {
-            if (tabKey === 'news') {
+        // ---------------------------------------------------------------------
+        // Tab 2 视图：校报 《The Sharks Tribune》
+        // ---------------------------------------------------------------------
+        const renderNewsTabHtml = () => {
+            if (newspaperIssues.length === 0) {
                 return `
                     <div class="cp-empty-card">
                         <div class="cp-empty-icon"><i class="fas fa-newspaper"></i></div>
-                        <div class="cp-empty-title">WCMH 校报 · 频道已预留</div>
+                        <div class="cp-empty-title">暂无《The Sharks Tribune》校报</div>
                         <div class="cp-empty-desc">
-                            这里将承载校园周报头条、社团动态与风云人物专访。发来你的校报原格式后，即可直接无缝接入本页。
+                            Campus 会自动抓取对话中的 <b>&lt;wcmh_newspaper&gt;</b> 校报内容，分为官方公告（Bulletin）、校园传闻（Gossip）与隐秘情报（Classified Intel）。
                         </div>
-                        <button class="cp-empty-btn" data-cp-jump-tab="schedule">返回今日日程</button>
+                        <button class="cp-empty-btn" id="cp-empty-resync-btn">
+                            <i class="fas fa-rotate" style="margin-right:5px;"></i>立即同步聊天记录
+                        </button>
                     </div>
                 `;
             }
-            return `
-                <div class="cp-empty-card">
-                    <div class="cp-empty-icon"><i class="fas fa-fire"></i></div>
-                    <div class="cp-empty-title">校园匿名榜 · 频道已预留</div>
-                    <div class="cp-empty-desc">
-                        这里将承载校园人气/风云匿名榜单、排名波动与吃瓜热议。发来你的榜单原格式后，即可直接无缝接入本页。
+
+            const activeIssue = newspaperIssues.find(n => n.id === localView.newsSelectedId)
+                || newspaperIssues[newspaperIssues.length - 1];
+            localView.newsSelectedId = activeIssue.id;
+
+            const subTab = localView.newsSubTab === 'gossip' ? 'gossip' : 'official';
+            const voteMap = loadChatJsonMap(VOTE_STORAGE_PREFIX);
+            const isSecretOpen = Boolean(localView.secretRevealedIds[activeIssue.id]);
+            const isSecretAlreadyTyped = Boolean(localView.secretTypedIds[activeIssue.id]);
+
+            const issueStripHtml = newspaperIssues.length > 1 ? `
+                <div class="cp-date-strip">
+                    ${newspaperIssues.map((iss, idx) => {
+                        const isLatest = idx === newspaperIssues.length - 1;
+                        const isActive = iss.id === activeIssue.id;
+                        return `
+                            <button class="cp-date-pill ${isActive ? 'active' : ''}" data-cp-news-id="${cpEscapeHtml(iss.id)}">
+                                <span>第${iss.issueNo}期 · ${cpEscapeHtml(iss.label)}</span>
+                                ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            ` : '';
+
+            const mastheadHtml = `
+                <div class="cp-tribune-masthead">
+                    <div class="cp-tribune-eyebrow">West Coast Memorial High School</div>
+                    <div class="cp-tribune-title">The Sharks Tribune</div>
+                    <div class="cp-tribune-sub">Official Bulletin &amp; Underground Chronicle</div>
+                </div>
+            `;
+
+            const segHtml = `
+                <div class="cp-segment">
+                    <button class="cp-seg-btn ${subTab === 'official' ? 'active' : ''}" data-cp-news-sub="official">
+                        <i class="fas fa-bullhorn"></i>
+                        <span>官方公告</span>
+                        <span class="cp-seg-count">${activeIssue.official.length}</span>
+                    </button>
+                    <button class="cp-seg-btn ${subTab === 'gossip' ? 'active' : ''}" data-cp-news-sub="gossip">
+                        <i class="fas fa-comment-dots"></i>
+                        <span>传闻八卦</span>
+                        <span class="cp-seg-count">${activeIssue.gossip.length + (activeIssue.secrets.length > 0 ? '+' : '')}</span>
+                    </button>
+                </div>
+            `;
+
+            let feedHtml = '';
+            if (subTab === 'official') {
+                if (activeIssue.official.length > 0) {
+                    feedHtml = `
+                        <div class="cp-news-list">
+                            ${activeIssue.official.map((art, idx) => `
+                                <div class="cp-news-article ${idx === 0 ? 'is-lead' : ''}">
+                                    <div class="cp-news-meta">
+                                        <span class="cp-news-tag">${cpEscapeHtml(art.type)}</span>
+                                        ${art.date ? `<span class="cp-news-date">${cpEscapeHtml(art.date)}</span>` : ''}
+                                    </div>
+                                    <h3 class="cp-news-headline">${cpEscapeHtml(art.title)}</h3>
+                                    <p class="cp-news-body">${cpEscapeHtml(art.body)}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                } else {
+                    feedHtml = `<div class="cp-todo-card" style="text-align:center;color:var(--cp-sub);font-size:12px;padding:24px 12px;">本期暂无官方公告</div>`;
+                }
+            } else {
+                const gossipListHtml = activeIssue.gossip.length > 0
+                    ? activeIssue.gossip.map((g) => {
+                        const userVote = voteMap[g.id] || '';
+                        const upNum = g.baseUp + (userVote === 'up' ? 1 : 0);
+                        const downNum = g.baseDown + (userVote === 'down' ? 1 : 0);
+                        return `
+                            <div class="cp-gossip-card">
+                                <span class="cp-gossip-tag">${cpEscapeHtml(g.tag)}</span>
+                                <h4 class="cp-gossip-title">${cpEscapeHtml(g.title)}</h4>
+                                <p class="cp-gossip-text">${cpEscapeHtml(g.body)}</p>
+                                <div class="cp-gossip-footer">
+                                    <span class="cp-gossip-author">— ${cpEscapeHtml(g.author)}</span>
+                                    <div class="cp-vote-group">
+                                        <button class="cp-vote-btn up ${userVote === 'up' ? 'active' : ''}" data-cp-vote-id="${cpEscapeHtml(g.id)}" data-cp-vote-dir="up">
+                                            <i class="fas fa-fire"></i>
+                                            <span>${upNum}</span>
+                                        </button>
+                                        <button class="cp-vote-btn down ${userVote === 'down' ? 'active' : ''}" data-cp-vote-id="${cpEscapeHtml(g.id)}" data-cp-vote-dir="down">
+                                            <i class="fas fa-thumbs-down"></i>
+                                            <span>${downNum}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<div class="cp-todo-card" style="text-align:center;color:var(--cp-sub);font-size:12px;padding:24px 12px;">本期暂无校园传闻</div>`;
+
+                const secretZoneHtml = activeIssue.secrets.length > 0 ? `
+                    <div class="cp-secret-zone">
+                        <button class="cp-secret-trigger ${isSecretOpen ? 'revealed' : ''}" id="cp-secret-toggle-btn">
+                            <i class="fas ${isSecretOpen ? 'fa-unlock' : 'fa-lock'}"></i>
+                            <span>${isSecretOpen ? 'Redact · 收起绝密' : `Classified Intel · 绝密情报 (${activeIssue.secrets.length})`}</span>
+                        </button>
+                        ${isSecretOpen ? `
+                            <div class="cp-secret-list" id="cp-secret-list">
+                                ${activeIssue.secrets.map((sec, idx) => `
+                                    <div class="cp-secret-entry">
+                                        <div class="cp-secret-target">
+                                            <i class="fas fa-triangle-exclamation"></i>
+                                            <span>TARGET: ${cpEscapeHtml(sec.target)}</span>
+                                        </div>
+                                        <p class="cp-secret-text" data-cp-secret-idx="${idx}">${isSecretAlreadyTyped ? cpEscapeHtml(sec.text) : ''}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
                     </div>
-                    <button class="cp-empty-btn" data-cp-jump-tab="schedule">返回今日日程</button>
+                ` : '';
+
+                feedHtml = `
+                    <div class="cp-news-list">
+                        ${gossipListHtml}
+                    </div>
+                    ${secretZoneHtml}
+                `;
+            }
+
+            return {
+                html: `${issueStripHtml}${mastheadHtml}${segHtml}${feedHtml}`,
+                activeIssue
+            };
+        };
+
+        // ---------------------------------------------------------------------
+        // Tab 3 视图：匿名榜（SFW 心动榜 + 地下八卦榜）
+        // ---------------------------------------------------------------------
+        const renderRankingTabHtml = () => {
+            const sfwList = rankingData.sfw || [];
+            const ugList = rankingData.underground || [];
+
+            if (sfwList.length === 0 && ugList.length === 0) {
+                return `
+                    <div class="cp-empty-card">
+                        <div class="cp-empty-icon"><i class="fas fa-fire"></i></div>
+                        <div class="cp-empty-title">暂无匿名榜单推送</div>
+                        <div class="cp-empty-desc">
+                            Campus 会自动收录全校<b>心动榜</b>（&lt;cute_poster&gt;）与<b>地下八卦榜</b>（&lt;gossip_poster&gt;），并完整保留历期榜单供随时翻看。
+                        </div>
+                        <button class="cp-empty-btn" id="cp-empty-resync-btn">
+                            <i class="fas fa-rotate" style="margin-right:5px;"></i>立即同步聊天记录
+                        </button>
+                    </div>
+                `;
+            }
+
+            // 自动选中有内容的默认分栏
+            let subTab = localView.rankingSubTab;
+            if (!subTab) {
+                subTab = rankingData.latestKind || (sfwList.length > 0 ? 'sfw' : 'underground');
+            }
+            if (subTab === 'sfw' && sfwList.length === 0 && ugList.length > 0) subTab = 'underground';
+            if (subTab === 'underground' && ugList.length === 0 && sfwList.length > 0) subTab = 'sfw';
+
+            const segHtml = `
+                <div class="cp-segment">
+                    <button class="cp-seg-btn is-cute ${subTab === 'sfw' ? 'active' : ''}" data-cp-rank-sub="sfw">
+                        <span>💌 心动榜</span>
+                        <span class="cp-seg-count">${sfwList.length}</span>
+                    </button>
+                    <button class="cp-seg-btn is-ug ${subTab === 'underground' ? 'active' : ''}" data-cp-rank-sub="underground">
+                        <span>💋 地下榜</span>
+                        <span class="cp-seg-count">${ugList.length}</span>
+                    </button>
+                </div>
+            `;
+
+            if (subTab === 'sfw') {
+                if (sfwList.length === 0) {
+                    return `
+                        ${segHtml}
+                        <div class="cp-empty-card">
+                            <div class="cp-empty-icon" style="background:var(--cp-cute-soft);color:var(--cp-cute-accent);">💌</div>
+                            <div class="cp-empty-title">暂未收到心动榜投递</div>
+                            <div class="cp-empty-desc">目前还没有 &lt;cute_poster&gt; 心动榜单记录，可以先切到右侧查看地下榜。</div>
+                        </div>
+                    `;
+                }
+
+                const poster = sfwList.find(p => p.id === localView.sfwSelectedId) || sfwList[sfwList.length - 1];
+                localView.sfwSelectedId = poster.id;
+
+                const stripHtml = sfwList.length > 1 ? `
+                    <div class="cp-date-strip">
+                        ${sfwList.map((p, idx) => {
+                            const isLatest = idx === sfwList.length - 1;
+                            const isActive = p.id === poster.id;
+                            return `
+                                <button class="cp-date-pill is-cute ${isActive ? 'active' : ''}" data-cp-sfw-id="${cpEscapeHtml(p.id)}">
+                                    <span>#${p.indexNo} ${cpEscapeHtml(p.title)}</span>
+                                    ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : '';
+
+                const renderCuteRows = (arr) => arr.map(it => `
+                    <div class="cp-cute-item">
+                        <span class="cp-cute-emoji">${it.emoji}</span>
+                        <div style="flex:1;min-width:0;">
+                            ${it.name ? `<span class="cp-cute-name">${cpEscapeHtml(it.name)}</span>` : ''}
+                            <span>${cpEscapeHtml(it.reason)}</span>
+                        </div>
+                    </div>
+                `).join('');
+
+                return `
+                    ${segHtml}
+                    ${stripHtml}
+                    <div class="cp-cute-sheet">
+                        <div class="cp-cute-eyebrow">💌 校园悄悄话投递 · 全校匿名心动榜</div>
+                        <div class="cp-cute-title"><span>${cpEscapeHtml(poster.title)}</span></div>
+                        <div class="cp-cute-list">
+                            ${renderCuteRows(poster.items)}
+                        </div>
+                        ${poster.extraItems.length > 0 ? `
+                            <div class="cp-cute-extra">
+                                <div class="cp-cute-extra-title">📌 ✨ 磕CP特别专区 ✨</div>
+                                <div class="cp-cute-list">
+                                    ${renderCuteRows(poster.extraItems)}
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${poster.comment ? `
+                            <div class="cp-cute-comment">${cpEscapeHtml(poster.comment)}</div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            // 地下榜 (Underground)
+            if (ugList.length === 0) {
+                return `
+                    ${segHtml}
+                    <div class="cp-empty-card">
+                        <div class="cp-empty-icon" style="background:rgba(225,29,116,0.14);color:var(--cp-ug-accent);">💋</div>
+                        <div class="cp-empty-title">暂未收到地下榜推送</div>
+                        <div class="cp-empty-desc">目前还没有 &lt;gossip_poster&gt; 地下八卦榜单记录，可以先切到左侧查看心动榜。</div>
+                    </div>
+                `;
+            }
+
+            const ugPoster = ugList.find(p => p.id === localView.ugSelectedId) || ugList[ugList.length - 1];
+            localView.ugSelectedId = ugPoster.id;
+
+            const ugStripHtml = ugList.length > 1 ? `
+                <div class="cp-date-strip">
+                    ${ugList.map((p, idx) => {
+                        const isLatest = idx === ugList.length - 1;
+                        const isActive = p.id === ugPoster.id;
+                        return `
+                            <button class="cp-date-pill is-ug ${isActive ? 'active' : ''}" data-cp-ug-id="${cpEscapeHtml(p.id)}">
+                                <span>#${p.indexNo} ${cpEscapeHtml(p.title)}</span>
+                                ${isLatest ? '<span class="cp-date-pill-tag">最新</span>' : ''}
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            ` : '';
+
+            return `
+                ${segHtml}
+                ${ugStripHtml}
+                <div class="cp-ug-sheet">
+                    <div class="cp-ug-top">
+                        <span class="cp-ug-live-pill">💋 WCMH 匿名八卦网</span>
+                        <span>地下推送 #${ugPoster.indexNo}</span>
+                    </div>
+                    <div class="cp-ug-title-wrap">
+                        <div class="cp-ug-title">${cpEscapeHtml(ugPoster.title)}</div>
+                    </div>
+                    <div class="cp-ug-paper">${cpEscapeHtml(ugPoster.content)}</div>
+                    ${ugPoster.comment ? `<div class="cp-ug-comment">${cpEscapeHtml(ugPoster.comment)}</div>` : ''}
                 </div>
             `;
         };
 
+        // 隐秘情报打字机特效
+        const runSecretTypewriter = async (viewport, issue) => {
+            if (!issue || !Array.isArray(issue.secrets) || issue.secrets.length === 0) return;
+            const token = ++activeTypingToken;
+            localView.secretTypedIds[issue.id] = true;
+
+            for (let i = 0; i < issue.secrets.length; i++) {
+                if (token !== activeTypingToken) return;
+                const el = viewport.querySelector(`[data-cp-secret-idx="${i}"]`);
+                if (!el) continue;
+                const fullText = issue.secrets[i].text || '';
+                const chars = Array.from(fullText);
+                el.textContent = '';
+
+                const textSpan = hostDoc.createElement('span');
+                const caretSpan = hostDoc.createElement('span');
+                caretSpan.className = 'cp-caret';
+                caretSpan.textContent = '▌';
+                el.appendChild(textSpan);
+                el.appendChild(caretSpan);
+
+                for (let c = 0; c < chars.length; c++) {
+                    if (token !== activeTypingToken) return;
+                    textSpan.textContent += chars[c];
+                    await new Promise(r => setTimeout(r, 18));
+                }
+                if (token !== activeTypingToken) return;
+                caretSpan.remove();
+            }
+        };
+
+        // ---------------------------------------------------------------------
+        // 主渲染函数
+        // ---------------------------------------------------------------------
         const renderCampusApp = (viewport) => {
-            // 每次渲染前若尚未同步到记录，尝试从主手机读取一次最新楼层
-            if (scheduleRecords.length === 0 && typeof getChatFloorTexts === 'function') {
-                syncFromFloors(getChatFloorTexts());
+            activeTypingToken++; // 中断可能正在进行的旧打字机协程
+
+            if (scheduleRecords.length === 0 && newspaperIssues.length === 0 && rankingData.sfw.length === 0 && rankingData.underground.length === 0) {
+                if (typeof getChatFloorTexts === 'function') {
+                    syncFromFloors(getChatFloorTexts());
+                }
             }
 
             const curTab = uiState.campusTab || 'schedule';
@@ -1366,14 +2470,29 @@
                 ? activeRecord.role
                 : (roleFilter === 'faculty' ? 'faculty' : 'student');
 
-            const roleLabel = activeRole === 'faculty' ? '教务 · Faculty' : '学生 · Student';
+            const roleLabel = curTab === 'news'
+                ? '校报 · Tribune'
+                : (curTab === 'ranking'
+                    ? '匿名榜 · Pulse'
+                    : (activeRole === 'faculty' ? '教务 · Faculty' : '学生 · Student'));
 
             let bodyHtml = '';
+            let activeNewsIssue = null;
             if (curTab === 'schedule') {
                 bodyHtml = renderScheduleTabHtml(activeRecord, visibleRecords, activeRole);
+            } else if (curTab === 'news') {
+                const newsRes = renderNewsTabHtml();
+                if (typeof newsRes === 'string') {
+                    bodyHtml = newsRes;
+                } else {
+                    bodyHtml = newsRes.html;
+                    activeNewsIssue = newsRes.activeIssue;
+                }
             } else {
-                bodyHtml = renderPlaceholderTabHtml(curTab);
+                bodyHtml = renderRankingTabHtml();
             }
+
+            const totalRankCount = (rankingData.sfw.length || 0) + (rankingData.underground.length || 0);
 
             viewport.innerHTML = `
                 <div class="cp-container role-${activeRole}">
@@ -1388,13 +2507,13 @@
                             </div>
                         </div>
                         <div class="cp-header-actions">
-                            ${hasBothRoles ? `
+                            ${curTab === 'schedule' && hasBothRoles ? `
                                 <button class="cp-icon-btn ${roleFilter !== 'auto' ? 'active' : ''}" id="cp-role-switch-btn" title="切换学生/教务视角">
                                     <i class="fas fa-repeat"></i>
                                     <span>${roleFilter === 'auto' ? '自动' : (roleFilter === 'faculty' ? '教务' : '学生')}</span>
                                 </button>
                             ` : ''}
-                            <button class="cp-icon-btn" id="cp-resync-btn" title="重新从聊天记录同步日程">
+                            <button class="cp-icon-btn" id="cp-resync-btn" title="重新从聊天记录同步">
                                 <i class="fas fa-rotate"></i>
                             </button>
                         </div>
@@ -1412,16 +2531,18 @@
                         <button class="cp-tab-btn ${curTab === 'news' ? 'active' : ''}" data-cp-tab="news">
                             <i class="fas fa-newspaper"></i>
                             <span>校报</span>
+                            ${newspaperIssues.length > 0 ? `<span class="cp-tab-dot">${newspaperIssues.length}</span>` : ''}
                         </button>
                         <button class="cp-tab-btn ${curTab === 'ranking' ? 'active' : ''}" data-cp-tab="ranking">
                             <i class="fas fa-fire"></i>
                             <span>匿名榜</span>
+                            ${totalRankCount > 0 ? `<span class="cp-tab-dot">${totalRankCount}</span>` : ''}
                         </button>
                     </div>
                 </div>
             `;
 
-            // 绑定事件
+            // --- 顶部通用事件 ---
             viewport.querySelector('#cp-back-home')?.addEventListener('click', () => {
                 uiState.currentApp = 'home';
                 renderCurrentApp();
@@ -1433,7 +2554,7 @@
                 } else if (typeof getChatFloorTexts === 'function') {
                     syncFromFloors(getChatFloorTexts());
                 }
-                notifyIsland('📅 Campus 日程已重新同步');
+                notifyIsland('🎓 Campus 数据已重新同步');
                 renderCurrentApp();
             };
             viewport.querySelector('#cp-resync-btn')?.addEventListener('click', doResync);
@@ -1457,61 +2578,125 @@
                 });
             });
 
-            viewport.querySelectorAll('[data-cp-jump-tab]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    uiState.campusTab = btn.getAttribute('data-cp-jump-tab') || 'schedule';
+            // --- Tab 1：日程事件 ---
+            if (curTab === 'schedule') {
+                viewport.querySelectorAll('[data-cp-date-key]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const k = btn.getAttribute('data-cp-date-key');
+                        if (k) {
+                            uiState.campusSelectedKey = k;
+                            renderCurrentApp();
+                        }
+                    });
+                });
+
+                viewport.querySelector('#cp-past-toggle-btn')?.addEventListener('click', () => {
+                    uiState.campusPastExpanded = !uiState.campusPastExpanded;
                     renderCurrentApp();
                 });
-            });
 
-            viewport.querySelectorAll('[data-cp-date-key]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const k = btn.getAttribute('data-cp-date-key');
-                    if (k) {
-                        uiState.campusSelectedKey = k;
+                if (activeRecord) {
+                    viewport.querySelectorAll('[data-cp-event-idx]').forEach(card => {
+                        card.addEventListener('click', () => {
+                            const idx = parseInt(card.getAttribute('data-cp-event-idx'), 10);
+                            const ev = activeRecord.items[idx];
+                            if (!ev || ev.state === 'past') return;
+                            const text = buildActionText(activeRecord.role, ev.time, ev.title);
+                            fillCampusTextToHostInput(text, `📅 已填入日程：${ev.title}`);
+                        });
+                    });
+
+                    viewport.querySelectorAll('[data-cp-todo-toggle]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            const idx = parseInt(el.getAttribute('data-cp-todo-toggle'), 10);
+                            const td = activeRecord.todos[idx];
+                            if (!td) return;
+                            const map = loadChatJsonMap(TODO_STORAGE_PREFIX);
+                            const tdKey = `${activeRecord.key}::${td.text}`;
+                            if (map[tdKey]) delete map[tdKey];
+                            else map[tdKey] = true;
+                            saveChatJsonMap(TODO_STORAGE_PREFIX, map);
+                            renderCurrentApp();
+                        });
+                    });
+
+                    viewport.querySelectorAll('[data-cp-todo-send]').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const idx = parseInt(btn.getAttribute('data-cp-todo-send'), 10);
+                            const td = activeRecord.todos[idx];
+                            if (!td) return;
+                            const text = buildActionText(activeRecord.role, '', td.text);
+                            fillCampusTextToHostInput(text, `📋 已填入待办：${td.text}`);
+                        });
+                    });
+                }
+            }
+
+            // --- Tab 2：校报事件 ---
+            if (curTab === 'news' && activeNewsIssue) {
+                viewport.querySelectorAll('[data-cp-news-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        localView.newsSelectedId = btn.getAttribute('data-cp-news-id') || '';
                         renderCurrentApp();
-                    }
-                });
-            });
-
-            viewport.querySelector('#cp-past-toggle-btn')?.addEventListener('click', () => {
-                uiState.campusPastExpanded = !uiState.campusPastExpanded;
-                renderCurrentApp();
-            });
-
-            if (activeRecord) {
-                viewport.querySelectorAll('[data-cp-event-idx]').forEach(card => {
-                    card.addEventListener('click', () => {
-                        const idx = parseInt(card.getAttribute('data-cp-event-idx'), 10);
-                        const ev = activeRecord.items[idx];
-                        if (!ev || ev.state === 'past') return;
-                        const text = buildActionText(activeRecord.role, ev.time, ev.title);
-                        fillCampusTextToHostInput(text, `📅 已填入日程：${ev.title}`);
                     });
                 });
 
-                viewport.querySelectorAll('[data-cp-todo-toggle]').forEach(el => {
-                    el.addEventListener('click', () => {
-                        const idx = parseInt(el.getAttribute('data-cp-todo-toggle'), 10);
-                        const td = activeRecord.todos[idx];
-                        if (!td) return;
-                        const map = loadTodoCheckedMap();
-                        const tdKey = `${activeRecord.key}::${td.text}`;
-                        if (map[tdKey]) delete map[tdKey];
-                        else map[tdKey] = true;
-                        saveTodoCheckedMap(map);
+                viewport.querySelectorAll('[data-cp-news-sub]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        localView.newsSubTab = btn.getAttribute('data-cp-news-sub') || 'official';
                         renderCurrentApp();
                     });
                 });
 
-                viewport.querySelectorAll('[data-cp-todo-send]').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const idx = parseInt(btn.getAttribute('data-cp-todo-send'), 10);
-                        const td = activeRecord.todos[idx];
-                        if (!td) return;
-                        const text = buildActionText(activeRecord.role, '', td.text);
-                        fillCampusTextToHostInput(text, `📋 已填入待办：${td.text}`);
+                viewport.querySelectorAll('[data-cp-vote-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const vid = btn.getAttribute('data-cp-vote-id');
+                        const dir = btn.getAttribute('data-cp-vote-dir');
+                        if (!vid || !dir) return;
+                        const map = loadChatJsonMap(VOTE_STORAGE_PREFIX);
+                        if (map[vid] === dir) delete map[vid];
+                        else map[vid] = dir;
+                        saveChatJsonMap(VOTE_STORAGE_PREFIX, map);
+                        renderCurrentApp();
+                    });
+                });
+
+                viewport.querySelector('#cp-secret-toggle-btn')?.addEventListener('click', () => {
+                    const id = activeNewsIssue.id;
+                    const nextOpen = !localView.secretRevealedIds[id];
+                    localView.secretRevealedIds[id] = nextOpen;
+                    renderCurrentApp();
+                });
+
+                // 若刚刚解锁隐秘情报且尚未播放过打字机动画，则立刻播放
+                if (localView.newsSubTab === 'gossip'
+                    && localView.secretRevealedIds[activeNewsIssue.id]
+                    && !localView.secretTypedIds[activeNewsIssue.id]) {
+                    runSecretTypewriter(viewport, activeNewsIssue);
+                }
+            }
+
+            // --- Tab 3：匿名榜事件 ---
+            if (curTab === 'ranking') {
+                viewport.querySelectorAll('[data-cp-rank-sub]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        localView.rankingSubTab = btn.getAttribute('data-cp-rank-sub') || 'sfw';
+                        renderCurrentApp();
+                    });
+                });
+
+                viewport.querySelectorAll('[data-cp-sfw-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        localView.sfwSelectedId = btn.getAttribute('data-cp-sfw-id') || '';
+                        renderCurrentApp();
+                    });
+                });
+
+                viewport.querySelectorAll('[data-cp-ug-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        localView.ugSelectedId = btn.getAttribute('data-cp-ug-id') || '';
+                        renderCurrentApp();
                     });
                 });
             }
@@ -1527,11 +2712,25 @@
                 lastCampusInsertedText = '';
             },
             onChatChanged: () => {
+                activeTypingToken++;
                 scheduleRecords = [];
+                newspaperIssues = [];
+                rankingData = { sfw: [], underground: [], latestKind: '' };
                 lastCampusInsertedText = '';
+                localView.newsSubTab = 'official';
+                localView.newsSelectedId = '';
+                localView.secretRevealedIds = {};
+                localView.secretTypedIds = {};
+                localView.rankingSubTab = '';
+                localView.sfwSelectedId = '';
+                localView.ugSelectedId = '';
             },
             getSchedules: () => scheduleRecords,
-            cleanup: () => {}
+            getNewspapers: () => newspaperIssues,
+            getRankings: () => rankingData,
+            cleanup: () => {
+                activeTypingToken++;
+            }
         };
     };
 
