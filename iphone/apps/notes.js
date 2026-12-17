@@ -1589,22 +1589,12 @@
                 };
                 snap._sig = buildSnapshotSignature(snap);
 
-                if (!npcMap.has(name)) {
-                    npcMap.set(name, {
-                        name,
-                        latestFloorIndex: floorIdx,
-                        history: [snap]
-                    });
-                } else {
-                    const entry = npcMap.get(name);
-                    entry.latestFloorIndex = floorIdx;
-                    const prev = entry.history[entry.history.length - 1];
-                    if (!prev || prev._sig !== snap._sig) {
-                        entry.history.push(snap);
-                    } else {
-                        prev.floorIndex = floorIdx;
-                    }
-                }
+                // 同一角色的人物档案优先以最新楼层为主，直接覆盖旧记录
+                npcMap.set(name, {
+                    name,
+                    latestFloorIndex: floorIdx,
+                    history: [snap]
+                });
             }
         });
 
@@ -1677,7 +1667,8 @@
             searchQuery: '',
             factionFilter: 'all',
             snapshotIndexMap: {},
-            confirmDeleteFreeId: ''
+            confirmDeleteFreeId: '',
+            draftFreeNote: null
         };
 
         // --- 持久化辅助 ---
@@ -1998,7 +1989,7 @@
                         <div class="nt-empty-desc">
                             记录剧情线索、伏笔、攻略计划或灵感，数据按当前对话自动保存。
                         </div>
-                        <button type="button" class="nt-empty-btn" id="nt-empty-new-free">新建一条备忘</button>
+                        <button type="button" class="nt-empty-btn" id="nt-empty-new-free">新建备忘</button>
                     </div>
                 `;
             }
@@ -2233,10 +2224,10 @@
                             </div>
                         </div>
 
-                        <!-- 我的私人批注 -->
+                        <!-- 私人批注 -->
                         <div class="nt-card">
                             <div class="nt-card-title">
-                                <span>✍️ 我的私人批注</span>
+                                <span>✍️ 私人批注</span>
                                 <span class="nt-memo-status" id="nt-memo-status">
                                     ${curMemo.updatedAt ? `已保存 · ${formatClockTime(curMemo.updatedAt)}` : '按对话自动保存'}
                                 </span>
@@ -2333,13 +2324,20 @@
         // ====================================================================
         const renderFreeNoteEditor = (viewport, noteId, theme) => {
             const notes = getFreeNotes();
-            const note = notes.find((n) => n.id === noteId);
+            let note = notes.find((n) => n.id === noteId);
+            const isUnsavedDraft = !note && localView.draftFreeNote && localView.draftFreeNote.id === noteId;
+            if (isUnsavedDraft) {
+                note = localView.draftFreeNote;
+            }
             if (!note) {
                 uiState.notesSelectedFreeId = '';
                 renderNotesApp(viewport);
                 return;
             }
             const confirmingDel = localView.confirmDeleteFreeId === note.id;
+            const initialStatusText = isUnsavedDraft && !(note.title || '').trim() && !(note.body || '').trim()
+                ? '空白备忘不会保存'
+                : `更新于 ${escapeHtml(formatClockTime(note.updatedAt))}`;
 
             viewport.innerHTML = `
                 <div class="nt-container theme-${theme}">
@@ -2363,7 +2361,7 @@
                     <div class="nt-editor-wrap">
                         <input type="text" class="nt-editor-title" id="nt-free-title-input" placeholder="备忘录标题" value="${escapeHtml(note.title || '')}" />
                         <div class="nt-editor-meta">
-                            <span id="nt-free-save-status">更新于 ${escapeHtml(formatClockTime(note.updatedAt))}</span>
+                            <span id="nt-free-save-status">${initialStatusText}</span>
                             <span id="nt-free-char-count">${(note.body || '').length} 字</span>
                         </div>
                         <textarea class="nt-editor-body" id="nt-free-body-input" placeholder="在这里写下剧情线索、备忘或想法…">${escapeHtml(note.body || '')}</textarea>
@@ -2380,15 +2378,47 @@
 
             let saveTimer = null;
             const persistFree = () => {
+                const titleVal = titleInput ? titleInput.value : (note.title || '');
+                const bodyVal = bodyInput ? bodyInput.value : (note.body || '');
+                const isBlank = !titleVal.trim() && !bodyVal.trim();
                 const list = getFreeNotes();
-                const target = list.find((x) => x.id === note.id);
-                if (!target) return;
-                target.title = titleInput ? titleInput.value : target.title;
-                target.body = bodyInput ? bodyInput.value : target.body;
-                target.updatedAt = Date.now();
+                const idx = list.findIndex((x) => x.id === note.id);
+
+                if (isBlank) {
+                    if (idx !== -1) {
+                        list.splice(idx, 1);
+                        saveFreeNotes(list);
+                    }
+                    localView.draftFreeNote = {
+                        id: note.id,
+                        title: titleVal,
+                        body: bodyVal,
+                        pinned: Boolean(localView.draftFreeNote?.pinned ?? note.pinned),
+                        updatedAt: Date.now()
+                    };
+                    if (statusEl) statusEl.textContent = '空白备忘不会保存';
+                    if (countEl) countEl.textContent = '0 字';
+                    return;
+                }
+
+                const now = Date.now();
+                if (idx !== -1) {
+                    list[idx].title = titleVal;
+                    list[idx].body = bodyVal;
+                    list[idx].updatedAt = now;
+                } else {
+                    list.unshift({
+                        id: note.id,
+                        title: titleVal,
+                        body: bodyVal,
+                        pinned: Boolean(localView.draftFreeNote?.pinned ?? note.pinned),
+                        updatedAt: now
+                    });
+                }
+                localView.draftFreeNote = null;
                 saveFreeNotes(list);
-                if (statusEl) statusEl.textContent = `已保存 · ${formatClockTime(target.updatedAt)}`;
-                if (countEl) countEl.textContent = `${target.body.length} 字`;
+                if (statusEl) statusEl.textContent = `已保存 · ${formatClockTime(now)}`;
+                if (countEl) countEl.textContent = `${bodyVal.length} 字`;
             };
 
             const scheduleSave = () => {
@@ -2406,18 +2436,23 @@
             viewport.querySelector('#nt-free-back')?.addEventListener('click', () => {
                 if (saveTimer) clearTimeout(saveTimer);
                 persistFree();
+                localView.draftFreeNote = null;
                 localView.confirmDeleteFreeId = '';
                 uiState.notesSelectedFreeId = '';
                 renderCurrentApp();
             });
 
             viewport.querySelector('#nt-free-pin')?.addEventListener('click', () => {
+                if (saveTimer) clearTimeout(saveTimer);
+                persistFree();
                 const list = getFreeNotes();
                 const target = list.find((x) => x.id === note.id);
                 if (target) {
                     target.pinned = !target.pinned;
                     target.updatedAt = Date.now();
                     saveFreeNotes(list);
+                } else if (localView.draftFreeNote && localView.draftFreeNote.id === note.id) {
+                    localView.draftFreeNote.pinned = !localView.draftFreeNote.pinned;
                 }
                 renderCurrentApp();
             });
@@ -2430,6 +2465,7 @@
                 }
                 const nextList = getFreeNotes().filter((x) => x.id !== note.id);
                 saveFreeNotes(nextList);
+                localView.draftFreeNote = null;
                 localView.confirmDeleteFreeId = '';
                 uiState.notesSelectedFreeId = '';
                 if (typeof notifyIsland === 'function') notifyIsland('已删除该随手记');
@@ -2441,16 +2477,14 @@
         // 列表事件绑定
         // ====================================================================
         const createAndOpenFreeNote = () => {
-            const list = getFreeNotes();
             const newId = `fn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            list.unshift({
+            localView.draftFreeNote = {
                 id: newId,
                 title: '',
                 body: '',
                 pinned: false,
                 updatedAt: Date.now()
-            });
-            saveFreeNotes(list);
+            };
             localView.confirmDeleteFreeId = '';
             uiState.notesTab = 'free';
             uiState.notesSelectedFreeId = newId;
@@ -2683,6 +2717,7 @@
                 localView.factionFilter = 'all';
                 localView.snapshotIndexMap = {};
                 localView.confirmDeleteFreeId = '';
+                localView.draftFreeNote = null;
             },
             getNpcs: () => npcList,
             cleanup: () => {}
