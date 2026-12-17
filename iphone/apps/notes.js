@@ -907,7 +907,42 @@
         .nt-avatar-hint {
             font-size: 10px;
             color: var(--d-mute);
-            margin-top: 6px;
+            margin-top: 4px;
+        }
+        .nt-id-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 11px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--d-border);
+            position: relative;
+            z-index: 1;
+        }
+        .nt-id-grid.single {
+            grid-template-columns: 1fr;
+        }
+        .nt-id-col {
+            background: var(--d-track);
+            border: 1px solid var(--d-border);
+            border-radius: 10px;
+            padding: 8px 10px;
+            min-width: 0;
+        }
+        .nt-id-col-label {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--d-accent);
+            margin-bottom: 4px;
+            letter-spacing: 0.3px;
+        }
+        .nt-id-col-body {
+            font-size: 11.5px;
+            line-height: 1.52;
+            color: var(--d-text);
+            word-break: break-word;
+            user-select: text;
+            -webkit-user-select: text;
         }
 
         /* 情感与牵扯条 */
@@ -1234,6 +1269,51 @@
         return fallback;
     };
 
+    const getContrastTextColor = (colorStr) => {
+        const s = String(colorStr || '').trim().toLowerCase();
+        let r = null, g = null, b = null;
+        if (/^#[0-9a-f]{3}$/.test(s)) {
+            r = parseInt(s[1] + s[1], 16);
+            g = parseInt(s[2] + s[2], 16);
+            b = parseInt(s[3] + s[3], 16);
+        } else if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(s)) {
+            r = parseInt(s.slice(1, 3), 16);
+            g = parseInt(s.slice(3, 5), 16);
+            b = parseInt(s.slice(5, 7), 16);
+        } else {
+            const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+            if (m) {
+                r = parseInt(m[1], 10);
+                g = parseInt(m[2], 10);
+                b = parseInt(m[3], 10);
+            } else if (['yellow', 'gold', 'lime', 'cyan', 'aqua', 'white', 'ivory', 'beige', 'khaki', 'pink', 'lightpink', 'lavender', 'wheat'].includes(s)) {
+                return '#111827';
+            }
+        }
+        if (r === null || g === null || b === null) return '#ffffff';
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance > 0.66 ? '#111827' : '#ffffff';
+    };
+
+    // 将含 <br> 或换行的文本整理为单行干净摘要（用于列表卡片与复制）
+    const cleanInlineText = (raw, sep = ' · ') => {
+        const s = String(raw == null ? '' : raw)
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/?(p|div|li|span|b|strong|i|em|small|u)[^>]*>/gi, '')
+            .replace(/\r\n?/g, '\n');
+        return s.split('\n').map((part) => part.trim()).filter(Boolean).join(sep);
+    };
+
+    // 安全渲染多行文本：先做 HTML 转义，再将 <br> 和换行还原为真实 <br>
+    const formatMultilineHtml = (raw) => {
+        const normalized = String(raw == null ? '' : raw)
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/\r\n?/g, '\n')
+            .trim();
+        if (!normalized) return '';
+        return escapeHtml(normalized).replace(/\n/g, '<br>');
+    };
+
     const parseNumeric = (raw) => {
         const s = String(raw == null ? '' : raw).trim();
         if (!s) return null;
@@ -1392,6 +1472,7 @@
         const {
             hostWin,
             hostDoc,
+            shadow,
             localConfig,
             uiState,
             notifyIsland,
@@ -1401,6 +1482,25 @@
             resyncChatHistory,
             renderAvatarHtml
         } = ctx;
+
+        const STYLE_ELEMENT_ID = 'st-phone-app-style-notes';
+        const ensureNotesStyle = () => {
+            if (!shadow || !hostDoc) return;
+            try {
+                let stEl = typeof shadow.getElementById === 'function'
+                    ? shadow.getElementById(STYLE_ELEMENT_ID)
+                    : null;
+                if (!stEl) {
+                    stEl = hostDoc.createElement('style');
+                    stEl.id = STYLE_ELEMENT_ID;
+                    stEl.textContent = STYLE_TEXT;
+                    shadow.appendChild(stEl);
+                } else if (stEl.textContent !== STYLE_TEXT) {
+                    stEl.textContent = STYLE_TEXT;
+                }
+            } catch (e) {}
+        };
+        ensureNotesStyle();
 
         let npcList = [];
         let npcByName = new Map();
@@ -1512,29 +1612,41 @@
             npcList.forEach((item) => npcByName.set(item.name, item));
         };
 
-        // --- 头像渲染：优先使用主手机 customAvatars / avatars.json，否则回退首字+阵色 ---
-        const hasRealCustomAvatar = (name) => {
+        // --- 头像渲染：优先匹配主手机 customAvatars / avatars.json（含中英括号别名），否则回退首字+阵色 ---
+        const resolveCustomAvatarKey = (name) => {
             try {
                 const map = localConfig && localConfig.customAvatars;
-                if (!map || typeof map !== 'object') return false;
-                const entry = map[String(name || '').trim()];
-                return Boolean(entry && entry.value);
+                if (!map || typeof map !== 'object') return '';
+                const raw = String(name || '').trim();
+                if (!raw) return '';
+                const candidates = [raw];
+                const stripped = raw.replace(/[（(][^）)]*[）)]/g, '').trim();
+                if (stripped && stripped !== raw) candidates.push(stripped);
+                const parenMatch = raw.match(/[（(]([^）)]+)[）)]/);
+                if (parenMatch && parenMatch[1]) candidates.push(parenMatch[1].trim());
+                for (const key of candidates) {
+                    if (map[key] && map[key].value) return key;
+                }
+                return '';
             } catch (e) {
-                return false;
+                return '';
             }
         };
 
         const buildNpcAvatarMarkup = (snap, { large = false, editable = false } = {}) => {
             const safeName = escapeHtml(snap.name);
             const sizeCls = large ? 'large' : '';
-            if (hasRealCustomAvatar(snap.name) && typeof renderAvatarHtml === 'function') {
-                return `<div class="nt-avatar-wrap ${sizeCls}">${renderAvatarHtml(snap.name, 'nt-avatar-photo', { editable })}</div>`;
+            const matchedKey = resolveCustomAvatarKey(snap.name);
+            if (matchedKey && typeof renderAvatarHtml === 'function') {
+                return `<div class="nt-avatar-wrap ${sizeCls}">${renderAvatarHtml(matchedKey, 'nt-avatar-photo', { editable })}</div>`;
             }
             const bgColor = sanitizeColor(snap.factionColor, '#64748b');
+            const textColor = getContrastTextColor(bgColor);
+            const shadowStyle = textColor === '#ffffff' ? 'text-shadow:0 1px 2px rgba(0,0,0,0.22);' : 'text-shadow:none;';
             const initial = escapeHtml((snap.initial || snap.name.charAt(0) || '?').slice(0, 2));
             const editAttrs = editable
-                ? ` data-npc-avatar="${safeName}" title="点击为 ${safeName} 设置自定义头像" style="cursor:pointer;background:${bgColor};"`
-                : ` style="background:${bgColor};"`;
+                ? ` data-npc-avatar="${safeName}" title="点击为 ${safeName} 设置自定义头像" style="cursor:pointer;background:${bgColor};color:${textColor};${shadowStyle}"`
+                : ` style="background:${bgColor};color:${textColor};${shadowStyle}"`;
             return `<div class="nt-avatar-wrap ${sizeCls}"><div class="nt-avatar-monogram"${editAttrs}>${initial}</div></div>`;
         };
 
@@ -1626,9 +1738,12 @@
                 const aColor = sanitizeColor(s.affinityColor, '#e11d48');
                 const suspLevel = classifySuspicion(s.suspicion);
                 const suspCls = suspLevel === 'danger' ? 'danger' : (suspLevel === 'warn' ? 'warn' : '');
-                const snippet = s.location
-                    ? `📍 ${s.location}${s.idLeft ? ` · ${s.idLeft}` : ''}`
-                    : (s.idLeft || s.intel || '点击查看完整档案');
+                const cleanLoc = cleanInlineText(s.location, ' ');
+                const cleanLeft = cleanInlineText(s.idLeft, ' · ');
+                const cleanIntel = cleanInlineText(s.intel, ' ');
+                const snippet = cleanLoc
+                    ? `📍 ${cleanLoc}${cleanLeft ? ` · ${cleanLeft}` : ''}`
+                    : (cleanLeft || cleanIntel || '点击查看完整档案');
 
                 return `
                     <div class="nt-npc-row" data-nt-open-npc="${escapeHtml(entry.name)}">
@@ -1746,7 +1861,9 @@
             const d = s.deltas || {};
 
             const fColor = sanitizeColor(s.factionColor, '#64748b');
+            const fTextColor = getContrastTextColor(fColor);
             const aColor = sanitizeColor(s.affinityColor, theme === 'blue' ? '#0055d4' : (theme === 'pink' ? '#d84315' : '#e11d48'));
+            const aTextColor = getContrastTextColor(aColor);
             const affPct = calcBiDirectionalPct(s.affinity);
             const suspLevel = classifySuspicion(s.suspicion);
             const suspCls = suspLevel === 'danger' ? 'danger' : (suspLevel === 'warn' ? 'warn' : '');
@@ -1835,15 +1952,27 @@
                                     <div class="nt-hero-info">
                                         <div class="nt-hero-name-line">
                                             <span class="nt-hero-name">${escapeHtml(s.name)}</span>
-                                            <span class="nt-hero-faction" style="background:${fColor};">${escapeHtml(s.faction)}</span>
-                                        </div>
-                                        <div class="nt-hero-pills">
-                                            ${s.idLeft ? `<span class="nt-id-pill">${escapeHtml(s.idLeft)}</span>` : ''}
-                                            ${s.idRight ? `<span class="nt-id-pill">${escapeHtml(s.idRight)}</span>` : ''}
+                                            <span class="nt-hero-faction" style="background:${fColor};color:${fTextColor};${fTextColor === '#ffffff' ? '' : 'text-shadow:none;'}">${escapeHtml(s.faction)}</span>
                                         </div>
                                         <div class="nt-avatar-hint">轻点头像可自定义人物立绘 / 照片</div>
                                     </div>
                                 </div>
+                                ${(s.idLeft || s.idRight) ? `
+                                    <div class="nt-id-grid ${(!s.idLeft || !s.idRight) ? 'single' : ''}">
+                                        ${s.idLeft ? `
+                                            <div class="nt-id-col">
+                                                <div class="nt-id-col-label">身份特征</div>
+                                                <div class="nt-id-col-body">${formatMultilineHtml(s.idLeft)}</div>
+                                            </div>
+                                        ` : ''}
+                                        ${s.idRight ? `
+                                            <div class="nt-id-col">
+                                                <div class="nt-id-col-label">社交阵营</div>
+                                                <div class="nt-id-col-body">${formatMultilineHtml(s.idRight)}</div>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                ` : ''}
                             </div>
 
                             <!-- 情感牵扯与猜忌 -->
@@ -1854,7 +1983,7 @@
                                 </div>
                                 <div class="nt-aff-header">
                                     <div class="nt-aff-stage-wrap">
-                                        <span class="nt-aff-stage" style="background:${aColor};">${escapeHtml(s.stage || '关系状态')}</span>
+                                        <span class="nt-aff-stage" style="background:${aColor};color:${aTextColor};${aTextColor === '#ffffff' ? '' : 'text-shadow:none;'}">${escapeHtml(s.stage || '关系状态')}</span>
                                     </div>
                                     <span class="nt-aff-val" style="color:${aColor};">
                                         ${escapeHtml(s.affinity || '0')}
@@ -1884,15 +2013,15 @@
                                 <div class="nt-status-grid">
                                     <div class="nt-status-tile">
                                         <span class="nt-status-label">🎭 情绪</span>
-                                        <span class="nt-status-val">${escapeHtml(s.mood || '—')}</span>
+                                        <span class="nt-status-val">${formatMultilineHtml(s.mood) || '—'}</span>
                                     </div>
                                     <div class="nt-status-tile">
                                         <span class="nt-status-label">👕 穿着</span>
-                                        <span class="nt-status-val">${escapeHtml(s.outfit || '—')}</span>
+                                        <span class="nt-status-val">${formatMultilineHtml(s.outfit) || '—'}</span>
                                     </div>
                                     <div class="nt-status-tile">
                                         <span class="nt-status-label">📍 位置</span>
-                                        <span class="nt-status-val">${escapeHtml(s.location || '—')}</span>
+                                        <span class="nt-status-val">${formatMultilineHtml(s.location) || '—'}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1921,11 +2050,11 @@
                                 <div class="nt-card-title"><span>情报与关系网</span></div>
                                 <div class="nt-intel-block">
                                     <div class="nt-intel-label">📝 黑料与备注</div>
-                                    <div class="nt-intel-text">${escapeHtml(s.intel || '暂无记录')}</div>
+                                    <div class="nt-intel-text">${formatMultilineHtml(s.intel) || '暂无记录'}</div>
                                 </div>
                                 <div class="nt-intel-block">
                                     <div class="nt-intel-label">🕸️ 盘踞网</div>
-                                    <div class="nt-intel-text">${escapeHtml(s.network || '暂无记录')}</div>
+                                    <div class="nt-intel-text">${formatMultilineHtml(s.network) || '暂无记录'}</div>
                                     ${relatedNpcs.length > 0 ? `
                                         <div class="nt-related-row">
                                             <span class="nt-related-label">关联档案：</span>
@@ -2006,12 +2135,12 @@
             viewport.querySelector('#nt-copy-dossier')?.addEventListener('click', () => {
                 const summary = [
                     `【人物档案】${s.name}（${s.faction}）`,
-                    `身份：${[s.idLeft, s.idRight].filter(Boolean).join(' / ') || '无'}`,
+                    `身份：${[cleanInlineText(s.idLeft), cleanInlineText(s.idRight)].filter(Boolean).join(' / ') || '无'}`,
                     `关系：${s.stage || ''}（好感 ${s.affinity || '0'}｜牵扯 ${s.depth || '无'}｜猜忌 ${s.suspicion || '无'}）`,
-                    `状态：情绪 ${s.mood || '—'}｜穿着 ${s.outfit || '—'}｜位置 ${s.location || '—'}`,
+                    `状态：情绪 ${cleanInlineText(s.mood) || '—'}｜穿着 ${cleanInlineText(s.outfit) || '—'}｜位置 ${cleanInlineText(s.location) || '—'}`,
                     `五维：智力 ${s.intellect} / 魅力 ${s.charm} / 力量 ${s.strength} / 名声 ${s.reputation} / 放纵 ${s.indulgence}`,
-                    s.intel ? `黑料与备注：${s.intel}` : '',
-                    s.network ? `盘踞网：${s.network}` : ''
+                    s.intel ? `黑料与备注：${cleanInlineText(s.intel, '\n')}` : '',
+                    s.network ? `盘踞网：${cleanInlineText(s.network, '\n')}` : ''
                 ].filter(Boolean).join('\n');
                 copyTextSafe(summary, `已复制 ${s.name} 的档案摘要`);
             });
@@ -2219,6 +2348,7 @@
         // ====================================================================
         const renderNotesApp = (viewport) => {
             if (!viewport) return;
+            ensureNotesStyle();
             if (npcList.length === 0) {
                 syncFromFloors();
             }
