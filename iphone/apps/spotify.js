@@ -761,6 +761,7 @@
         }
         .sp-track-list {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
             padding: 4px 10px 10px;
             display: flex;
@@ -1090,7 +1091,7 @@
                 '澤野弘之'
             ],
             SEARCH_PAGE_SIZE: 15,
-            REQUEST_TIMEOUT: 8500,
+            REQUEST_TIMEOUT: 15000,
             AUDIO_CHECK_TIMEOUT: 6500,
             HISTORY_LIMIT: 50,
             STORAGE_PLAYLIST: 'st_phone_spotify_playlist_v1',
@@ -1201,48 +1202,46 @@
             return `${m}:${s < 10 ? '0' : ''}${s}`;
         };
 
-        const isAbortError = (err) => Boolean(err && (err.name === 'AbortError' || err.code === 20));
+        const isCancelError = (err) => Boolean(err && (err.name === 'CancelError' || err.name === 'AbortError' || err.code === 20));
+        const makeCancelError = () => {
+            const err = new Error('请求已取消');
+            err.name = 'CancelError';
+            return err;
+        };
 
         const GDMusicAPI = {
             async requestJson(params, options = {}) {
-                const { timeout = SP_CONFIG.REQUEST_TIMEOUT, signal } = options;
-                if (signal && signal.aborted) {
-                    const abortErr = new Error('请求已取消');
-                    abortErr.name = 'AbortError';
-                    throw abortErr;
-                }
+                const { timeout = SP_CONFIG.REQUEST_TIMEOUT, isCancelled = null } = options;
+                if (isCancelled && isCancelled()) throw makeCancelError();
 
-                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                let timedOut = false;
-                let onExternalAbort = null;
-                if (controller && signal) {
-                    onExternalAbort = () => controller.abort();
-                    signal.addEventListener('abort', onExternalAbort, { once: true });
-                }
-                const timer = controller ? setTimeout(() => {
-                    timedOut = true;
-                    controller.abort();
-                }, timeout) : null;
+                const url = `${SP_CONFIG.API_BASE}?${new URLSearchParams(params).toString()}`;
+                const fetchFn = (typeof fetch === 'function')
+                    ? fetch
+                    : (hostWin && typeof hostWin.fetch === 'function' ? hostWin.fetch.bind(hostWin) : null);
+                if (!fetchFn) throw new Error('当前环境不支持网络请求');
 
-                try {
-                    const url = `${SP_CONFIG.API_BASE}?${new URLSearchParams(params).toString()}`;
-                    const resp = await fetch(url, {
-                        referrerPolicy: 'no-referrer',
-                        signal: controller ? controller.signal : undefined
-                    });
-                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                    const json = await resp.json();
-                    if (json && typeof json === 'object' && !Array.isArray(json) && json.code && Number(json.code) >= 400) {
-                        throw new Error(json.msg || `API ${json.code}`);
-                    }
-                    return json;
-                } catch (err) {
-                    if (timedOut) throw new Error('请求超时');
-                    throw err;
-                } finally {
-                    if (timer) clearTimeout(timer);
-                    if (signal && onExternalAbort) signal.removeEventListener('abort', onExternalAbort);
+                // 不向 fetch 传入跨上下文可能不兼容的 AbortSignal，改用 Promise.race 超时 + reqId 竞态丢弃
+                let timer = null;
+                const fetchPromise = fetchFn(url, { referrerPolicy: 'no-referrer' });
+                const resp = await (timeout > 0
+                    ? Promise.race([
+                        fetchPromise,
+                        new Promise((_, reject) => {
+                            timer = setTimeout(() => reject(new Error('请求超时')), timeout);
+                        })
+                    ]).finally(() => {
+                        if (timer) clearTimeout(timer);
+                    })
+                    : fetchPromise);
+
+                if (isCancelled && isCancelled()) throw makeCancelError();
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const json = await resp.json();
+                if (isCancelled && isCancelled()) throw makeCancelError();
+                if (json && typeof json === 'object' && !Array.isArray(json) && json.code && Number(json.code) >= 400) {
+                    throw new Error(json.msg || `API ${json.code}`);
                 }
+                return json;
             },
 
             normalizeArtist(artist) {
@@ -1250,14 +1249,14 @@
                 return artist || '未知歌手';
             },
 
-            async search(keyword, source = 'netease', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
+            async search(keyword, source = 'netease', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, isCancelled = null) {
                 const data = await this.requestJson({
                     types: 'search',
                     source,
                     name: keyword,
                     count: String(count),
                     pages: String(pages)
-                }, { signal });
+                }, { isCancelled });
                 const list = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : []);
                 return list.map(item => ({
                     id: String(item.id || ''),
@@ -1270,103 +1269,96 @@
                 })).filter(item => item.id);
             },
 
-            async searchWithFallback(keyword, count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
+            async searchWithFallback(keyword, count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, isCancelled = null) {
+                let anyOk = false;
+                let lastErr = null;
                 for (const source of SP_CONFIG.SOURCES) {
-                    if (signal && signal.aborted) {
-                        const abortErr = new Error('请求已取消');
-                        abortErr.name = 'AbortError';
-                        throw abortErr;
-                    }
+                    if (isCancelled && isCancelled()) throw makeCancelError();
                     try {
-                        const list = await this.search(keyword, source, count, pages, signal);
+                        const list = await this.search(keyword, source, count, pages, isCancelled);
+                        anyOk = true;
                         if (list.length > 0) return { list, resolvedSource: source };
                     } catch (e) {
-                        if (isAbortError(e)) throw e;
+                        if (isCancelError(e)) throw e;
+                        lastErr = e;
                         console.warn(`[Spotify] 音源 ${source} 搜索失败:`, e);
                     }
                 }
+                if (!anyOk && lastErr) throw lastErr;
                 return { list: [], resolvedSource: 'netease' };
             },
 
-            async searchByMode(keyword, sourceMode = 'auto', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, signal = null) {
+            async searchByMode(keyword, sourceMode = 'auto', count = SP_CONFIG.SEARCH_PAGE_SIZE, pages = 1, isCancelled = null) {
                 if (!sourceMode || sourceMode === 'auto') {
-                    return this.searchWithFallback(keyword, count, pages, signal);
+                    return this.searchWithFallback(keyword, count, pages, isCancelled);
                 }
-                const list = await this.search(keyword, sourceMode, count, pages, signal);
+                const list = await this.search(keyword, sourceMode, count, pages, isCancelled);
                 return { list, resolvedSource: sourceMode };
             },
 
-            async getUrl(id, source = 'netease', signal = null) {
+            async getUrl(id, source = 'netease', isCancelled = null) {
                 const brList = ['320', '192', '128', '999'];
                 for (const br of brList) {
-                    if (signal && signal.aborted) {
-                        const abortErr = new Error('请求已取消');
-                        abortErr.name = 'AbortError';
-                        throw abortErr;
-                    }
+                    if (isCancelled && isCancelled()) throw makeCancelError();
                     try {
                         const data = await this.requestJson({
                             types: 'url',
                             source,
                             id: String(id),
                             br
-                        }, { signal });
+                        }, { isCancelled });
                         const rawUrl = (data && (data.url || (data.data && data.data.url))) || '';
                         const normUrl = spNormalizeUrl(rawUrl);
                         if (normUrl) return normUrl;
                     } catch (e) {
-                        if (isAbortError(e)) throw e;
+                        if (isCancelError(e)) throw e;
                     }
                 }
                 return null;
             },
 
-            async getLyric(lyricId, source = 'netease', signal = null) {
+            async getLyric(lyricId, source = 'netease', isCancelled = null) {
                 if (!lyricId) return { lyric: '', tlyric: '' };
                 try {
                     const data = await this.requestJson({
                         types: 'lyric',
                         source,
                         id: String(lyricId)
-                    }, { signal });
+                    }, { isCancelled });
                     const lyric = (data && (data.lyric || (data.data && data.data.lyric))) || '';
                     const tlyric = (data && (data.tlyric || (data.data && data.data.tlyric))) || '';
                     return { lyric, tlyric };
                 } catch (e) {
-                    if (isAbortError(e)) throw e;
+                    if (isCancelError(e)) throw e;
                     return { lyric: '', tlyric: '' };
                 }
             },
 
-            async getPic(picId, source = 'netease', signal = null) {
+            async getPic(picId, source = 'netease', isCancelled = null) {
                 if (!picId) return '';
                 for (const size of ['300', '500']) {
-                    if (signal && signal.aborted) {
-                        const abortErr = new Error('请求已取消');
-                        abortErr.name = 'AbortError';
-                        throw abortErr;
-                    }
+                    if (isCancelled && isCancelled()) throw makeCancelError();
                     try {
                         const data = await this.requestJson({
                             types: 'pic',
                             source,
                             id: String(picId),
                             size
-                        }, { signal });
+                        }, { isCancelled });
                         const rawPic = (data && (data.url || (data.data && data.data.url))) || '';
                         if (rawPic) return spNormalizeUrl(rawPic);
                     } catch (e) {
-                        if (isAbortError(e)) throw e;
+                        if (isCancelError(e)) throw e;
                     }
                 }
                 return '';
             },
 
-            async findCoverForSong(song, signal = null) {
+            async findCoverForSong(song, isCancelled = null) {
                 if (!song) return '';
                 const source = song.source || 'netease';
                 if (song.pic_id) {
-                    const directPic = await this.getPic(song.pic_id, source, signal);
+                    const directPic = await this.getPic(song.pic_id, source, isCancelled);
                     if (directPic) return directPic;
                 }
                 const kw = (song.name && song.artist && song.artist !== '未知歌手' && song.artist !== 'AI推荐')
@@ -1374,31 +1366,31 @@
                     : (song.keyword || song.name || '');
                 if (!kw) return '';
                 for (const src of SP_CONFIG.SOURCES) {
-                    if (signal && signal.aborted) return '';
+                    if (isCancelled && isCancelled()) return '';
                     try {
-                        const list = await this.search(kw, src, 5, 1, signal);
+                        const list = await this.search(kw, src, 5, 1, isCancelled);
                         const matched = list.find(item => item.pic_id && (
                             (song.id && item.id === String(song.id) && item.source === song.source) ||
                             item.name === song.name
                         )) || list.find(item => item.pic_id);
                         if (matched && matched.pic_id) {
                             song.pic_id = matched.pic_id;
-                            const picUrl = await this.getPic(matched.pic_id, matched.source || src, signal);
+                            const picUrl = await this.getPic(matched.pic_id, matched.source || src, isCancelled);
                             if (picUrl) return picUrl;
                         }
                     } catch (e) {
-                        if (isAbortError(e)) return '';
+                        if (isCancelError(e)) return '';
                     }
                 }
                 return '';
             },
 
-            async resolveTrack(track, signal = null) {
+            async resolveTrack(track, isCancelled = null) {
                 const source = track.source || 'netease';
                 const [url, lyricBundle, pic] = await Promise.all([
-                    this.getUrl(track.id, source, signal),
-                    this.getLyric(track.lyric_id || track.id, source, signal),
-                    this.findCoverForSong(track, signal)
+                    this.getUrl(track.id, source, isCancelled),
+                    this.getLyric(track.lyric_id || track.id, source, isCancelled),
+                    this.findCoverForSong(track, isCancelled)
                 ]);
                 if (!url) throw new Error('当前音源暂无可用直链');
                 return {
@@ -1416,26 +1408,22 @@
             },
 
             async resolveByKeyword(keyword, options = {}) {
-                const { excludeSource = '', signal = null } = options;
+                const { excludeSource = '', isCancelled = null } = options;
                 const cleanKw = String(keyword || '').replace(/\s*-\s*AI推荐$/i, '').trim();
                 if (!cleanKw) throw new Error('缺少搜索关键词');
                 const sources = excludeSource
                     ? SP_CONFIG.SOURCES.filter(s => s !== excludeSource)
                     : SP_CONFIG.SOURCES;
                 for (const source of sources) {
-                    if (signal && signal.aborted) {
-                        const abortErr = new Error('请求已取消');
-                        abortErr.name = 'AbortError';
-                        throw abortErr;
-                    }
+                    if (isCancelled && isCancelled()) throw makeCancelError();
                     try {
-                        const candidates = await this.search(cleanKw, source, 5, 1, signal);
+                        const candidates = await this.search(cleanKw, source, 5, 1, isCancelled);
                         for (const cand of candidates) {
-                            const url = await this.getUrl(cand.id, cand.source, signal);
+                            const url = await this.getUrl(cand.id, cand.source, isCancelled);
                             if (url) {
                                 const [lyricBundle, pic] = await Promise.all([
-                                    this.getLyric(cand.lyric_id || cand.id, cand.source, signal),
-                                    this.getPic(cand.pic_id || '', cand.source, signal)
+                                    this.getLyric(cand.lyric_id || cand.id, cand.source, isCancelled),
+                                    this.getPic(cand.pic_id || '', cand.source, isCancelled)
                                 ]);
                                 return {
                                     Url: url,
@@ -1452,7 +1440,7 @@
                             }
                         }
                     } catch (e) {
-                        if (isAbortError(e)) throw e;
+                        if (isCancelError(e)) throw e;
                     }
                 }
                 throw new Error('未找到可用音源');
@@ -1550,7 +1538,6 @@
                 isMuted: initMuted,
                 failStreak: 0,
                 playReqId: 0,
-                playAbortController: null,
                 playHistory: [],
                 shufflePlayedKeys: [],
                 audioBound: false,
@@ -1771,26 +1758,20 @@
         };
 
         const SpotifyMethods = {
-            checkAudioAvailability(url, signal = null) {
+            checkAudioAvailability(url, isCancelled = null) {
                 return new Promise(resolve => {
-                    if (!url || (signal && signal.aborted)) return resolve(false);
+                    if (!url || (isCancelled && isCancelled())) return resolve(false);
                     const a = new Audio();
                     a.referrerPolicy = 'no-referrer';
                     let settled = false;
-                    let onAbort = null;
                     const done = (okFlag) => {
                         if (settled) return;
                         settled = true;
                         clearTimeout(timer);
-                        if (signal && onAbort) signal.removeEventListener('abort', onAbort);
                         a.removeAttribute('src');
                         a.load();
                         resolve(okFlag);
                     };
-                    if (signal) {
-                        onAbort = () => done(false);
-                        signal.addEventListener('abort', onAbort, { once: true });
-                    }
                     a.preload = 'metadata';
                     a.src = url;
                     const timer = setTimeout(() => done(false), SP_CONFIG.AUDIO_CHECK_TIMEOUT);
@@ -1800,21 +1781,21 @@
                 });
             },
 
-            async fetchSongData(song, signal = null, excludeSource = '') {
+            async fetchSongData(song, isCancelled = null, excludeSource = '') {
                 if (!excludeSource && song.id && song.source) {
                     try {
-                        return await GDMusicAPI.resolveTrack(song, signal);
+                        return await GDMusicAPI.resolveTrack(song, isCancelled);
                     } catch (e) {
-                        if (isAbortError(e)) throw e;
+                        if (isCancelError(e)) throw e;
                         const fallbackKw = song.keyword || `${song.name || ''} ${song.artist || ''}`.trim();
                         if (fallbackKw) {
-                            return GDMusicAPI.resolveByKeyword(fallbackKw, { excludeSource: song.source, signal });
+                            return GDMusicAPI.resolveByKeyword(fallbackKw, { excludeSource: song.source, isCancelled });
                         }
                         throw e;
                     }
                 }
                 const kw = song.keyword || `${song.name || ''} ${song.artist || ''}`.trim();
-                return GDMusicAPI.resolveByKeyword(kw, { excludeSource, signal });
+                return GDMusicAPI.resolveByKeyword(kw, { excludeSource, isCancelled });
             },
 
             async ensureCover(song) {
@@ -1853,15 +1834,9 @@
                     if (prevSong) recordPlayHistory(prevSong);
                 }
 
-                // 中断上一次未完成的解析请求并递增竞态令牌
-                if (spotifyState.playAbortController) {
-                    try { spotifyState.playAbortController.abort(); } catch (e) {}
-                }
-                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                spotifyState.playAbortController = controller;
-                const signal = controller ? controller.signal : null;
+                // 递增竞态令牌，使上一次未完成的切歌解析自动失效
                 const reqId = ++spotifyState.playReqId;
-                const isStale = () => reqId !== spotifyState.playReqId || Boolean(signal && signal.aborted);
+                const isStale = () => reqId !== spotifyState.playReqId;
 
                 const applyResolvedData = (res) => {
                     song.url = res.Url;
@@ -1917,7 +1892,7 @@
                             spotifyState.isLoading = true;
                             emitSpotifyEvent('st-sp-update');
                             try {
-                                const altRes = await this.fetchSongData(song, signal, failedSource);
+                                const altRes = await this.fetchSongData(song, isStale, failedSource);
                                 if (isStale()) return;
                                 applyResolvedData(altRes);
                                 const altKey = getSpotifySongKey(song);
@@ -1927,7 +1902,7 @@
                                 await tryStartAudio(false);
                                 return;
                             } catch (retryErr) {
-                                if (isStale() || isAbortError(retryErr)) return;
+                                if (isStale() || isCancelError(retryErr)) return;
                             }
                         }
                         handleFailure('音频播放失败，链接可能已失效');
@@ -1953,12 +1928,12 @@
                         const cacheKey = getSpotifySongKey(song);
                         let cached = spotifyState.cache[cacheKey];
                         if (cached && cached.Url) {
-                            const ok = await this.checkAudioAvailability(cached.Url, signal);
+                            const ok = await this.checkAudioAvailability(cached.Url, isStale);
                             if (isStale()) return;
                             if (!ok) cached = null;
                         }
                         if (!cached) {
-                            const res = await this.fetchSongData(song, signal);
+                            const res = await this.fetchSongData(song, isStale);
                             if (isStale()) return;
                             cached = res;
                             spotifyState.cache[cacheKey] = res;
@@ -1967,7 +1942,7 @@
                         }
                         applyResolvedData(cached);
                     } catch (e) {
-                        if (isStale() || isAbortError(e)) return;
+                        if (isStale() || isCancelError(e)) return;
                         handleFailure((e && e.message) || '获取音源失败');
                         return;
                     }
@@ -2135,9 +2110,6 @@
             },
 
             clearAll() {
-                if (spotifyState.playAbortController) {
-                    try { spotifyState.playAbortController.abort(); } catch (e) {}
-                }
                 spotifyState.playReqId++;
                 spotifyState.audio.pause();
                 spotifyState.audio.removeAttribute('src');
@@ -2248,7 +2220,6 @@
 
         // 搜索请求竞态控制（模块实例级）
         let searchReqId = 0;
-        let searchAbortController = null;
 
         // Spotify 实时 DOM 局部更新器（进度条、双语歌词、音量、跑马灯与搜索页局部状态）
         let spProgressDragging = false;
@@ -2948,13 +2919,8 @@
                     const kw = String(rawKw !== undefined ? rawKw : (searchInp ? searchInp.value : '')).trim();
                     if (!kw) return notifyIsland('请输入歌名或歌手关键词');
 
-                    if (searchAbortController) {
-                        try { searchAbortController.abort(); } catch (e) {}
-                    }
-                    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    searchAbortController = controller;
                     const reqId = ++searchReqId;
-                    const signal = controller ? controller.signal : null;
+                    const isSearchCancelled = () => reqId !== searchReqId;
 
                     const sourceMode = sourceOverride || uiState.spotifySearchSource || 'auto';
                     const targetPage = append ? ((uiState.spotifySearchPage || 1) + 1) : 1;
@@ -2979,7 +2945,7 @@
                             effectiveSource,
                             SP_CONFIG.SEARCH_PAGE_SIZE,
                             targetPage,
-                            signal
+                            isSearchCancelled
                         );
                         if (reqId !== searchReqId) return;
 
@@ -3010,13 +2976,14 @@
                             }
                         }
                     } catch (e) {
-                        if (reqId !== searchReqId || isAbortError(e)) return;
+                        if (reqId !== searchReqId || isCancelError(e)) return;
+                        const detail = e && e.message ? `（${e.message}）` : '';
                         if (append) {
-                            notifyIsland('加载更多失败，请稍后重试');
+                            notifyIsland(`加载更多失败${detail}`);
                         } else {
                             uiState.spotifySearchResults = [];
                             uiState.spotifySearchHasMore = false;
-                            uiState.spotifySearchError = '搜索失败，请检查网络连接或切换音源重试';
+                            uiState.spotifySearchError = `搜索失败${detail}，请检查网络或切换上方音源重试`;
                         }
                     } finally {
                         if (reqId === searchReqId) {
@@ -3033,9 +3000,6 @@
                 });
 
                 clearBtn?.addEventListener('click', () => {
-                    if (searchAbortController) {
-                        try { searchAbortController.abort(); } catch (e) {}
-                    }
                     searchReqId++;
                     uiState.spotifySearchQuery = '';
                     uiState.spotifySearchResults = [];
@@ -3058,7 +3022,7 @@
                         const nextSrc = btn.getAttribute('data-sp-source') || 'auto';
                         if (uiState.spotifySearchSource === nextSrc) return;
                         uiState.spotifySearchSource = nextSrc;
-                        const currentKw = (searchInp ? searchInp.value : (uiState.spotifySearchQuery || '')).trim();
+                        const currentKw = ((searchInp && searchInp.value) || uiState.spotifySearchQuery || '').trim();
                         if (currentKw) {
                             executeSearch(currentKw, { sourceOverride: nextSrc });
                         } else {
@@ -3262,12 +3226,8 @@
                 hostWin.removeEventListener('st-sp-progress', syncSpotifyProgressDOM);
                 hostWin.removeEventListener('st-sp-lyric', syncSpotifyLyricDOM);
                 hostWin.removeEventListener('st-sp-volume', syncSpotifyVolumeDOM);
-                if (searchAbortController) {
-                    try { searchAbortController.abort(); } catch (e) {}
-                }
-                if (spotifyState && spotifyState.playAbortController) {
-                    try { spotifyState.playAbortController.abort(); } catch (e) {}
-                }
+                searchReqId++;
+                if (spotifyState) spotifyState.playReqId++;
                 if (spotifyState && spotifyState.audio) {
                     try { spotifyState.audio.pause(); } catch (e) {}
                 }
