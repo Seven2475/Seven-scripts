@@ -589,7 +589,6 @@
             position: relative;
             max-height: 185px;
             overflow-y: auto;
-            overscroll-behavior: contain;
             display: flex;
             flex-direction: column;
             gap: 6px;
@@ -611,13 +610,16 @@
         }
         .sp-lyric-row:hover {
             color: rgba(255, 255, 255, 0.9);
-            background: rgba(0, 0, 0, 0.2);
+            background: transparent;
         }
-        .sp-lyric-row.active {
+        .sp-lyric-row.active,
+        .sp-lyric-row.active:hover {
             color: #ffffff;
             font-size: 13.5px;
             font-weight: 800;
-            background: rgba(0, 0, 0, 0.28);
+            background: transparent;
+            box-shadow: none;
+            outline: none;
         }
         .sp-lyric-row-trans {
             font-size: 11px;
@@ -1203,18 +1205,6 @@
             const m = Math.floor(seconds / 60);
             const s = Math.floor(seconds % 60);
             return `${m}:${s < 10 ? '0' : ''}${s}`;
-        };
-
-        const computeActiveLyricIdx = (lyrics, currentTime) => {
-            if (!Array.isArray(lyrics) || lyrics.length === 0) return -1;
-            const ct = Number(currentTime);
-            if (!isFinite(ct) || ct < 0) return -1;
-            let activeIdx = -1;
-            for (let i = 0; i < lyrics.length; i++) {
-                if (ct + 0.03 >= lyrics[i].time) activeIdx = i;
-                else break;
-            }
-            return activeIdx;
         };
 
         const isCancelError = (err) => Boolean(err && (err.name === 'CancelError' || err.name === 'AbortError' || err.code === 20));
@@ -2167,7 +2157,6 @@
         spotifyState._methods = SpotifyMethods;
         spotifyState._syncMediaSession = syncMediaSession;
         spotifyState._syncMediaSessionPosition = syncMediaSessionPosition;
-        spotifyState._computeActiveLyricIdx = computeActiveLyricIdx;
 
         // 仅绑定一次底层 Audio 事件，防止重复注册
         if (!spotifyState.audioBound) {
@@ -2201,8 +2190,12 @@
             spotifyState.audio.addEventListener('timeupdate', () => {
                 emitSpotifyEvent('st-sp-progress');
                 if (!spotifyState.parsedLyrics || spotifyState.parsedLyrics.length === 0) return;
-                const computeFn = spotifyState._computeActiveLyricIdx || computeActiveLyricIdx;
-                const activeIdx = computeFn(spotifyState.parsedLyrics, spotifyState.audio.currentTime);
+                const ct = spotifyState.audio.currentTime;
+                let activeIdx = -1;
+                for (let i = 0; i < spotifyState.parsedLyrics.length; i++) {
+                    if (ct >= spotifyState.parsedLyrics[i].time) activeIdx = i;
+                    else break;
+                }
                 if (activeIdx !== spotifyState.currentLyricIdx) {
                     spotifyState.currentLyricIdx = activeIdx;
                     emitSpotifyEvent('st-sp-lyric');
@@ -2256,15 +2249,6 @@
         // Spotify 实时 DOM 局部更新器（进度条、双语歌词、音量、跑马灯与搜索页局部状态）
         let spProgressDragging = false;
         let spVolumeDragging = false;
-        let spLyricsManualScrollUntil = 0;
-        let spPendingScrollLyricsCard = false;
-
-        const scheduleRaf = (fn) => {
-            const raf = (hostWin && typeof hostWin.requestAnimationFrame === 'function')
-                ? hostWin.requestAnimationFrame.bind(hostWin)
-                : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16));
-            return raf(fn);
-        };
 
         const updateSpotifyMarquee = () => {
             const box = shadow.getElementById('sp-marquee-box');
@@ -2314,44 +2298,27 @@
             }
         };
 
-        const scrollLyricsListToActive = (fullList, targetRow, options = {}) => {
-            if (!fullList) return false;
-            const { instant = false } = options;
-            if (!targetRow) {
-                if (instant) fullList.scrollTop = 0;
-                else fullList.scrollTo({ top: 0, behavior: 'smooth' });
-                return true;
+        const computeCurrentLyricIdx = () => {
+            const lyrics = spotifyState.parsedLyrics || [];
+            if (lyrics.length === 0) return -1;
+            const ct = spotifyState.audio ? (spotifyState.audio.currentTime || 0) : 0;
+            let activeIdx = -1;
+            for (let i = 0; i < lyrics.length; i++) {
+                if (ct >= lyrics[i].time) activeIdx = i;
+                else break;
             }
-            if (fullList.clientHeight <= 0) return false;
-            const listRect = fullList.getBoundingClientRect();
-            const rowRect = targetRow.getBoundingClientRect();
-            if (listRect.height <= 0 || rowRect.height <= 0) return false;
-
-            const maxScroll = Math.max(0, fullList.scrollHeight - fullList.clientHeight);
-            const rawTop = fullList.scrollTop + (rowRect.top - listRect.top) - (fullList.clientHeight - rowRect.height) / 2;
-            const targetTop = Math.max(0, Math.min(maxScroll, rawTop));
-
-            if (instant) {
-                fullList.scrollTop = targetTop;
-            } else {
-                fullList.scrollTo({ top: targetTop, behavior: 'smooth' });
-            }
-            return true;
+            return activeIdx;
         };
 
         const syncSpotifyLyricDOM = (options = {}) => {
             if (!uiState.isPhoneOpen || uiState.currentApp !== 'spotify') return;
-            const opts = (options && typeof options === 'object' && !(options instanceof Event)) ? options : {};
-            const { instant = false, force = false, refreshIndex = false } = opts;
-
+            const instant = Boolean(options && options.instant);
             const curLineEl = shadow.getElementById('sp-lyric-cur');
             const transLineEl = shadow.getElementById('sp-lyric-trans');
             const nextLineEl = shadow.getElementById('sp-lyric-next');
             const lyrics = spotifyState.parsedLyrics || [];
-            if (refreshIndex && lyrics.length > 0 && spotifyState.audio && spotifyState.audio.src) {
-                spotifyState.currentLyricIdx = computeActiveLyricIdx(lyrics, spotifyState.audio.currentTime);
-            }
-            const idx = spotifyState.currentLyricIdx;
+            const idx = computeCurrentLyricIdx();
+            spotifyState.currentLyricIdx = idx;
             const showTrans = uiState.spotifyShowTrans !== false;
 
             if (curLineEl && nextLineEl) {
@@ -2373,19 +2340,27 @@
             const fullList = shadow.getElementById('sp-lyrics-full-list');
             if (fullList) {
                 const prevActive = fullList.querySelector('.sp-lyric-row.active');
-                const targetRow = idx >= 0
-                    ? fullList.querySelector(`.sp-lyric-row[data-sp-lyric-idx="${idx}"]`)
-                    : null;
-                if (prevActive && prevActive !== targetRow) prevActive.classList.remove('active');
-                if (targetRow && !targetRow.classList.contains('active')) targetRow.classList.add('active');
-
-                if (force || Date.now() >= spLyricsManualScrollUntil) {
-                    scrollLyricsListToActive(fullList, targetRow, { instant });
+                if (prevActive) prevActive.classList.remove('active');
+                if (idx >= 0) {
+                    const targetRow = fullList.querySelector(`.sp-lyric-row[data-sp-lyric-idx="${idx}"]`);
+                    if (targetRow) {
+                        targetRow.classList.add('active');
+                        const listRect = fullList.getBoundingClientRect();
+                        const rowRect = targetRow.getBoundingClientRect();
+                        const relativeTop = fullList.scrollTop + (rowRect.top - listRect.top);
+                        const targetTop = relativeTop - Math.max(0, (fullList.clientHeight - rowRect.height) * 0.5);
+                        fullList.scrollTo({
+                            top: Math.max(0, targetTop),
+                            behavior: instant ? 'auto' : 'smooth'
+                        });
+                    }
+                } else {
+                    fullList.scrollTo({ top: 0, behavior: instant ? 'auto' : 'smooth' });
                 }
             }
         };
 
-        const onSpotifyLyricChanged = () => syncSpotifyLyricDOM({ instant: false, force: false });
+        const onSpotifyLyricEvent = () => syncSpotifyLyricDOM({ instant: false });
 
         const buildMiniPlayerHtml = (curSong) => {
             if (!curSong) return '';
@@ -2500,14 +2475,12 @@
 
         hostWin.addEventListener('st-sp-update', onSpotifyStateChanged);
         hostWin.addEventListener('st-sp-progress', syncSpotifyProgressDOM);
-        hostWin.addEventListener('st-sp-lyric', onSpotifyLyricChanged);
+        hostWin.addEventListener('st-sp-lyric', onSpotifyLyricEvent);
         hostWin.addEventListener('st-sp-volume', syncSpotifyVolumeDOM);
 
         // --- 渲染 Spotify 手机音乐 App (正在播放 / 搜索 / 歌单队列) ---
         const renderSpotifyApp = (viewport) => {
             const curTab = uiState.spotifyTab || 'player';
-            const prevStageEl = viewport ? viewport.querySelector('.sp-player-stage') : null;
-            const prevStageScrollTop = (curTab === 'player' && prevStageEl) ? prevStageEl.scrollTop : null;
             const curSong = (spotifyState.currentIndex >= 0 && spotifyState.playlist[spotifyState.currentIndex])
                 ? spotifyState.playlist[spotifyState.currentIndex]
                 : null;
@@ -2528,10 +2501,8 @@
 
             if (curTab === 'player') {
                 const lyrics = spotifyState.parsedLyrics || [];
-                if (lyrics.length > 0 && spotifyState.audio && spotifyState.audio.src) {
-                    spotifyState.currentLyricIdx = computeActiveLyricIdx(lyrics, spotifyState.audio.currentTime);
-                }
-                const lIdx = spotifyState.currentLyricIdx;
+                const lIdx = computeCurrentLyricIdx();
+                spotifyState.currentLyricIdx = lIdx;
                 const showTrans = uiState.spotifyShowTrans !== false;
                 const hasTrans = lyrics.some(l => Boolean(l.trans));
                 const curLyricText = lyrics.length === 0
@@ -2858,59 +2829,11 @@
 
             // 正在播放页专属绑定
             if (curTab === 'player') {
-                const stageEl = viewport.querySelector('.sp-player-stage');
-                if (stageEl && prevStageScrollTop !== null) {
-                    stageEl.scrollTop = prevStageScrollTop;
-                }
-
-                scheduleRaf(updateSpotifyMarquee);
-
+                requestAnimationFrame(updateSpotifyMarquee);
                 if (uiState.spotifyLyricsExpanded) {
-                    const fullListEl = viewport.querySelector('#sp-lyrics-full-list');
-                    if (fullListEl) {
-                        const markManualScroll = () => {
-                            spLyricsManualScrollUntil = Date.now() + 3000;
-                        };
-                        fullListEl.addEventListener('wheel', markManualScroll, { passive: true });
-                        fullListEl.addEventListener('touchstart', markManualScroll, { passive: true });
-                        fullListEl.addEventListener('pointerdown', markManualScroll, { passive: true });
-                    }
-
-                    const shouldEnsureCardVisible = spPendingScrollLyricsCard;
-                    spPendingScrollLyricsCard = false;
-
-                    const alignExpandedLyrics = () => {
-                        syncSpotifyLyricDOM({ instant: true, force: true, refreshIndex: true });
-                    };
-
-                    alignExpandedLyrics();
-                    scheduleRaf(() => {
-                        alignExpandedLyrics();
-                        if (shouldEnsureCardVisible) {
-                            const curStageEl = shadow.querySelector('.sp-player-stage');
-                            const lyricsCardEl = shadow.querySelector('.sp-lyrics-card');
-                            if (curStageEl && lyricsCardEl) {
-                                const stageRect = curStageEl.getBoundingClientRect();
-                                const cardRect = lyricsCardEl.getBoundingClientRect();
-                                if (cardRect.bottom > stageRect.bottom) {
-                                    const delta = cardRect.bottom - stageRect.bottom + 10;
-                                    curStageEl.scrollTo({
-                                        top: Math.min(Math.max(0, curStageEl.scrollHeight - curStageEl.clientHeight), curStageEl.scrollTop + delta),
-                                        behavior: 'smooth'
-                                    });
-                                } else if (cardRect.top < stageRect.top) {
-                                    const delta = stageRect.top - cardRect.top + 8;
-                                    curStageEl.scrollTo({
-                                        top: Math.max(0, curStageEl.scrollTop - delta),
-                                        behavior: 'smooth'
-                                    });
-                                }
-                            }
-                        }
-                        scheduleRaf(alignExpandedLyrics);
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => syncSpotifyLyricDOM({ instant: true }));
                     });
-                } else {
-                    spPendingScrollLyricsCard = false;
                 }
 
                 const coverImgEl = viewport.querySelector('#sp-cover-img');
@@ -2938,27 +2861,19 @@
                 viewport.querySelector('#sp-mute-btn')?.addEventListener('click', () => SpotifyMethods.toggleMute());
                 viewport.querySelector('#sp-toggle-trans')?.addEventListener('click', () => {
                     uiState.spotifyShowTrans = uiState.spotifyShowTrans === false;
-                    spLyricsManualScrollUntil = 0;
                     renderCurrentApp();
                 });
                 viewport.querySelector('#sp-toggle-lyrics')?.addEventListener('click', () => {
                     uiState.spotifyLyricsExpanded = !uiState.spotifyLyricsExpanded;
-                    spLyricsManualScrollUntil = 0;
-                    spPendingScrollLyricsCard = Boolean(uiState.spotifyLyricsExpanded);
                     renderCurrentApp();
                 });
                 viewport.querySelectorAll('[data-sp-seek-time]').forEach(row => {
                     row.addEventListener('click', () => {
                         const t = parseFloat(row.getAttribute('data-sp-seek-time'));
                         if (!isNaN(t) && spotifyState.audio.src) {
-                            spLyricsManualScrollUntil = 0;
                             spotifyState.audio.currentTime = t;
-                            const clickedIdx = parseInt(row.getAttribute('data-sp-lyric-idx'), 10);
-                            spotifyState.currentLyricIdx = !isNaN(clickedIdx)
-                                ? clickedIdx
-                                : computeActiveLyricIdx(spotifyState.parsedLyrics, t);
-                            syncSpotifyLyricDOM({ instant: false, force: true });
                             syncMediaSessionPosition();
+                            syncSpotifyLyricDOM({ instant: false });
                             if (!spotifyState.isPlaying) spotifyState.audio.play().catch(() => {});
                         }
                     });
@@ -3006,14 +2921,9 @@
                         hostDoc.removeEventListener('mouseup', onPUp);
                         hostDoc.removeEventListener('touchend', onPUp);
                         if (spotifyState.audio.duration) {
-                            const seekTime = targetPct * spotifyState.audio.duration;
-                            spotifyState.audio.currentTime = seekTime;
-                            spLyricsManualScrollUntil = 0;
-                            if (spotifyState.parsedLyrics && spotifyState.parsedLyrics.length > 0) {
-                                spotifyState.currentLyricIdx = computeActiveLyricIdx(spotifyState.parsedLyrics, seekTime);
-                                syncSpotifyLyricDOM({ instant: false, force: true });
-                            }
+                            spotifyState.audio.currentTime = targetPct * spotifyState.audio.duration;
                             syncMediaSessionPosition();
+                            syncSpotifyLyricDOM({ instant: false });
                         }
                     };
                     pBar.addEventListener('mousedown', onPDown);
@@ -3373,7 +3283,7 @@
             cleanup: () => {
                 hostWin.removeEventListener('st-sp-update', onSpotifyStateChanged);
                 hostWin.removeEventListener('st-sp-progress', syncSpotifyProgressDOM);
-                hostWin.removeEventListener('st-sp-lyric', onSpotifyLyricChanged);
+                hostWin.removeEventListener('st-sp-lyric', onSpotifyLyricEvent);
                 hostWin.removeEventListener('st-sp-volume', syncSpotifyVolumeDOM);
                 searchReqId++;
                 if (spotifyState) spotifyState.playReqId++;
