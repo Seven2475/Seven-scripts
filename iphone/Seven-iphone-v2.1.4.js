@@ -12,7 +12,6 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     let hostDoc = document;
     try {
         if (window.parent && window.parent.document) {
-   
             hostWin = window.parent;
             hostDoc = window.parent.document;
         }
