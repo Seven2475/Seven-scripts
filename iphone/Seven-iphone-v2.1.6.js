@@ -250,12 +250,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         orbPos: null,
         triggerMode: 'orb', // 'orb' (悬浮窗按钮) | 'button' (快捷按钮)
         orbStyle: {
-            mode: 'icon',      // 'icon' (极简图标) | 'glass' (毛玻璃) | 'emoji' (文字/Emoji) | 'image' (自定义图片)
-            color: 'auto',     // 'auto' | '#rrggbb'
-            shape: 'circle',   // 'circle' | 'squircle'
+            mode: 'icon',      // 'icon' (图标) | 'emoji' (表情) | 'image' (图片)
+            color: 'auto',     // 'auto' | '#rrggbb' (仅图标模式生效)
+            shape: 'none',     // 'none' (原图) | 'circle' (圆形) | 'squircle' (圆角) (仅图片模式生效)
             size: 52,          // 40 ~ 72 (px)
             opacity: 100,      // 35 ~ 100 (%)
-            emoji: '📱',       // mode === 'emoji' 时显示的 Emoji 或短文字
+            emoji: '📱',       // mode === 'emoji' 时显示的表情
             imageUrl: ''       // mode === 'image' 时显示的图片 URL 或压缩后的 DataURL
         },
         subModelHistory: [], // 按聊天隔离：副模型独立产生的手机操作与回复记录
@@ -304,11 +304,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     const normalizeOrbStyle = (raw) => {
         const base = defaultLocalConfig.orbStyle;
         const src = (raw && typeof raw === 'object') ? raw : {};
-        const validModes = ['icon', 'glass', 'emoji', 'image'];
+        const validModes = ['icon', 'emoji', 'image'];
         const mode = validModes.includes(src.mode) ? src.mode : base.mode;
         const rawColor = typeof src.color === 'string' ? src.color.trim().toLowerCase() : '';
         const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(rawColor) ? rawColor : 'auto';
-        const shape = src.shape === 'squircle' ? 'squircle' : 'circle';
+        const validShapes = ['none', 'circle', 'squircle'];
+        const shape = validShapes.includes(src.shape) ? src.shape : base.shape;
         const parsedSize = Math.round(Number(src.size));
         const size = Number.isFinite(parsedSize) ? Math.max(40, Math.min(72, parsedSize)) : base.size;
         const parsedOpacity = Math.round(Number(src.opacity));
@@ -768,14 +769,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             --tg-icon-muted: #7f91a4;
         }
 
-        /* 悬浮小手机按钮（支持极简图标 / 毛玻璃 / 文字Emoji / 自定义图片） */
+        /* 悬浮小手机按钮（图标 / 纯表情 / 纯图片，无边框，其余区域保持 100% 透明） */
         .floating-orb {
             --orb-fg: #1f2937;
             --orb-screen-fill: rgba(255, 255, 255, 0.72);
             --orb-icon-shadow: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.22));
-            --orb-glass-bg: rgba(255, 255, 255, 0.78);
-            --orb-glass-border: rgba(255, 255, 255, 0.75);
-            --orb-glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.72);
             --orb-opacity: 1;
             position: fixed;
             width: 52px;
@@ -796,14 +794,11 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             transition: transform 0.22s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.22s ease, color 0.22s ease;
             z-index: 5510;
         }
-        .floating-orb.theme-dark,
-        .phone-shell.theme-dark .orb-preview-node {
+        .floating-orb.theme-dark.orb-mode-icon,
+        .phone-shell.theme-dark .orb-preview-node.orb-mode-icon {
             --orb-fg: #f3f4f6;
             --orb-screen-fill: rgba(24, 24, 28, 0.55);
             --orb-icon-shadow: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
-            --orb-glass-bg: rgba(34, 34, 38, 0.78);
-            --orb-glass-border: rgba(255, 255, 255, 0.16);
-            --orb-glass-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
         .floating-orb:hover {
             transform: translateY(-2px) scale(1.06);
@@ -836,35 +831,35 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             align-items: center;
             justify-content: center;
             position: relative;
-            pointer-events: none;
-            user-select: none;
-            box-sizing: border-box;
-            transition: border-radius 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-        }
-        .orb-visual.mode-icon {
             background: transparent;
             border: none;
             box-shadow: none;
+            pointer-events: none;
+            user-select: none;
+            box-sizing: border-box;
         }
-        .orb-visual.mode-glass,
+        .orb-visual.mode-icon,
         .orb-visual.mode-emoji {
-            border-radius: 50%;
-            background: var(--orb-custom-bg, var(--orb-glass-bg));
-            border: 1px solid var(--orb-custom-border, var(--orb-glass-border));
-            box-shadow: var(--orb-glass-shadow);
-            backdrop-filter: blur(14px) saturate(180%);
-            -webkit-backdrop-filter: blur(14px) saturate(180%);
-            overflow: hidden;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            border-radius: 0;
+            overflow: visible;
         }
         .orb-visual.mode-image {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            border-radius: 0;
+            overflow: visible;
+        }
+        .orb-visual.mode-image.shape-circle {
             border-radius: 50%;
-            background: var(--orb-glass-bg);
-            border: 1.5px solid var(--orb-glass-border);
-            box-shadow: var(--orb-glass-shadow);
             overflow: hidden;
         }
-        .orb-visual.shape-squircle {
-            border-radius: 28%;
+        .orb-visual.mode-image.shape-squircle {
+            border-radius: 26%;
+            overflow: hidden;
         }
         .orb-phone-svg {
             width: 77%;
@@ -873,12 +868,6 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             pointer-events: none;
             filter: var(--orb-icon-shadow);
             transition: var(--transition-base);
-        }
-        .orb-visual.mode-glass .orb-phone-svg,
-        .orb-visual.mode-image .orb-phone-svg {
-            width: 56%;
-            height: 56%;
-            filter: none;
         }
         .floating-orb:hover .orb-phone-svg {
             transform: scale(1.04);
@@ -890,20 +879,29 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             width: 100%;
             height: 100%;
             line-height: 1;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: var(--orb-fg);
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            filter: none;
             pointer-events: none;
             user-select: none;
         }
         .orb-custom-img {
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
             display: block;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            filter: none;
             pointer-events: none;
             user-select: none;
             -webkit-user-drag: none;
+        }
+        .orb-visual.mode-image.shape-circle .orb-custom-img,
+        .orb-visual.mode-image.shape-squircle .orb-custom-img {
+            object-fit: cover;
         }
         .orb-badge {
             position: absolute;
@@ -5597,12 +5595,12 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             --orb-fg: #1f2937;
             --orb-screen-fill: rgba(255, 255, 255, 0.72);
             --orb-icon-shadow: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.18));
-            --orb-glass-bg: rgba(255, 255, 255, 0.82);
-            --orb-glass-border: rgba(0, 0, 0, 0.08);
-            --orb-glass-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
             display: flex;
             align-items: center;
             justify-content: center;
+            background: transparent;
+            border: none;
+            box-shadow: none;
             color: var(--orb-fg);
             opacity: var(--orb-opacity, 1);
             transition: width 0.15s ease, height 0.15s ease, opacity 0.15s ease;
@@ -6259,16 +6257,6 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             <line x1="9.8" y1="19.1" x2="14.2" y2="19.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
     `;
-    const orbHexToRgba = (hex, alpha) => {
-        if (!hex || typeof hex !== 'string') return '';
-        let h = hex.replace('#', '').trim();
-        if (h.length === 3) h = h.split('').map(c => c + c).join('');
-        if (!/^[0-9a-fA-F]{6}$/.test(h)) return '';
-        const r = parseInt(h.slice(0, 2), 16);
-        const g = parseInt(h.slice(2, 4), 16);
-        const b = parseInt(h.slice(4, 6), 16);
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-    };
     const escapeOrbHtml = (str) => String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -6278,30 +6266,26 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     const renderOrbVisualInto = (hostNode, visualNode, rawStyle, isPreview = false) => {
         if (!hostNode || !visualNode) return;
         const cfg = normalizeOrbStyle(rawStyle);
-        const isDark = localConfig.theme === 'dark';
         const pxSize = isPreview ? Math.max(30, Math.min(46, Math.round(cfg.size * 0.72))) : cfg.size;
         hostNode.style.width = pxSize + 'px';
         hostNode.style.height = pxSize + 'px';
         hostNode.style.setProperty('--orb-opacity', String((cfg.opacity / 100).toFixed(2)));
         hostNode.classList.toggle('orb-mode-icon', cfg.mode === 'icon');
-        hostNode.classList.toggle('orb-color-auto', cfg.color === 'auto');
+        hostNode.classList.toggle('orb-color-auto', cfg.mode === 'icon' && cfg.color === 'auto');
 
-        if (cfg.color !== 'auto' && cfg.mode !== 'image') {
+        if (cfg.mode === 'icon' && cfg.color !== 'auto') {
             hostNode.style.setProperty('--orb-fg', cfg.color);
-            visualNode.style.setProperty('--orb-custom-bg', orbHexToRgba(cfg.color, isDark ? 0.24 : 0.16));
-            visualNode.style.setProperty('--orb-custom-border', orbHexToRgba(cfg.color, isDark ? 0.52 : 0.42));
         } else {
             hostNode.style.removeProperty('--orb-fg');
-            visualNode.style.removeProperty('--orb-custom-bg');
-            visualNode.style.removeProperty('--orb-custom-border');
         }
 
-        visualNode.className = `orb-visual mode-${cfg.mode} ${cfg.mode !== 'icon' && cfg.shape === 'squircle' ? 'shape-squircle' : ''}`;
+        const shapeCls = (cfg.mode === 'image' && cfg.shape !== 'none') ? `shape-${cfg.shape}` : '';
+        visualNode.className = `orb-visual mode-${cfg.mode} ${shapeCls}`.trim();
 
         if (cfg.mode === 'emoji') {
             const len = Array.from(cfg.emoji).length;
-            const ratio = len <= 1 ? 0.48 : (len === 2 ? 0.34 : 0.25);
-            const fontPx = Math.max(11, Math.round(pxSize * ratio));
+            const ratio = len <= 1 ? 0.72 : (len === 2 ? 0.46 : 0.32);
+            const fontPx = Math.max(14, Math.round(pxSize * ratio));
             visualNode.innerHTML = `<span class="orb-custom-emoji" style="font-size:${fontPx}px;">${escapeOrbHtml(cfg.emoji)}</span>`;
         } else if (cfg.mode === 'image' && cfg.imageUrl) {
             visualNode.innerHTML = '';
@@ -14747,14 +14731,26 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
                             <div class="ig-mode-pill" style="width:100%;">
                                 <button class="ig-mode-btn ${orbCfg.mode === 'icon' ? 'active' : ''}" data-orb-mode="icon" style="flex:1;padding:6px 4px;">图标</button>
-                                <button class="ig-mode-btn ${orbCfg.mode === 'glass' ? 'active' : ''}" data-orb-mode="glass" style="flex:1;padding:6px 4px;">毛玻璃</button>
-                                <button class="ig-mode-btn ${orbCfg.mode === 'emoji' ? 'active' : ''}" data-orb-mode="emoji" style="flex:1;padding:6px 4px;">文字</button>
+                                <button class="ig-mode-btn ${orbCfg.mode === 'emoji' ? 'active' : ''}" data-orb-mode="emoji" style="flex:1;padding:6px 4px;">表情</button>
                                 <button class="ig-mode-btn ${orbCfg.mode === 'image' ? 'active' : ''}" data-orb-mode="image" style="flex:1;padding:6px 4px;">图片</button>
                             </div>
 
+                            ${orbCfg.mode === 'icon' ? `
+                            <div class="orb-control-row">
+                                <div class="orb-color-dots">
+                                    ${ORB_STYLE_PRESET_COLORS.map(c => `
+                                        <button type="button" class="orb-color-dot ${c === 'auto' ? 'is-auto' : ''} ${orbCfg.color === c ? 'active' : ''}" data-orb-color="${c}" ${c !== 'auto' ? `style="background:${c};"` : ''} title="${c === 'auto' ? '跟随主题' : c}"></button>
+                                    `).join('')}
+                                    <label class="orb-color-picker-wrap ${isCustomColor ? 'active' : ''}" title="自定义颜色" ${isCustomColor ? `style="background:${orbCfg.color};"` : ''}>
+                                        <input type="color" id="orb-custom-color-input" value="${pickerValue}">
+                                    </label>
+                                </div>
+                            </div>
+                            ` : ''}
+
                             ${orbCfg.mode === 'emoji' ? `
                             <div style="display:flex;gap:6px;align-items:center;">
-                                <input class="modal-input" id="orb-emoji-input" maxlength="8" value="${escapeOrbHtml(orbCfg.emoji)}" placeholder="Emoji 或 1-2 字" style="min-width:0;flex:1;padding:6px 9px;font-size:12px;">
+                                <input class="modal-input" id="orb-emoji-input" maxlength="8" value="${escapeOrbHtml(orbCfg.emoji)}" placeholder="输入表情" style="min-width:0;flex:1;padding:6px 9px;font-size:12px;">
                                 <div class="orb-emoji-chips">
                                     ${ORB_STYLE_EMOJI_PRESETS.map(em => `<button class="orb-emoji-chip ${orbCfg.emoji === em ? 'active' : ''}" type="button" data-orb-emoji="${em}">${em}</button>`).join('')}
                                 </div>
@@ -14768,26 +14764,15 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                                 <button class="modal-btn cancel" id="orb-img-upload-btn" type="button" style="flex:0 0 auto;padding:6px 9px;font-size:12px;" title="上传本地图片">本地</button>
                                 <input type="file" id="orb-img-file-input" accept="image/*" style="display:none;">
                             </div>
-                            ` : ''}
-
                             <div class="orb-control-row">
-                                ${orbCfg.mode !== 'image' ? `
-                                <div class="orb-color-dots">
-                                    ${ORB_STYLE_PRESET_COLORS.map(c => `
-                                        <button type="button" class="orb-color-dot ${c === 'auto' ? 'is-auto' : ''} ${orbCfg.color === c ? 'active' : ''}" data-orb-color="${c}" ${c !== 'auto' ? `style="background:${c};"` : ''} title="${c === 'auto' ? '跟随主题' : c}"></button>
-                                    `).join('')}
-                                    <label class="orb-color-picker-wrap ${isCustomColor ? 'active' : ''}" title="自定义颜色" ${isCustomColor ? `style="background:${orbCfg.color};"` : ''}>
-                                        <input type="color" id="orb-custom-color-input" value="${pickerValue}">
-                                    </label>
-                                </div>
-                                ` : `<span style="font-size:11px;color:var(--ios-text-secondary);">裁剪形状</span>`}
-                                ${orbCfg.mode !== 'icon' ? `
+                                <span style="font-size:11px;color:var(--ios-text-secondary);">裁剪形状</span>
                                 <div class="orb-shape-pill">
+                                    <button type="button" class="orb-shape-btn ${orbCfg.shape === 'none' ? 'active' : ''}" data-orb-shape="none">原图</button>
                                     <button type="button" class="orb-shape-btn ${orbCfg.shape === 'circle' ? 'active' : ''}" data-orb-shape="circle">圆形</button>
                                     <button type="button" class="orb-shape-btn ${orbCfg.shape === 'squircle' ? 'active' : ''}" data-orb-shape="squircle">圆角</button>
                                 </div>
-                                ` : ''}
                             </div>
+                            ` : ''}
 
                             <div class="orb-slider-grid">
                                 <div class="orb-slider-item">
@@ -15303,7 +15288,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
 
             viewport.querySelectorAll('[data-orb-shape]').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const shape = btn.getAttribute('data-orb-shape') === 'squircle' ? 'squircle' : 'circle';
+                    const rawShape = btn.getAttribute('data-orb-shape');
+                    const shape = (rawShape === 'circle' || rawShape === 'squircle') ? rawShape : 'none';
                     updateOrbStylePatch({ shape });
                     viewport.querySelectorAll('[data-orb-shape]').forEach(b => b.classList.toggle('active', b.getAttribute('data-orb-shape') === shape));
                 });
@@ -15360,6 +15346,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
                             canvas.height = Math.max(1, Math.round(ih * scale));
                             const ctx = canvas.getContext('2d');
                             if (ctx) {
+                                ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                                 let webp = '';
                                 try { webp = canvas.toDataURL('image/webp', 0.88); } catch (err) {}
