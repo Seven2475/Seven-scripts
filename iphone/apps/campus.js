@@ -1671,6 +1671,155 @@
             color: var(--cp-sub);
             line-height: 1.6;
         }
+
+        /* 顶栏快捷操作按钮与一键清除按钮 */
+        .cp-icon-btn.is-icon-only {
+            width: 28px;
+            padding: 0;
+            justify-content: center;
+        }
+        .cp-icon-btn.cp-quick-btn {
+            background: var(--cp-accent-soft);
+            color: var(--cp-accent);
+            border-color: var(--cp-accent-border);
+        }
+        .cp-icon-btn.cp-quick-btn.is-cute {
+            background: var(--cp-cute-soft);
+            color: var(--cp-cute-accent);
+            border-color: var(--cp-cute-border);
+        }
+        .cp-icon-btn.cp-quick-btn.is-ug {
+            background: rgba(225, 29, 116, 0.14);
+            color: var(--cp-ug-accent);
+            border-color: rgba(225, 29, 116, 0.3);
+        }
+        .cp-icon-btn.cp-clear-btn:hover {
+            color: var(--cp-red);
+            border-color: rgba(255, 59, 48, 0.32);
+            background: var(--cp-red-soft);
+        }
+        .cp-empty-actions {
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .cp-empty-actions .cp-empty-btn {
+            margin-top: 0;
+        }
+        .cp-empty-btn.is-secondary {
+            background: var(--cp-surface-soft);
+            color: var(--cp-text);
+        }
+
+        /* 匿名榜单发起抽屉 */
+        .cp-board-body {
+            padding: 10px 14px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .cp-board-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cp-board-card {
+            background: var(--cp-bg);
+            border: 1px solid var(--cp-border);
+            border-radius: 14px;
+            overflow: hidden;
+            transition: border-color 0.16s ease, background 0.16s ease;
+        }
+        .cp-board-card.expanded {
+            border-color: var(--cp-ar-accent, var(--cp-accent));
+            background: var(--cp-ar-soft, var(--cp-accent-soft));
+        }
+        .cp-board-card-head {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--cp-text);
+            padding: 11px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+        }
+        .cp-board-card-head:active { opacity: 0.78; }
+        .cp-board-card-left {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+        .cp-board-emoji {
+            font-size: 17px;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .cp-board-name {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--cp-text);
+        }
+        .cp-board-card-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            font-size: 11px;
+            color: var(--cp-muted);
+        }
+        .cp-board-direct-tag {
+            font-size: 10px;
+            font-weight: 750;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: var(--cp-ar-soft, var(--cp-accent-soft));
+            color: var(--cp-ar-accent, var(--cp-accent));
+        }
+        .cp-board-options {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            padding: 0 10px 10px;
+        }
+        .cp-board-opt-btn {
+            border: 1px solid var(--cp-border);
+            background: var(--cp-surface);
+            color: var(--cp-text);
+            border-radius: 10px;
+            padding: 8px 6px;
+            font-size: 11.5px;
+            font-weight: 750;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .cp-board-opt-btn:hover {
+            border-color: var(--cp-ar-accent, var(--cp-accent));
+            color: var(--cp-ar-accent, var(--cp-accent));
+        }
+        .cp-board-opt-btn:active { transform: scale(0.95); }
+        .cp-board-tip {
+            font-size: 11px;
+            color: var(--cp-muted);
+            text-align: center;
+            line-height: 1.5;
+            padding-top: 2px;
+        }
     `;
 
     // =========================================================================
@@ -2228,6 +2377,70 @@
         let rankingData = { sfw: [], underground: [], latestKind: '' };
         let lastCampusInsertedText = '';
 
+        // 匿名榜单快捷发起配置（SFW / NSFW）
+        const CAMPUS_BOARD_CATALOG = {
+            SFW: [
+                {
+                    id: 'angel',
+                    emoji: '💍',
+                    label: '天使榜',
+                    options: [
+                        { emoji: '🚹', label: '好男孩榜', boardName: '好男孩榜', gender: '' },
+                        { emoji: '🚺', label: '好女孩榜', boardName: '好女孩榜', gender: '' },
+                        { emoji: '🔀', label: '混合天使榜', boardName: '好男孩/好女孩混合榜', gender: '' }
+                    ]
+                },
+                {
+                    id: 'love',
+                    emoji: '💕',
+                    label: '看TA恋爱榜',
+                    options: [
+                        { emoji: '🚹', label: '男榜', boardName: '最想看TA恋爱榜', gender: '男榜' },
+                        { emoji: '🚺', label: '女榜', boardName: '最想看TA恋爱榜', gender: '女榜' },
+                        { emoji: '🔀', label: '混合榜', boardName: '最想看TA恋爱榜', gender: '混合榜' }
+                    ]
+                },
+                {
+                    id: 'funny',
+                    emoji: '🍉',
+                    label: '随机搞笑榜',
+                    options: [
+                        { emoji: '🚹', label: '男榜', boardName: '随机可爱搞笑榜', gender: '男榜' },
+                        { emoji: '🚺', label: '女榜', boardName: '随机可爱搞笑榜', gender: '女榜' },
+                        { emoji: '🔀', label: '混合榜', boardName: '随机可爱搞笑榜', gender: '混合榜' }
+                    ]
+                }
+            ],
+            NSFW: [
+                {
+                    id: 'exp',
+                    emoji: '👀',
+                    label: '性爱经验榜',
+                    options: [
+                        { emoji: '🚹', label: '男榜', boardName: '性爱经验排行榜', gender: '男榜' },
+                        { emoji: '🚺', label: '女榜', boardName: '性爱经验排行榜', gender: '女榜' },
+                        { emoji: '🔀', label: '混合榜', boardName: '性爱经验排行榜', gender: '混合榜' }
+                    ]
+                },
+                {
+                    id: 'eat',
+                    emoji: '🍑',
+                    label: '全校必吃榜',
+                    options: [
+                        { emoji: '🚹', label: '男榜', boardName: '全校必吃榜', gender: '男榜' },
+                        { emoji: '🚺', label: '女榜', boardName: '全校必吃榜', gender: '女榜' },
+                        { emoji: '🔀', label: '混合榜', boardName: '全校必吃榜', gender: '混合榜' }
+                    ]
+                },
+                {
+                    id: 'size',
+                    emoji: '🍆',
+                    label: '尺寸排行榜',
+                    direct: { boardName: '尺寸排行榜', gender: '男榜' }
+                }
+            ]
+        };
+
         // 校报 & 匿名榜局部视图状态（独立在模块内部，无需改动主手机 uiState）
         const localView = {
             newsSubTab: 'official',      // 'official' | 'gossip'
@@ -2239,7 +2452,10 @@
             ugSelectedId: '',
             archiveKind: '',             // '' | 'news' | 'sfw' | 'underground'
             archiveQuery: '',
-            archiveFilter: 'all'         // 'all' | 'starred'
+            archiveFilter: 'all',        // 'all' | 'starred'
+            boardDrawerOpen: false,      // 是否展开匿名榜单发起抽屉
+            boardDrawerCat: 'SFW',       // 'SFW' | 'NSFW'
+            boardDrawerExpandedId: ''    // 当前展开选项的榜单 id
         };
 
         let activeTypingToken = 0;
@@ -2593,11 +2809,21 @@
             syncFromFloors(getChatFloorTexts());
         }
 
-        const fillCampusTextToHostInput = (text, toastMsg) => {
+        const safeEscapeForST = (str) => {
+            if (typeof escapeForST === 'function') return escapeForST(str);
+            if (typeof str !== 'string') return str;
+            return str.replace(/(\\+)?([|{}])/g, (match, slashes, char) => {
+                const s = slashes || '';
+                return s + s + '\\' + char;
+            });
+        };
+
+        const fillCampusTextToHostInput = (text, toastMsg, options) => {
+            const appendOnly = Boolean(options && options.appendOnly);
             const ta = typeof getHostTextarea === 'function' ? getHostTextarea() : null;
             if (ta && typeof writeHostTextarea === 'function') {
                 let val = ta.value || '';
-                if (lastCampusInsertedText && val.includes(lastCampusInsertedText)) {
+                if (!appendOnly && lastCampusInsertedText && val.includes(lastCampusInsertedText)) {
                     val = val.replace(lastCampusInsertedText, () => text);
                 } else if (val.trim()) {
                     val = val.replace(/\s+$/, '') + '\n' + text;
@@ -2605,7 +2831,7 @@
                     val = text;
                 }
                 writeHostTextarea(ta, val);
-                lastCampusInsertedText = text;
+                lastCampusInsertedText = appendOnly ? '' : text;
                 try {
                     ta.focus({ preventScroll: true });
                     ta.setSelectionRange(val.length, val.length);
@@ -2616,15 +2842,125 @@
                 return true;
             }
             if (typeof triggerSlash === 'function') {
-                const escaped = typeof escapeForST === 'function' ? escapeForST(text) : text;
+                let currentText = '';
+                try {
+                    const fallbackTa = (hostDoc && hostDoc.getElementById('send_textarea')) || null;
+                    if (fallbackTa) currentText = fallbackTa.value || '';
+                } catch (e) {}
+                const finalText = currentText.trim()
+                    ? `${currentText.replace(/\s+$/, '')}\n${text}`
+                    : text;
+                const escaped = safeEscapeForST(finalText);
                 triggerSlash(`/setinput ${escaped}`);
-                lastCampusInsertedText = text;
+                lastCampusInsertedText = appendOnly ? '' : text;
                 notifyIsland(toastMsg || '📅 已将日程填入输入框');
                 if (typeof closePhone === 'function') closePhone();
                 return true;
             }
             notifyIsland('⚠️ 未找到酒馆输入框');
             return false;
+        };
+
+        const clearHostInput = () => {
+            const ta = typeof getHostTextarea === 'function' ? getHostTextarea() : null;
+            if (ta && typeof writeHostTextarea === 'function') {
+                const hadText = Boolean((ta.value || '').trim());
+                writeHostTextarea(ta, '');
+                lastCampusInsertedText = '';
+                try {
+                    ta.focus({ preventScroll: true });
+                } catch (e) {}
+                notifyIsland(hadText ? '🧹 已一键清空酒馆输入框' : '酒馆输入框已经是空的');
+                return true;
+            }
+            if (typeof triggerSlash === 'function') {
+                triggerSlash('/setinput ');
+                lastCampusInsertedText = '';
+                notifyIsland('🧹 已一键清空酒馆输入框');
+                return true;
+            }
+            notifyIsland('⚠️ 未找到酒馆输入框');
+            return false;
+        };
+
+        const triggerBoardCommand = (boardName, gender, category) => {
+            const genderText = gender ? `（${gender}）` : '';
+            const promptMsg = category === 'SFW'
+                ? `[系统提示：{{user}}手机收到了校园匿名论坛推送。请立即中断常规叙事，根据设定规则生成SFW榜单【${boardName}${genderText}】。必须严格使用<cute_poster>标签格式输出榜单内容及结语点评。]`
+                : `[系统提示：{{user}}手机收到了校园匿名论坛推送。请立即中断常规叙事，根据设定规则生成NSFW榜单【${boardName}${genderText}】。必须严格使用<gossip_poster>标签格式输出榜单内容及恶俗点评。]`;
+
+            localView.boardDrawerOpen = false;
+            localView.boardDrawerExpandedId = '';
+            fillCampusTextToHostInput(
+                promptMsg,
+                `🔥 已追加榜单指令：${boardName}${genderText}`,
+                { appendOnly: true }
+            );
+        };
+
+        const renderBoardDrawerHtml = () => {
+            if (!localView.boardDrawerOpen) return '';
+            const cat = localView.boardDrawerCat === 'NSFW' ? 'NSFW' : 'SFW';
+            const themeCls = cat === 'NSFW' ? 'is-ug' : 'is-cute';
+            const boards = CAMPUS_BOARD_CATALOG[cat] || [];
+            return `
+                <div class="cp-archive-overlay" id="cp-board-overlay">
+                    <div class="cp-archive-sheet ${themeCls}" id="cp-board-sheet">
+                        <div class="cp-archive-handle"></div>
+                        <div class="cp-archive-head">
+                            <div class="cp-archive-title-wrap">
+                                <span class="cp-archive-title">🔥 发起匿名榜单</span>
+                                <span class="cp-archive-total">${cat}</span>
+                            </div>
+                            <button class="cp-archive-close" id="cp-board-close-btn" title="关闭">
+                                <i class="fas fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="cp-board-body scroll-y">
+                            <div class="cp-segment">
+                                <button class="cp-seg-btn is-cute ${cat === 'SFW' ? 'active' : ''}" data-cp-board-cat="SFW">
+                                    <span>😇 SFW 心动榜</span>
+                                </button>
+                                <button class="cp-seg-btn is-ug ${cat === 'NSFW' ? 'active' : ''}" data-cp-board-cat="NSFW">
+                                    <span>😈 NSFW 地下榜</span>
+                                </button>
+                            </div>
+                            <div class="cp-board-list">
+                                ${boards.map((b) => {
+                                    const isDirect = Boolean(b.direct);
+                                    const isExpanded = !isDirect && localView.boardDrawerExpandedId === b.id;
+                                    return `
+                                        <div class="cp-board-card ${isExpanded ? 'expanded' : ''}">
+                                            <button class="cp-board-card-head" data-cp-board-toggle="${b.id}">
+                                                <span class="cp-board-card-left">
+                                                    <span class="cp-board-emoji">${b.emoji}</span>
+                                                    <span class="cp-board-name">${cpEscapeHtml(b.label)}</span>
+                                                </span>
+                                                <span class="cp-board-card-right">
+                                                    ${isDirect
+                                                        ? '<span class="cp-board-direct-tag">直出男榜</span><i class="fas fa-paper-plane"></i>'
+                                                        : `<i class="fas fa-chevron-${isExpanded ? 'up' : 'down'}"></i>`}
+                                                </span>
+                                            </button>
+                                            ${isExpanded && Array.isArray(b.options) ? `
+                                                <div class="cp-board-options">
+                                                    ${b.options.map((opt, oIdx) => `
+                                                        <button class="cp-board-opt-btn" data-cp-board-id="${b.id}" data-cp-board-opt="${oIdx}">
+                                                            <span>${opt.emoji}</span>
+                                                            <span>${cpEscapeHtml(opt.label)}</span>
+                                                        </button>
+                                                    `).join('')}
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                            <div class="cp-board-tip">选择后将追加至酒馆输入框，确认后手动发送即可</div>
+                        </div>
+                    </div>
+                </div>
+            `;
         };
 
         const buildActionText = (role, timeStr, title) => {
@@ -2647,9 +2983,14 @@
                         <div class="cp-empty-desc">
                             Campus 会自动读取对话中的<b>学生日程</b>（&lt;日程面板&gt;）与<b>教职工日程</b>（&lt;日程日期&gt;），并按当前剧情时间自动标注进行中与待办事项。
                         </div>
-                        <button class="cp-empty-btn" id="cp-empty-resync-btn">
-                            <i class="fas fa-rotate" style="margin-right:5px;"></i>立即同步聊天记录
-                        </button>
+                        <div class="cp-empty-actions">
+                            <button class="cp-empty-btn" data-cp-quick-action="schedule">
+                                <i class="fas fa-calendar-plus" style="margin-right:5px;"></i>查看日程
+                            </button>
+                            <button class="cp-empty-btn is-secondary" id="cp-empty-resync-btn">
+                                <i class="fas fa-rotate" style="margin-right:5px;"></i>同步记录
+                            </button>
+                        </div>
                     </div>
                 `;
             }
@@ -2862,9 +3203,14 @@
                         <div class="cp-empty-desc">
                             Campus 会自动抓取对话中的 <b>&lt;wcmh_newspaper&gt;</b> 校报内容，分为官方公告（Bulletin）、校园传闻（Gossip）与隐秘情报（Classified Intel）。
                         </div>
-                        <button class="cp-empty-btn" id="cp-empty-resync-btn">
-                            <i class="fas fa-rotate" style="margin-right:5px;"></i>立即同步聊天记录
-                        </button>
+                        <div class="cp-empty-actions">
+                            <button class="cp-empty-btn" data-cp-quick-action="news">
+                                <i class="fas fa-newspaper" style="margin-right:5px;"></i>查看校报
+                            </button>
+                            <button class="cp-empty-btn is-secondary" id="cp-empty-resync-btn">
+                                <i class="fas fa-rotate" style="margin-right:5px;"></i>同步记录
+                            </button>
+                        </div>
                     </div>
                 `;
             }
@@ -2996,9 +3342,14 @@
                         <div class="cp-empty-desc">
                             Campus 会自动收录全校<b>心动榜</b>（&lt;cute_poster&gt;）与<b>地下八卦榜</b>（&lt;gossip_poster&gt;），并完整保留历期榜单供随时翻看。
                         </div>
-                        <button class="cp-empty-btn" id="cp-empty-resync-btn">
-                            <i class="fas fa-rotate" style="margin-right:5px;"></i>立即同步聊天记录
-                        </button>
+                        <div class="cp-empty-actions">
+                            <button class="cp-empty-btn" data-cp-quick-action="ranking">
+                                <i class="fas fa-fire" style="margin-right:5px;"></i>发起匿名榜单
+                            </button>
+                            <button class="cp-empty-btn is-secondary" id="cp-empty-resync-btn">
+                                <i class="fas fa-rotate" style="margin-right:5px;"></i>同步记录
+                            </button>
+                        </div>
                     </div>
                 `;
             }
@@ -3213,6 +3564,22 @@
             }
 
             const archiveDrawerHtml = (curTab === 'news' || curTab === 'ranking') ? renderArchiveDrawerHtml() : '';
+            const boardDrawerHtml = renderBoardDrawerHtml();
+            const effRankThemeCls = resolveEffectiveRankingSubTab() === 'underground' ? 'is-ug' : 'is-cute';
+            const quickActionBtnHtml = curTab === 'schedule'
+                ? `<button class="cp-icon-btn cp-quick-btn" data-cp-quick-action="schedule" title="向酒馆输入框追加：查看日程">
+                       <i class="fas fa-calendar-plus"></i>
+                       <span>查日程</span>
+                   </button>`
+                : (curTab === 'news'
+                    ? `<button class="cp-icon-btn cp-quick-btn" data-cp-quick-action="news" title="向酒馆输入框追加：查看校报">
+                           <i class="fas fa-newspaper"></i>
+                           <span>看校报</span>
+                       </button>`
+                    : `<button class="cp-icon-btn cp-quick-btn ${effRankThemeCls}" data-cp-quick-action="ranking" title="选择并追加匿名榜单生成指令">
+                           <i class="fas fa-fire"></i>
+                           <span>刷榜单</span>
+                       </button>`);
 
             viewport.innerHTML = `
                 <div class="cp-container role-${activeRole}">
@@ -3227,13 +3594,17 @@
                             </div>
                         </div>
                         <div class="cp-header-actions">
+                            ${quickActionBtnHtml}
                             ${curTab === 'schedule' && hasBothRoles ? `
                                 <button class="cp-icon-btn ${roleFilter !== 'auto' ? 'active' : ''}" id="cp-role-switch-btn" title="切换学生/教务视角">
                                     <i class="fas fa-repeat"></i>
                                     <span>${roleFilter === 'auto' ? '自动' : (roleFilter === 'faculty' ? '教务' : '学生')}</span>
                                 </button>
                             ` : ''}
-                            <button class="cp-icon-btn" id="cp-resync-btn" title="重新从聊天记录同步">
+                            <button class="cp-icon-btn is-icon-only cp-clear-btn" id="cp-clear-input-btn" title="一键清空酒馆输入框">
+                                <i class="fas fa-eraser"></i>
+                            </button>
+                            <button class="cp-icon-btn is-icon-only" id="cp-resync-btn" title="重新从聊天记录同步">
                                 <i class="fas fa-rotate"></i>
                             </button>
                         </div>
@@ -3260,6 +3631,7 @@
                         </button>
                     </div>
                     ${archiveDrawerHtml}
+                    ${boardDrawerHtml}
                 </div>
             `;
 
@@ -3289,6 +3661,80 @@
                 renderCurrentApp();
             });
 
+            viewport.querySelector('#cp-clear-input-btn')?.addEventListener('click', () => {
+                clearHostInput();
+            });
+
+            viewport.querySelectorAll('[data-cp-quick-action]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const action = btn.getAttribute('data-cp-quick-action');
+                    if (action === 'schedule') {
+                        fillCampusTextToHostInput('{{user}}查看日程', '📅 已追加：查看日程', { appendOnly: true });
+                    } else if (action === 'news') {
+                        fillCampusTextToHostInput('{{user}}查看校报', '📰 已追加：查看校报', { appendOnly: true });
+                    } else if (action === 'ranking') {
+                        const effSub = resolveEffectiveRankingSubTab();
+                        localView.archiveKind = '';
+                        localView.boardDrawerCat = effSub === 'underground' ? 'NSFW' : 'SFW';
+                        localView.boardDrawerExpandedId = '';
+                        localView.boardDrawerOpen = true;
+                        renderCurrentApp();
+                    }
+                });
+            });
+
+            // 匿名榜单发起抽屉交互
+            const boardOverlayEl = viewport.querySelector('#cp-board-overlay');
+            if (boardOverlayEl && localView.boardDrawerOpen) {
+                const closeBoardDrawer = () => {
+                    localView.boardDrawerOpen = false;
+                    localView.boardDrawerExpandedId = '';
+                    renderCurrentApp();
+                };
+                boardOverlayEl.addEventListener('click', (e) => {
+                    if (e.target === boardOverlayEl) closeBoardDrawer();
+                });
+                viewport.querySelector('#cp-board-close-btn')?.addEventListener('click', closeBoardDrawer);
+
+                viewport.querySelectorAll('[data-cp-board-cat]').forEach(catBtn => {
+                    catBtn.addEventListener('click', () => {
+                        const nextCat = catBtn.getAttribute('data-cp-board-cat');
+                        if (nextCat && nextCat !== localView.boardDrawerCat) {
+                            localView.boardDrawerCat = nextCat;
+                            localView.boardDrawerExpandedId = '';
+                            renderCurrentApp();
+                        }
+                    });
+                });
+
+                viewport.querySelectorAll('[data-cp-board-toggle]').forEach(headBtn => {
+                    headBtn.addEventListener('click', () => {
+                        const bid = headBtn.getAttribute('data-cp-board-toggle');
+                        const cat = localView.boardDrawerCat === 'NSFW' ? 'NSFW' : 'SFW';
+                        const board = (CAMPUS_BOARD_CATALOG[cat] || []).find(item => item.id === bid);
+                        if (!board) return;
+                        if (board.direct) {
+                            triggerBoardCommand(board.direct.boardName, board.direct.gender, cat);
+                            return;
+                        }
+                        localView.boardDrawerExpandedId = localView.boardDrawerExpandedId === bid ? '' : bid;
+                        renderCurrentApp();
+                    });
+                });
+
+                viewport.querySelectorAll('[data-cp-board-opt]').forEach(optBtn => {
+                    optBtn.addEventListener('click', () => {
+                        const bid = optBtn.getAttribute('data-cp-board-id');
+                        const oIdx = parseInt(optBtn.getAttribute('data-cp-board-opt'), 10);
+                        const cat = localView.boardDrawerCat === 'NSFW' ? 'NSFW' : 'SFW';
+                        const board = (CAMPUS_BOARD_CATALOG[cat] || []).find(item => item.id === bid);
+                        const opt = board && Array.isArray(board.options) ? board.options[oIdx] : null;
+                        if (!opt) return;
+                        triggerBoardCommand(opt.boardName, opt.gender, cat);
+                    });
+                });
+            }
+
             viewport.querySelectorAll('[data-cp-tab]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const nextTab = btn.getAttribute('data-cp-tab');
@@ -3296,6 +3742,8 @@
                         localView.archiveKind = '';
                         localView.archiveQuery = '';
                         localView.archiveFilter = 'all';
+                        localView.boardDrawerOpen = false;
+                        localView.boardDrawerExpandedId = '';
                         uiState.campusTab = nextTab;
                         renderCurrentApp();
                     }
@@ -3326,7 +3774,7 @@
                             const ev = activeRecord.items[idx];
                             if (!ev || ev.state === 'past') return;
                             const text = buildActionText(activeRecord.role, ev.time, ev.title);
-                            fillCampusTextToHostInput(text, `📅 已填入日程：${ev.title}`);
+                            fillCampusTextToHostInput(text, `📅 已追加日程：${ev.title}`, { appendOnly: true });
                         });
                     });
 
@@ -3351,7 +3799,7 @@
                             const td = activeRecord.todos[idx];
                             if (!td || td.kind === 'heading') return;
                             const text = buildActionText(activeRecord.role, '', td.text);
-                            fillCampusTextToHostInput(text, `📋 已填入待办：${td.text}`);
+                            fillCampusTextToHostInput(text, `📋 已追加待办：${td.text}`, { appendOnly: true });
                         });
                     });
                 }
@@ -3569,6 +4017,9 @@
                 localView.archiveKind = '';
                 localView.archiveQuery = '';
                 localView.archiveFilter = 'all';
+                localView.boardDrawerOpen = false;
+                localView.boardDrawerCat = 'SFW';
+                localView.boardDrawerExpandedId = '';
             },
             getUnreadCount: () => {
                 if (scheduleRecords.length === 0 && newspaperIssues.length === 0 && rankingData.sfw.length === 0 && rankingData.underground.length === 0) {
