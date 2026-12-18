@@ -2471,6 +2471,8 @@
         };
 
         let activeTypingToken = 0;
+        let entryGuardUntil = 0;
+        const isEntryGuarded = () => Date.now() < entryGuardUntil;
 
         const getChatKeySafe = () => {
             try {
@@ -2845,12 +2847,9 @@
                 writeHostTextarea(ta, val);
                 lastCampusInsertedText = appendOnly ? '' : text;
                 try {
-                    ta.focus({ preventScroll: true });
-                    ta.setSelectionRange(val.length, val.length);
                     ta.scrollTop = ta.scrollHeight;
                 } catch (e) {}
                 notifyIsland(toastMsg || '📅 已将日程填入酒馆输入框');
-                if (typeof closePhone === 'function') closePhone();
                 return true;
             }
             if (typeof triggerSlash === 'function') {
@@ -2866,7 +2865,6 @@
                 triggerSlash(`/setinput ${escaped}`);
                 lastCampusInsertedText = appendOnly ? '' : text;
                 notifyIsland(toastMsg || '📅 已将日程填入输入框');
-                if (typeof closePhone === 'function') closePhone();
                 return true;
             }
             notifyIsland('⚠️ 未找到酒馆输入框');
@@ -2886,6 +2884,7 @@
                 `🔥 已追加榜单指令：${boardName}${genderText}`,
                 { appendOnly: true }
             );
+            renderCurrentApp();
         };
 
         const renderBoardDrawerHtml = () => {
@@ -3486,6 +3485,9 @@
         // ---------------------------------------------------------------------
         const renderCampusApp = (viewport) => {
             activeTypingToken++; // 中断可能正在进行的旧打字机协程
+            if (!viewport.querySelector('.cp-container')) {
+                entryGuardUntil = Date.now() + 420; // 防止从桌面点进应用时的点击穿透误触
+            }
 
             if (scheduleRecords.length === 0 && newspaperIssues.length === 0 && rankingData.sfw.length === 0 && rankingData.underground.length === 0) {
                 if (typeof getChatFloorTexts === 'function') {
@@ -3646,6 +3648,7 @@
 
             viewport.querySelectorAll('[data-cp-quick-action]').forEach(btn => {
                 btn.addEventListener('click', () => {
+                    if (isEntryGuarded()) return;
                     const action = btn.getAttribute('data-cp-quick-action');
                     if (action === 'schedule') {
                         fillCampusTextToHostInput('{{user}}查看日程', '📅 已追加：查看日程', { appendOnly: true });
@@ -3748,7 +3751,41 @@
 
                 if (activeRecord) {
                     viewport.querySelectorAll('[data-cp-event-idx]').forEach(card => {
-                        card.addEventListener('click', () => {
+                        let downPos = null;
+                        let movedTooFar = false;
+
+                        const recordDown = (x, y) => {
+                            downPos = { x, y };
+                            movedTooFar = false;
+                        };
+                        const checkMove = (x, y) => {
+                            if (!downPos) return;
+                            if (Math.hypot(x - downPos.x, y - downPos.y) > 8) {
+                                movedTooFar = true;
+                            }
+                        };
+
+                        card.addEventListener('pointerdown', (e) => recordDown(e.clientX, e.clientY));
+                        card.addEventListener('pointermove', (e) => checkMove(e.clientX, e.clientY));
+                        card.addEventListener('touchstart', (e) => {
+                            const t = e.touches && e.touches[0];
+                            if (t) recordDown(t.clientX, t.clientY);
+                        }, { passive: true });
+                        card.addEventListener('touchmove', (e) => {
+                            const t = e.touches && e.touches[0];
+                            if (t) checkMove(t.clientX, t.clientY);
+                        }, { passive: true });
+
+                        card.addEventListener('click', (e) => {
+                            if (isEntryGuarded()) return;
+                            // 拦截桌面点击穿透（未在本卡片按下）及滑动过程中的误触
+                            if (!downPos || movedTooFar) {
+                                downPos = null;
+                                movedTooFar = false;
+                                return;
+                            }
+                            downPos = null;
+                            movedTooFar = false;
                             const idx = parseInt(card.getAttribute('data-cp-event-idx'), 10);
                             const ev = activeRecord.items[idx];
                             if (!ev || ev.state === 'past') return;
@@ -3759,6 +3796,7 @@
 
                     viewport.querySelectorAll('[data-cp-todo-toggle]').forEach(el => {
                         el.addEventListener('click', () => {
+                            if (isEntryGuarded()) return;
                             const idx = parseInt(el.getAttribute('data-cp-todo-toggle'), 10);
                             const td = activeRecord.todos[idx];
                             if (!td || td.kind === 'heading') return;
@@ -3774,6 +3812,7 @@
                     viewport.querySelectorAll('[data-cp-todo-send]').forEach(btn => {
                         btn.addEventListener('click', (e) => {
                             e.stopPropagation();
+                            if (isEntryGuarded()) return;
                             const idx = parseInt(btn.getAttribute('data-cp-todo-send'), 10);
                             const td = activeRecord.todos[idx];
                             if (!td || td.kind === 'heading') return;
