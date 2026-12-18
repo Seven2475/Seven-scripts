@@ -2023,9 +2023,7 @@
             const curVal = String(textarea.value || '');
             const nextVal = !curVal.trim()
                 ? text
-                : (curVal.endsWith('
-') ? `${curVal}${text}` : `${curVal}
-${text}`);
+                : (curVal.endsWith('\n') ? `${curVal}${text}` : `${curVal}\n${text}`);
 
             textarea.value = nextVal;
             try {
