@@ -123,9 +123,9 @@
 
         /* 顶部导航栏 */
         .cp-header {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
             align-items: center;
-            justify-content: space-between;
             padding: 8px 14px 10px;
             background: var(--ios-bg-secondary);
             border-bottom: 1px solid var(--cp-border);
@@ -135,6 +135,7 @@
         .cp-header-left {
             display: flex;
             align-items: center;
+            justify-self: start;
             gap: 8px;
             min-width: 0;
         }
@@ -157,6 +158,8 @@
         .cp-brand-wrap {
             display: flex;
             align-items: center;
+            justify-content: center;
+            justify-self: center;
             gap: 6px;
             min-width: 0;
         }
@@ -180,6 +183,7 @@
         .cp-header-actions {
             display: flex;
             align-items: center;
+            justify-self: end;
             gap: 6px;
             flex-shrink: 0;
         }
@@ -1672,7 +1676,7 @@
             line-height: 1.6;
         }
 
-        /* 顶栏快捷操作按钮与一键清除按钮 */
+        /* 顶栏快捷操作按钮 */
         .cp-icon-btn.is-icon-only {
             width: 28px;
             padding: 0;
@@ -1692,11 +1696,6 @@
             background: rgba(225, 29, 116, 0.14);
             color: var(--cp-ug-accent);
             border-color: rgba(225, 29, 116, 0.3);
-        }
-        .cp-icon-btn.cp-clear-btn:hover {
-            color: var(--cp-red);
-            border-color: rgba(255, 59, 48, 0.32);
-            background: var(--cp-red-soft);
         }
         .cp-empty-actions {
             margin-top: 4px;
@@ -2861,28 +2860,6 @@
             return false;
         };
 
-        const clearHostInput = () => {
-            const ta = typeof getHostTextarea === 'function' ? getHostTextarea() : null;
-            if (ta && typeof writeHostTextarea === 'function') {
-                const hadText = Boolean((ta.value || '').trim());
-                writeHostTextarea(ta, '');
-                lastCampusInsertedText = '';
-                try {
-                    ta.focus({ preventScroll: true });
-                } catch (e) {}
-                notifyIsland(hadText ? '🧹 已一键清空酒馆输入框' : '酒馆输入框已经是空的');
-                return true;
-            }
-            if (typeof triggerSlash === 'function') {
-                triggerSlash('/setinput ');
-                lastCampusInsertedText = '';
-                notifyIsland('🧹 已一键清空酒馆输入框');
-                return true;
-            }
-            notifyIsland('⚠️ 未找到酒馆输入框');
-            return false;
-        };
-
         const triggerBoardCommand = (boardName, gender, category) => {
             const genderText = gender ? `（${gender}）` : '';
             const promptMsg = category === 'SFW'
@@ -3528,10 +3505,10 @@
                 : (roleFilter === 'faculty' ? 'faculty' : 'student');
 
             const roleLabel = curTab === 'news'
-                ? '校报 · Tribune'
+                ? 'Tribune'
                 : (curTab === 'ranking'
-                    ? '匿名榜 · Pulse'
-                    : (activeRole === 'faculty' ? '教务 · Faculty' : '学生 · Student'));
+                    ? 'Pulse'
+                    : (activeRole === 'faculty' ? 'Faculty' : 'Student'));
 
             // 查看即已读：校报点进即消除全部校报红点；匿名榜按当前所在子分栏（心动/地下）分别消红点
             if (curTab === 'news' && newspaperIssues.length > 0) {
@@ -3567,18 +3544,15 @@
             const boardDrawerHtml = renderBoardDrawerHtml();
             const effRankThemeCls = resolveEffectiveRankingSubTab() === 'underground' ? 'is-ug' : 'is-cute';
             const quickActionBtnHtml = curTab === 'schedule'
-                ? `<button class="cp-icon-btn cp-quick-btn" data-cp-quick-action="schedule" title="向酒馆输入框追加：查看日程">
+                ? `<button class="cp-icon-btn is-icon-only cp-quick-btn" data-cp-quick-action="schedule" title="查看日程">
                        <i class="fas fa-calendar-plus"></i>
-                       <span>查日程</span>
                    </button>`
                 : (curTab === 'news'
-                    ? `<button class="cp-icon-btn cp-quick-btn" data-cp-quick-action="news" title="向酒馆输入框追加：查看校报">
+                    ? `<button class="cp-icon-btn is-icon-only cp-quick-btn" data-cp-quick-action="news" title="查看校报">
                            <i class="fas fa-newspaper"></i>
-                           <span>看校报</span>
                        </button>`
-                    : `<button class="cp-icon-btn cp-quick-btn ${effRankThemeCls}" data-cp-quick-action="ranking" title="选择并追加匿名榜单生成指令">
+                    : `<button class="cp-icon-btn is-icon-only cp-quick-btn ${effRankThemeCls}" data-cp-quick-action="ranking" title="发起匿名榜单">
                            <i class="fas fa-fire"></i>
-                           <span>刷榜单</span>
                        </button>`);
 
             viewport.innerHTML = `
@@ -3588,10 +3562,10 @@
                             <button class="cp-back-btn" id="cp-back-home" title="返回桌面">
                                 <i class="fas fa-chevron-left"></i>
                             </button>
-                            <div class="cp-brand-wrap">
-                                <span class="cp-brand-title">Campus</span>
-                                <span class="cp-role-badge">${roleLabel}</span>
-                            </div>
+                        </div>
+                        <div class="cp-brand-wrap">
+                            <span class="cp-brand-title">Campus</span>
+                            <span class="cp-role-badge">${roleLabel}</span>
                         </div>
                         <div class="cp-header-actions">
                             ${quickActionBtnHtml}
@@ -3601,9 +3575,6 @@
                                     <span>${roleFilter === 'auto' ? '自动' : (roleFilter === 'faculty' ? '教务' : '学生')}</span>
                                 </button>
                             ` : ''}
-                            <button class="cp-icon-btn is-icon-only cp-clear-btn" id="cp-clear-input-btn" title="一键清空酒馆输入框">
-                                <i class="fas fa-eraser"></i>
-                            </button>
                             <button class="cp-icon-btn is-icon-only" id="cp-resync-btn" title="重新从聊天记录同步">
                                 <i class="fas fa-rotate"></i>
                             </button>
@@ -3659,10 +3630,6 @@
                 uiState.campusRoleFilter = order[(curIdx + 1) % order.length];
                 uiState.campusSelectedKey = '';
                 renderCurrentApp();
-            });
-
-            viewport.querySelector('#cp-clear-input-btn')?.addEventListener('click', () => {
-                clearHostInput();
             });
 
             viewport.querySelectorAll('[data-cp-quick-action]').forEach(btn => {
