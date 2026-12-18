@@ -1,5 +1,5 @@
 // ============================================================================
-// iOS 全景智能终端系统 v2.1.5 (Tavern Helper Script)
+// iOS 全景智能终端系统 v2.1.6 (Tavern Helper Script)
 // 包含：Instagram (正常流+匿名墙) / Snapchat (全功能) / Tinder / 电话 / Telegram / Spotify / 地图 / Campus / 备忘录 / 设置 / 全局自定义头像
 // ============================================================================
 
@@ -6528,7 +6528,7 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
     orbEl.style.left = initOrbLeft + 'px';
     orbEl.style.top = initOrbTop + 'px';
 
-    const renderFloatingOrb = () => {
+    const renderFloatingOrb = (isInitialMount = false) => {
         const validIds = ORB_STYLE_OPTIONS.map(s => s.id);
         const styleId = validIds.includes(localConfig.orbStyle) ? localConfig.orbStyle : 'classic';
         const customCfg = getOrbCustomConfig();
@@ -6571,15 +6571,17 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             }, { once: true });
         }
 
-        if (typeof updateFloatingOrbBadge === 'function') {
-            updateFloatingOrbBadge();
-        }
-        if (typeof enforceElementBounds === 'function' && !keepForceHidden) {
-            enforceElementBounds(orbEl, true);
+        if (!isInitialMount) {
+            try {
+                if (typeof updateFloatingOrbBadge === 'function') updateFloatingOrbBadge();
+            } catch (e) {}
+            try {
+                if (!keepForceHidden && typeof enforceElementBounds === 'function') enforceElementBounds(orbEl, true);
+            } catch (e) {}
         }
     };
 
-    renderFloatingOrb();
+    renderFloatingOrb(true);
     shadow.appendChild(orbEl);
 
     const shellEl = hostDoc.createElement('div');
