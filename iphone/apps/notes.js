@@ -1417,6 +1417,148 @@
             border-radius: 999px;
             cursor: pointer;
         }
+
+        /* ====================================================================
+           7. 快捷查看档案弹窗（联动三色主题与日/夜模式）
+           ==================================================================== */
+        .nt-footer-action {
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: transparent;
+            color: var(--nt-accent);
+            font-size: 16.5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        .nt-footer-action:active { opacity: 0.6; transform: scale(0.9); }
+
+        .nt-modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.36);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            z-index: 20;
+            animation: ntFadeIn 0.14s ease;
+        }
+        @keyframes ntFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .nt-modal-card {
+            width: 100%;
+            max-width: 280px;
+            background-color: var(--nt-surface);
+            background-image: var(--nt-surface-bg-img);
+            border: 1px solid var(--nt-accent-border);
+            border-radius: 14px;
+            padding: 15px 15px 13px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .nt-modal-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--nt-text);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .nt-modal-title i {
+            color: var(--nt-accent);
+            font-size: 14px;
+        }
+        .nt-modal-input {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid var(--nt-accent-border);
+            border-radius: 10px;
+            background: var(--nt-tile-bg);
+            color: var(--nt-text);
+            padding: 8.5px 11px;
+            font-size: 13.5px;
+            font-family: inherit;
+            outline: none;
+            user-select: text;
+            -webkit-user-select: text;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .nt-modal-input:focus {
+            border-color: var(--nt-accent);
+            background: var(--nt-surface);
+        }
+        .nt-modal-input::placeholder { color: var(--nt-muted); }
+        .nt-modal-quick-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .nt-modal-quick-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--nt-muted);
+        }
+        .nt-modal-quick-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+            scrollbar-width: none;
+        }
+        .nt-modal-quick-row::-webkit-scrollbar { display: none; }
+        .nt-modal-quick-chip {
+            border: 1px solid var(--nt-accent-border);
+            background: var(--nt-accent-soft);
+            color: var(--nt-accent-sub);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            white-space: nowrap;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .phone-shell.theme-dark .nt-modal-quick-chip { color: var(--nt-accent); }
+        .nt-modal-quick-chip:active { transform: scale(0.94); }
+        .nt-modal-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .nt-modal-btn {
+            border: 1px solid var(--nt-border);
+            border-radius: 10px;
+            padding: 7.5px 10px;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: inherit;
+            transition: opacity 0.14s ease, transform 0.14s ease;
+        }
+        .nt-modal-btn:active { transform: scale(0.96); }
+        .nt-modal-btn.cancel {
+            background: var(--nt-input-bg);
+            color: var(--nt-sub);
+        }
+        .nt-modal-btn.confirm {
+            background: var(--nt-fab-bg);
+            color: var(--nt-fab-text);
+            border-color: var(--nt-accent-border);
+        }
     `;
 
     // ========================================================================
@@ -1851,6 +1993,130 @@
             if (typeof notifyIsland === 'function') {
                 notifyIsland(copied ? (toastMsg || '已复制到剪贴板') : '复制失败，请手动选中复制');
             }
+        };
+
+        // --- 向酒馆主输入框无损追加文本（不覆盖已有内容、不自动发送） ---
+        const appendToSillyTavernInput = (lineText) => {
+            const text = String(lineText || '').trim();
+            if (!text) return false;
+
+            const findTextarea = () => {
+                const docs = [];
+                try { if (hostDoc) docs.push(hostDoc); } catch (e) {}
+                try { if (typeof document !== 'undefined' && !docs.includes(document)) docs.push(document); } catch (e) {}
+                try { if (typeof window !== 'undefined' && window.parent && window.parent.document && !docs.includes(window.parent.document)) docs.push(window.parent.document); } catch (e) {}
+                for (const d of docs) {
+                    try {
+                        const el = d.querySelector('#send_textarea');
+                        if (el) return el;
+                    } catch (e) {}
+                }
+                return null;
+            };
+
+            const textarea = findTextarea();
+            if (!textarea) {
+                copyTextSafe(text, `未找到输入框，已复制：${text}`);
+                return false;
+            }
+
+            const curVal = String(textarea.value || '');
+            const nextVal = !curVal.trim()
+                ? text
+                : (curVal.endsWith('
+') ? `${curVal}${text}` : `${curVal}
+${text}`);
+
+            textarea.value = nextVal;
+            try {
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                textarea.dispatchEvent(new Event('change', { bubbles: true }));
+            } catch (e) {}
+
+            if (typeof notifyIsland === 'function') {
+                notifyIsland(`已追加：${text}`);
+            }
+            return true;
+        };
+
+        // --- 快捷查看档案弹窗 ---
+        const openLookupNpcModal = (viewport) => {
+            const container = viewport?.querySelector('.nt-container');
+            if (!container) return;
+            container.querySelector('.nt-modal-backdrop')?.remove();
+
+            const quickNames = npcList.slice(0, 8).map((item) => item.name);
+            const modalEl = hostDoc.createElement('div');
+            modalEl.className = 'nt-modal-backdrop';
+            modalEl.innerHTML = `
+                <div class="nt-modal-card" role="dialog" aria-modal="true" aria-label="查看人物档案">
+                    <div class="nt-modal-title">
+                        <i class="far fa-address-card"></i>
+                        <span>查看人物档案</span>
+                    </div>
+                    <input type="text" class="nt-modal-input" id="nt-lookup-input" placeholder="输入想查看的角色名字…" autocomplete="off" />
+                    ${quickNames.length > 0 ? `
+                        <div class="nt-modal-quick-wrap">
+                            <span class="nt-modal-quick-label">快速填入已收录角色</span>
+                            <div class="nt-modal-quick-row">
+                                ${quickNames.map((n) => `<button type="button" class="nt-modal-quick-chip" data-nt-quick-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    <div class="nt-modal-actions">
+                        <button type="button" class="nt-modal-btn cancel" id="nt-lookup-cancel">取消</button>
+                        <button type="button" class="nt-modal-btn confirm" id="nt-lookup-confirm">确认</button>
+                    </div>
+                </div>
+            `;
+
+            const closeModal = () => {
+                modalEl.remove();
+            };
+
+            const submitLookup = () => {
+                const input = modalEl.querySelector('#nt-lookup-input');
+                const rawName = String(input?.value || '').trim();
+                if (!rawName) {
+                    input?.focus();
+                    return;
+                }
+                const cmd = rawName.startsWith('查看') ? rawName : `查看${rawName}`;
+                appendToSillyTavernInput(cmd);
+                closeModal();
+            };
+
+            modalEl.addEventListener('click', (e) => {
+                if (e.target === modalEl) closeModal();
+            });
+            modalEl.querySelector('#nt-lookup-cancel')?.addEventListener('click', closeModal);
+            modalEl.querySelector('#nt-lookup-confirm')?.addEventListener('click', submitLookup);
+
+            const inputEl = modalEl.querySelector('#nt-lookup-input');
+            inputEl?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitLookup();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeModal();
+                }
+            });
+
+            modalEl.querySelectorAll('[data-nt-quick-name]').forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    const name = chip.getAttribute('data-nt-quick-name') || '';
+                    if (inputEl && name) {
+                        inputEl.value = name;
+                        inputEl.focus();
+                    }
+                });
+            });
+
+            container.appendChild(modalEl);
+            setTimeout(() => {
+                try { inputEl?.focus(); } catch (e) {}
+            }, 30);
         };
 
         const renderDeltaBadge = (val) => {
@@ -2644,7 +2910,9 @@
                     </div>
 
                     <div class="nt-footer-bar">
-                        <span class="nt-footer-spacer"></span>
+                        <button type="button" class="nt-footer-action" id="nt-lookup-npc-btn" title="查看人物档案">
+                            <i class="far fa-address-card"></i>
+                        </button>
                         <span class="nt-footer-count">${footerText}</span>
                         <button type="button" class="nt-footer-compose" id="nt-fab-new" title="新建随手记">
                             <i class="far fa-pen-to-square"></i>
@@ -2696,6 +2964,10 @@
             viewport.querySelector('#nt-search-clear')?.addEventListener('click', () => {
                 localView.searchQuery = '';
                 renderCurrentApp();
+            });
+
+            viewport.querySelector('#nt-lookup-npc-btn')?.addEventListener('click', () => {
+                openLookupNpcModal(viewport);
             });
 
             viewport.querySelector('#nt-fab-new')?.addEventListener('click', () => {
