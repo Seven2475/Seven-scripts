@@ -164,9 +164,10 @@
             min-width: 0;
         }
         .cp-brand-title {
-            font-size: 17px;
-            font-weight: 800;
-            letter-spacing: -0.3px;
+            font-size: 19px;
+            font-weight: 850;
+            letter-spacing: -0.2px;
+            line-height: 1.2;
             color: var(--cp-text);
         }
         .cp-role-badge {
@@ -1994,16 +1995,18 @@
 
     const TODO_HEADING_KEYWORDS = [
         '今日待办', '待办事项', '今日提醒', '提醒事项', '重要提醒', '注意事项',
+        '近期重要日期', '重要日期', '近期重要日程', '重要日程', '近期活动',
         '温馨提示', '备忘事项', '备忘录', '备忘', '教务待办', '待处理教务',
         '待处理事项', '作业提醒', '作业与提醒', '特别提醒', '今日备忘',
-        'to-do', 'todo', 'to-do & notes', 'notes', 'reminders', 'pending tasks'
+        'to-do', 'todo', 'to-do & notes', 'notes', 'reminders', 'pending tasks',
+        'upcoming dates', 'important dates', 'key dates'
     ];
 
-    const isEmptyPlaceholderText = (text) => /^(?:无|暂无|暂无事项|暂无待办|暂无提醒|没有|none|n\/a|-|—|——)$/i.test(String(text || '').trim());
+    const isEmptyPlaceholderText = (text) => /^(?:无|暂无|暂无事项|暂无待办|暂无提醒|暂无重要日期|暂无近期重要日期|暂无近期安排|没有|none|n\/a|-|—|——)$/i.test(String(text || '').trim());
 
     const matchTodoHeadingLine = (line) => {
         const stripped = String(line || '')
-            .replace(/^[\s\-*•·☐□\[\]()（）【】📌📝📋⚠️🔔✨💡🔖📅>]+/, '')
+            .replace(/^[\s\-*•·☐□\[\]()（）【】📌📝📋⚠️🔔✨💡🔖📅📆🗓️⏰⭐>]+/, '')
             .trim();
         if (!stripped) return null;
 
@@ -2075,7 +2078,7 @@
 
     const extractSchedulesFromFloors = (floorTexts) => {
         const list = Array.isArray(floorTexts) ? floorTexts : [];
-        const studentRe = /<日程面板>[\s\S]*?<日期>([\s\S]*?)<\/日期>[\s\S]*?<阶段>([\s\S]*?)<\/阶段>[\s\S]*?<时间>([\s\S]*?)<\/时间>[\s\S]*?<时间轴>([\s\S]*?)<\/时间轴>[\s\S]*?<底栏>([\s\S]*?)<\/底栏>[\s\S]*?<\/日程面板>/g;
+        const studentRe = /<日程面板>([\s\S]*?)<\/日程面板>/g;
         const facultyRe = /<日程日期>([\s\S]*?)<\/日程日期>[\s\S]*?<日程副标题>([\s\S]*?)<\/日程副标题>[\s\S]*?<当前时间>([\s\S]*?)<\/当前时间>[\s\S]*?<日程时间轴>([\s\S]*?)<\/日程时间轴>[\s\S]*?<待办事项>([\s\S]*?)<\/待办事项>/g;
 
         const orderedKeys = [];
@@ -2103,11 +2106,21 @@
             let m;
             studentRe.lastIndex = 0;
             while ((m = studentRe.exec(text)) !== null) {
-                const date = (m[1] || '').trim();
-                const subtitle = (m[2] || '').trim();
-                const nowTime = (m[3] || '').trim();
-                const rawTimeline = (m[4] || '').trim();
-                const rawNotes = (m[5] || '').trim();
+                const block = m[1] || '';
+                const pickTag = (tagName) => {
+                    const tm = block.match(new RegExp(`<${tagName}>([\\s\\S]*?)<\/${tagName}>`));
+                    return tm ? tm[1].trim() : '';
+                };
+                const date = pickTag('日期');
+                const subtitle = pickTag('阶段');
+                const nowTime = pickTag('时间');
+                const rawTimeline = pickTag('时间轴');
+                const rawFooter = pickTag('底栏');
+                const rawKeyDates = pickTag('近期重要日期') || pickTag('重要日期');
+                if (!date && !rawTimeline && !rawFooter && !rawKeyDates) continue;
+                const rawNotes = rawKeyDates
+                    ? (rawFooter ? `${rawFooter}\n近期重要日期：\n${rawKeyDates}` : `近期重要日期：\n${rawKeyDates}`)
+                    : rawFooter;
                 hits.push({
                     pos: m.index,
                     record: {
@@ -3564,8 +3577,7 @@
                             </button>
                         </div>
                         <div class="cp-brand-wrap">
-                            <span class="cp-brand-title">Campus</span>
-                            <span class="cp-role-badge">${roleLabel}</span>
+                            <span class="cp-brand-title">${roleLabel}</span>
                         </div>
                         <div class="cp-header-actions">
                             ${quickActionBtnHtml}
