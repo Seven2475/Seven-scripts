@@ -1,7 +1,7 @@
 // ============================================================================
 // iOS 全景智能终端系统 — 独立应用模块：校园卡 (Campus Card)
 // 仓库路径：https://github.com/Seven2475/Seven-scripts/blob/main/iphone/apps/campus-card.js
-// 适用角色卡：西海岸纪念高中 (West Coast Memorial High)
+// 适用角色卡：美高生活
 // 功能说明：
 //   - 一键切换 学生线 ([Stu]) / 教职工线 ([Fas]) 四项核心 MVU 资源：
 //     1. MVU 变量结构 (StudentSchema / FacultySchema 动态注册)
