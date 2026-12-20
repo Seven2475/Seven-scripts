@@ -1061,6 +1061,10 @@
             return '';
         };
 
+        // 判断名称是否包含路线标签 [Stu] / [Fas]（不限位置且不区分大小写，兼容 [MVU][Stu]、[Stu][MVU]、【属性】[Fas] 等任意标签顺序）
+        const hasStuTag = (name) => Boolean(name && String(name).toLowerCase().includes(CONFIG.prefixStu.toLowerCase()));
+        const hasFasTag = (name) => Boolean(name && String(name).toLowerCase().includes(CONFIG.prefixFas.toLowerCase()));
+
         // 判断名称是否属于 MVU 专属条目/脚本/正则（支持 [mvu_update]、【属性】、[mvu]，英文不区分大小写，中文精确匹配）
         const hasMvuTag = (name) => {
             if (!name) return false;
@@ -1251,49 +1255,49 @@
         };
 
         // 计算某条目在目标 (route, mvuEnabled) 下的期望开关状态（返回 true/false，不相关条目返回 null）
+        // 关键：无论 [Stu]/[Fas] 在 [MVU]/[mvu_update]/【属性】 前面还是后面，都优先按所属路线严格隔离，绝不把另一条线的 MVU 条目一起打开
         const desiredWorldbookEnabled = (entryName, route, mvuEnabled) => {
             if (!entryName) return null;
-            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
-            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+            const isStu = hasStuTag(entryName);
+            const isFas = hasFasTag(entryName);
             const isMvu = hasMvuTag(entryName);
 
             if (!mvuEnabled && isMvu) {
                 return false;
             }
-            if (entryName.startsWith(onPrefix)) return true;
-            if (entryName.startsWith(offPrefix)) return false;
-            if (mvuEnabled && isMvu) return true;
+            if (isStu && !isFas) return route === 'stu';
+            if (isFas && !isStu) return route === 'fas';
+            if (isMvu) return Boolean(mvuEnabled);
             return null;
         };
 
         const desiredScriptEnabled = (scriptName, route, mvuEnabled) => {
             if (!scriptName) return null;
-            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
-            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
-            const isStuOrFas = scriptName.startsWith(CONFIG.prefixStu) || scriptName.startsWith(CONFIG.prefixFas);
+            const isStu = hasStuTag(scriptName);
+            const isFas = hasFasTag(scriptName);
             const isMvu = hasMvuTag(scriptName);
 
-            if (!mvuEnabled && (isStuOrFas || isMvu)) {
+            if (!mvuEnabled && (isStu || isFas || isMvu)) {
                 return false;
             }
-            if (scriptName.startsWith(onPrefix)) return true;
-            if (scriptName.startsWith(offPrefix)) return false;
-            if (mvuEnabled && isMvu) return true;
+            if (isStu && !isFas) return route === 'stu';
+            if (isFas && !isStu) return route === 'fas';
+            if (isMvu) return Boolean(mvuEnabled);
             return null;
         };
 
         const desiredRegexEnabled = (regexName, route, mvuEnabled) => {
             if (!regexName) return null;
-            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
-            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+            const isStu = hasStuTag(regexName);
+            const isFas = hasFasTag(regexName);
             const isMvu = hasMvuTag(regexName);
 
             if (!mvuEnabled && isMvu) {
                 return false;
             }
-            if (regexName.startsWith(onPrefix)) return true;
-            if (regexName.startsWith(offPrefix)) return false;
-            if (mvuEnabled && isMvu) return true;
+            if (isStu && !isFas) return route === 'stu';
+            if (isFas && !isStu) return route === 'fas';
+            if (isMvu) return Boolean(mvuEnabled);
             return null;
         };
 
@@ -1334,10 +1338,10 @@
                                 mvuWbTotal++;
                                 if (entry.enabled) mvuWbEnabled++;
                             }
-                            if (entry.name.startsWith(CONFIG.prefixStu)) {
+                            if (hasStuTag(entry.name) && !hasFasTag(entry.name)) {
                                 stuWbTotal++;
                                 if (entry.enabled) stuWbEnabled++;
-                            } else if (entry.name.startsWith(CONFIG.prefixFas)) {
+                            } else if (hasFasTag(entry.name) && !hasStuTag(entry.name)) {
                                 fasWbTotal++;
                                 if (entry.enabled) fasWbEnabled++;
                             }
@@ -1366,10 +1370,10 @@
                                 mvuRegexTotal++;
                                 if (r.enabled) mvuRegexEnabled++;
                             }
-                            if (r.script_name.startsWith(CONFIG.prefixStu)) {
+                            if (hasStuTag(r.script_name) && !hasFasTag(r.script_name)) {
                                 stuRegexTotal++;
                                 if (r.enabled) stuRegexEnabled++;
-                            } else if (r.script_name.startsWith(CONFIG.prefixFas)) {
+                            } else if (hasFasTag(r.script_name) && !hasStuTag(r.script_name)) {
                                 fasRegexTotal++;
                                 if (r.enabled) fasRegexEnabled++;
                             }
@@ -1396,8 +1400,8 @@
                     const scriptTrees = await getScriptTreesFn({ type: 'character' });
                     walkScriptTrees(scriptTrees, (item) => {
                         if (!item.name) return;
-                        const isStu = item.name.startsWith(CONFIG.prefixStu);
-                        const isFas = item.name.startsWith(CONFIG.prefixFas);
+                        const isStu = hasStuTag(item.name) && !hasFasTag(item.name);
+                        const isFas = hasFasTag(item.name) && !hasStuTag(item.name);
                         const isMvu = hasMvuTag(item.name);
                         if (isStu || isFas || isMvu) {
                             mvuScriptTotal++;
