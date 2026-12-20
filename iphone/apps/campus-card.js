@@ -1,17 +1,18 @@
 // ============================================================================
 // iOS 全景智能终端系统 — 独立应用模块：校园卡 (Campus Card)
 // 仓库路径：https://github.com/Seven2475/Seven-scripts/blob/main/iphone/apps/campus-card.js
-// 适用角色卡：西海岸纪念高中 (West Coast Memorial High)
+// 适用角色卡：美高生活
 // 功能说明：
 //   - 一键切换 学生线 ([Stu]) / 教职工线 ([Fas]) 四项核心角色资源：
 //     1. 角色酒馆助手脚本 (type: 'character') [Stu] / [Fas] 前缀脚本/文件夹批量开关
-//     2. 世界书唯一 [InitVar] 初始变量正文替换（不改开关状态，原文一字不动）
+//     2. 世界书唯一 [InitVar] 初始变量正文替换与在线编辑保存（不改开关状态，默认模板原文一字不动）
 //     3. 角色绑定世界书 [Stu] / [Fas] 前缀条目批量开关
 //     4. 角色局部正则 (scope: 'character') [Stu] / [Fas] 前缀批量开关
+//   - 内置「MVU 变量系统」总开关：可一键完全关闭/恢复 [mvu_update]、【属性】、[MVU] 相关世界书条目、角色 MVU 助手脚本及对应正则（纯剧情模式）
 //   - 严格脏检查（无变更不写世界书/正则/脚本）+ 自触发冷却保护，杜绝开场白反复刷新与弹窗回退
 //   - 切换前后原生风格弹窗强提醒（切换路线必须重开新存档才能生效）
-//   - 非西海岸纪念高中角色卡自动锁定防误改
-//   - 启动预加载与 CHAT_CHANGED 多存档防串线自动同步（不改旧存档 stat_data）
+//   - 非对应角色卡自动锁定防误改
+//   - 启动预加载与 CHAT_CHANGED 多存档防串线自动同步（不改旧存档 stat_data，不覆盖同线路自定义 [InitVar]）
 // ============================================================================
 
 (function registerCampusCardPhoneApp(globalScope) {
@@ -24,6 +25,7 @@
         prefixStu: '[Stu]',      // 学生线前缀（世界书 & 角色局部正则 & 角色助手脚本）
         prefixFas: '[Fas]',      // 教职工线前缀（世界书 & 角色局部正则 & 角色助手脚本）
         initVarTag: '[InitVar]', // 世界书中唯一初始变量条目的名称关键词
+        mvuTags: ['[mvu_update]', '【属性】', '[mvu]'], // MVU 相关条目/脚本识别关键词（英文不区分大小写，中文精确匹配）
     };
 
     // ================= 1. 学生线初始变量（格式与内容一字不可动） =================
@@ -114,6 +116,8 @@
             --cc-red-soft: rgba(255, 59, 48, 0.12);
             --cc-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
             --cc-modal-bg: rgba(248, 248, 250, 0.96);
+            --cc-input-bg: #f9fafb;
+            --cc-switch-off: rgba(120, 120, 128, 0.28);
 
             position: relative;
             width: 100%;
@@ -149,6 +153,8 @@
             --cc-red-soft: rgba(255, 69, 58, 0.18);
             --cc-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
             --cc-modal-bg: rgba(34, 34, 38, 0.96);
+            --cc-input-bg: #111113;
+            --cc-switch-off: rgba(120, 120, 128, 0.42);
         }
 
         /* 顶部导航栏 */
@@ -324,7 +330,6 @@
             gap: 12px;
             margin-bottom: 13px;
         }
-        /* 证件照容器：强制撑满主手机 .npc-avatar，避免 38px 圆形截断或缩水 */
         .cc-avatar-wrap {
             width: 56px;
             height: 56px;
@@ -399,6 +404,15 @@
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             letter-spacing: 0.6px;
             color: rgba(255, 255, 255, 0.72);
+        }
+        .cc-holder-mvu-tag {
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 1.5px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fde68a;
+            letter-spacing: 0.2px;
         }
 
         .cc-pass-footer {
@@ -598,7 +612,77 @@
             color: var(--cc-muted);
         }
 
-        /* iOS 设置列表风格：四项状态检视 */
+        /* MVU 总开关卡片（iOS Settings Switch 风格） */
+        .cc-mvu-card {
+            background: var(--cc-surface);
+            border: 1px solid var(--cc-border);
+            border-radius: 16px;
+            padding: 12px 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: var(--cc-shadow);
+            flex-shrink: 0;
+        }
+        .cc-mvu-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+            flex: 1;
+        }
+        .cc-mvu-title-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .cc-mvu-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--cc-text);
+        }
+        .cc-mvu-desc {
+            font-size: 11px;
+            color: var(--cc-sub);
+            line-height: 1.4;
+        }
+        .cc-ios-switch {
+            position: relative;
+            width: 48px;
+            height: 28px;
+            border-radius: 999px;
+            border: none;
+            background: var(--cc-switch-off);
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+            transition: background 0.22s ease, opacity 0.18s ease;
+        }
+        .cc-ios-switch.is-on {
+            background: var(--cc-green);
+        }
+        .cc-ios-switch:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .cc-ios-switch-knob {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+            transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+            pointer-events: none;
+        }
+        .cc-ios-switch.is-on .cc-ios-switch-knob {
+            transform: translateX(20px);
+        }
+
+        /* iOS 设置列表风格：资源状态检视 */
         .cc-list-card {
             background: var(--cc-surface);
             border-radius: 16px;
@@ -623,6 +707,7 @@
             flex-direction: column;
             gap: 2px;
             min-width: 0;
+            flex: 1;
         }
         .cc-row-label {
             font-size: 13px;
@@ -633,6 +718,12 @@
             font-size: 11px;
             color: var(--cc-sub);
             line-height: 1.35;
+        }
+        .cc-row-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
         }
         .cc-pill {
             font-size: 11px;
@@ -661,6 +752,25 @@
         .cc-pill.is-muted {
             background: var(--cc-surface-soft);
             color: var(--cc-muted);
+        }
+        .cc-mini-btn {
+            border: 1px solid var(--cc-border);
+            background: var(--cc-accent-soft);
+            color: var(--cc-accent);
+            font-size: 11px;
+            font-weight: 650;
+            padding: 4px 9px;
+            border-radius: 999px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.14s ease, opacity 0.14s ease;
+        }
+        .cc-mini-btn:active:not(:disabled) {
+            transform: scale(0.94);
+        }
+        .cc-mini-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
         }
 
         /* 底部说明 */
@@ -796,6 +906,114 @@
             font-weight: 700;
             color: var(--cc-fas-accent);
         }
+        .cc-modal-btn.is-danger {
+            font-weight: 700;
+            color: var(--cc-red);
+        }
+
+        /* [InitVar] 初始变量编辑器抽屉（全屏 iOS Sheet 风格） */
+        .cc-editor-sheet {
+            position: absolute;
+            inset: 0;
+            z-index: 45;
+            background: var(--cc-bg);
+            display: flex;
+            flex-direction: column;
+            animation: ccSlideUp 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+        }
+        @keyframes ccSlideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .cc-editor-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: var(--cc-surface);
+            border-bottom: 1px solid var(--cc-border);
+            flex-shrink: 0;
+        }
+        .cc-editor-bar-btn {
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--cc-sub);
+            cursor: pointer;
+            padding: 4px 2px;
+        }
+        .cc-editor-bar-btn.is-save {
+            color: var(--cc-accent);
+            font-weight: 700;
+        }
+        .cc-editor-bar-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .cc-editor-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--cc-text);
+        }
+        .cc-editor-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--cc-bg);
+            flex-shrink: 0;
+        }
+        .cc-editor-hint {
+            font-size: 11px;
+            color: var(--cc-sub);
+            line-height: 1.35;
+        }
+        .cc-editor-reset {
+            border: 1px solid var(--cc-border);
+            background: var(--cc-surface);
+            color: var(--cc-text);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 999px;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .cc-editor-reset:active {
+            transform: scale(0.95);
+        }
+        .cc-editor-wrap {
+            flex: 1;
+            padding: 0 12px 14px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .cc-editor-textarea {
+            flex: 1;
+            width: 100%;
+            box-sizing: border-box;
+            resize: none;
+            border: 1px solid var(--cc-border);
+            border-radius: 14px;
+            background: var(--cc-input-bg);
+            color: var(--cc-text);
+            padding: 12px;
+            font-size: 12px;
+            line-height: 1.55;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", monospace;
+            outline: none;
+            user-select: text;
+            -webkit-user-select: text;
+            white-space: pre;
+            overflow: auto;
+        }
+        .cc-editor-textarea:focus {
+            border-color: var(--cc-accent);
+        }
     `;
 
     // ================= 4. 工具与环境兼容层 =================
@@ -843,6 +1061,17 @@
             return '';
         };
 
+        // 判断名称是否属于 MVU 专属条目/脚本/正则（支持 [mvu_update]、【属性】、[mvu]，英文不区分大小写，中文精确匹配）
+        const hasMvuTag = (name) => {
+            if (!name) return false;
+            const raw = String(name);
+            const lower = raw.toLowerCase();
+            return CONFIG.mvuTags.some((tag) => {
+                if (!tag) return false;
+                return /[a-z]/i.test(tag) ? lower.includes(tag.toLowerCase()) : raw.includes(tag);
+            });
+        };
+
         // 递归遍历酒馆助手脚本树（同时支持顶层脚本、顶层文件夹及文件夹内的子脚本）
         const walkScriptTrees = (trees, visitor) => {
             if (!Array.isArray(trees)) return;
@@ -859,17 +1088,20 @@
 
         // ================= 5. 运行时状态 =================
         let isSwitching = false;
+        let isSavingInitVar = false;
         let isSyncing = false;
         let isDestroyed = false;
         let lastSyncedChatKey = '';
-        let selfWriteGuardUntil = 0; // 写入角色正则/世界书/脚本后的冷却时间戳，防止酒馆触发 CHAT_CHANGED 导致死循环
+        let selfWriteGuardUntil = 0;
 
         const state = {
             checked: false,
             supported: false,
             unsupportedReason: '',
             activeRoute: 'stu',          // 当前世界书/资源所处线路 ('stu' | 'fas')
+            mvuEnabled: true,            // MVU 变量系统总开关状态（true=开启，false=完全关闭纯剧情模式）
             saveRoute: null,             // 当前存档已绑定的线路 ('stu' | 'fas' | null)
+            saveMvuEnabled: null,        // 当前存档记录的 MVU 开关状态 (true | false | null)
             saveHasStatData: false,      // 当前存档是否已初始化 MVU stat_data
             saveRoleDetail: '',          // 从当前存档 stat_data 读取到的具体职务/社交阶层
             wbNames: [],
@@ -877,20 +1109,30 @@
             stuWbEnabled: 0,
             fasWbTotal: 0,
             fasWbEnabled: 0,
+            mvuWbTotal: 0,
+            mvuWbEnabled: 0,
             initVarFound: false,
             initVarEnabled: false,
             initVarRoute: 'unknown',     // 'stu' | 'fas' | 'unknown'
+            initVarContent: '',          // 世界书 [InitVar] 条目的当前实时正文
+            initVarCustomized: false,    // 当前 [InitVar] 是否经过玩家手动编辑
             stuRegexTotal: 0,
             stuRegexEnabled: 0,
             fasRegexTotal: 0,
             fasRegexEnabled: 0,
-            scriptApiAvailable: false,   // 酒馆助手是否支持 getScriptTrees / updateScriptTreesWith
+            mvuRegexTotal: 0,
+            mvuRegexEnabled: 0,
+            scriptApiAvailable: false,
             stuScriptTotal: 0,
             stuScriptEnabled: 0,
             fasScriptTotal: 0,
             fasScriptEnabled: 0,
+            mvuScriptTotal: 0,
+            mvuScriptEnabled: 0,
             pendingNewChatNotice: false, // 刚切换完，等待玩家重开新存档
-            modal: null,                 // { type: 'confirm' | 'done' | 'error', targetRoute?, title, desc, highlight?, items? }
+            modal: null,                 // { type: 'confirm-route' | 'confirm-mvu' | 'done' | 'error', targetRoute?, targetMvu?, title, desc, highlight?, items? }
+            editorOpen: false,           // [InitVar] 初始变量编辑页是否打开
+            editorDraft: '',             // 编辑器草稿文本
         };
 
         const safeRerender = () => {
@@ -954,6 +1196,7 @@
         const readSaveRouteInfo = () => {
             const getVarsFn = resolveApi('getVariables');
             let explicitRoute = null;
+            let explicitMvuOff = null;
             let statRoute = null;
             let roleDetail = '';
             let hasStatData = false;
@@ -963,6 +1206,9 @@
                     const chatVars = getVarsFn({ type: 'chat' }) || {};
                     if (chatVars._card_route === 'stu' || chatVars._card_route === 'fas') {
                         explicitRoute = chatVars._card_route;
+                    }
+                    if (typeof chatVars._card_mvu_off === 'boolean') {
+                        explicitMvuOff = chatVars._card_mvu_off;
                     }
                     if (chatVars.stat_data && typeof chatVars.stat_data === 'object') {
                         const detected = detectRouteFromStatData(chatVars.stat_data);
@@ -989,16 +1235,69 @@
                 }
             }
 
+            const saveMvuEnabled = explicitMvuOff !== null
+                ? !explicitMvuOff
+                : (hasStatData ? true : null);
+
             return {
                 explicitRoute,
+                explicitMvuOff,
                 statRoute,
                 saveRoute: statRoute || explicitRoute || null,
+                saveMvuEnabled,
                 roleDetail,
                 hasStatData,
             };
         };
 
-        // 检视当前角色卡的世界书、[InitVar]、角色局部正则、角色助手脚本与存档状态（纯只读，不会触发酒馆刷新）
+        // 计算某条目在目标 (route, mvuEnabled) 下的期望开关状态（返回 true/false，不相关条目返回 null）
+        const desiredWorldbookEnabled = (entryName, route, mvuEnabled) => {
+            if (!entryName) return null;
+            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
+            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+            const isMvu = hasMvuTag(entryName);
+
+            if (!mvuEnabled && isMvu) {
+                return false;
+            }
+            if (entryName.startsWith(onPrefix)) return true;
+            if (entryName.startsWith(offPrefix)) return false;
+            if (mvuEnabled && isMvu) return true;
+            return null;
+        };
+
+        const desiredScriptEnabled = (scriptName, route, mvuEnabled) => {
+            if (!scriptName) return null;
+            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
+            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+            const isStuOrFas = scriptName.startsWith(CONFIG.prefixStu) || scriptName.startsWith(CONFIG.prefixFas);
+            const isMvu = hasMvuTag(scriptName);
+
+            if (!mvuEnabled && (isStuOrFas || isMvu)) {
+                return false;
+            }
+            if (scriptName.startsWith(onPrefix)) return true;
+            if (scriptName.startsWith(offPrefix)) return false;
+            if (mvuEnabled && isMvu) return true;
+            return null;
+        };
+
+        const desiredRegexEnabled = (regexName, route, mvuEnabled) => {
+            if (!regexName) return null;
+            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
+            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+            const isMvu = hasMvuTag(regexName);
+
+            if (!mvuEnabled && isMvu) {
+                return false;
+            }
+            if (regexName.startsWith(onPrefix)) return true;
+            if (regexName.startsWith(offPrefix)) return false;
+            if (mvuEnabled && isMvu) return true;
+            return null;
+        };
+
+        // 检视当前角色卡的世界书、[InitVar]、角色局部正则、角色助手脚本、MVU 状态与存档状态（纯只读）
         const inspectEnvironment = async () => {
             const allWbs = getCharBoundWorldbooks();
             state.wbNames = allWbs;
@@ -1007,9 +1306,12 @@
             let stuWbEnabled = 0;
             let fasWbTotal = 0;
             let fasWbEnabled = 0;
+            let mvuWbTotal = 0;
+            let mvuWbEnabled = 0;
             let initVarFound = false;
             let initVarEnabled = false;
             let initVarRoute = 'unknown';
+            let initVarContent = '';
 
             const initVarKey = CONFIG.initVarTag.toLowerCase();
             const getWbFn = resolveApi('getWorldbook');
@@ -1024,8 +1326,13 @@
                             if (entry.name.toLowerCase().includes(initVarKey)) {
                                 initVarFound = true;
                                 initVarEnabled = Boolean(entry.enabled);
-                                initVarRoute = detectRouteFromInitVarText(entry.content);
+                                initVarContent = typeof entry.content === 'string' ? entry.content : '';
+                                initVarRoute = detectRouteFromInitVarText(initVarContent);
                                 continue;
+                            }
+                            if (hasMvuTag(entry.name)) {
+                                mvuWbTotal++;
+                                if (entry.enabled) mvuWbEnabled++;
                             }
                             if (entry.name.startsWith(CONFIG.prefixStu)) {
                                 stuWbTotal++;
@@ -1046,6 +1353,8 @@
             let stuRegexEnabled = 0;
             let fasRegexTotal = 0;
             let fasRegexEnabled = 0;
+            let mvuRegexTotal = 0;
+            let mvuRegexEnabled = 0;
             const getRegexFn = resolveApi('getTavernRegexes') || resolveApi('getRegexes');
             if (typeof getRegexFn === 'function') {
                 try {
@@ -1053,6 +1362,10 @@
                     if (Array.isArray(regexes)) {
                         for (const r of regexes) {
                             if (!r || !r.script_name) continue;
+                            if (hasMvuTag(r.script_name)) {
+                                mvuRegexTotal++;
+                                if (r.enabled) mvuRegexEnabled++;
+                            }
                             if (r.script_name.startsWith(CONFIG.prefixStu)) {
                                 stuRegexTotal++;
                                 if (r.enabled) stuRegexEnabled++;
@@ -1072,6 +1385,8 @@
             let stuScriptEnabled = 0;
             let fasScriptTotal = 0;
             let fasScriptEnabled = 0;
+            let mvuScriptTotal = 0;
+            let mvuScriptEnabled = 0;
             const getScriptTreesFn = resolveApi('getScriptTrees');
             const updateScriptTreesFn = resolveApi('updateScriptTreesWith');
             state.scriptApiAvailable = typeof getScriptTreesFn === 'function' && typeof updateScriptTreesFn === 'function';
@@ -1081,10 +1396,17 @@
                     const scriptTrees = await getScriptTreesFn({ type: 'character' });
                     walkScriptTrees(scriptTrees, (item) => {
                         if (!item.name) return;
-                        if (item.name.startsWith(CONFIG.prefixStu)) {
+                        const isStu = item.name.startsWith(CONFIG.prefixStu);
+                        const isFas = item.name.startsWith(CONFIG.prefixFas);
+                        const isMvu = hasMvuTag(item.name);
+                        if (isStu || isFas || isMvu) {
+                            mvuScriptTotal++;
+                            if (item.enabled) mvuScriptEnabled++;
+                        }
+                        if (isStu) {
                             stuScriptTotal++;
                             if (item.enabled) stuScriptEnabled++;
-                        } else if (item.name.startsWith(CONFIG.prefixFas)) {
+                        } else if (isFas) {
                             fasScriptTotal++;
                             if (item.enabled) fasScriptEnabled++;
                         }
@@ -1098,17 +1420,25 @@
             state.stuWbEnabled = stuWbEnabled;
             state.fasWbTotal = fasWbTotal;
             state.fasWbEnabled = fasWbEnabled;
+            state.mvuWbTotal = mvuWbTotal;
+            state.mvuWbEnabled = mvuWbEnabled;
             state.initVarFound = initVarFound;
             state.initVarEnabled = initVarEnabled;
             state.initVarRoute = initVarRoute;
+            state.initVarContent = initVarContent;
+            state.initVarCustomized = initVarFound && initVarContent !== INIT_VAR_STU && initVarContent !== INIT_VAR_FAS;
             state.stuRegexTotal = stuRegexTotal;
             state.stuRegexEnabled = stuRegexEnabled;
             state.fasRegexTotal = fasRegexTotal;
             state.fasRegexEnabled = fasRegexEnabled;
+            state.mvuRegexTotal = mvuRegexTotal;
+            state.mvuRegexEnabled = mvuRegexEnabled;
             state.stuScriptTotal = stuScriptTotal;
             state.stuScriptEnabled = stuScriptEnabled;
             state.fasScriptTotal = fasScriptTotal;
             state.fasScriptEnabled = fasScriptEnabled;
+            state.mvuScriptTotal = mvuScriptTotal;
+            state.mvuScriptEnabled = mvuScriptEnabled;
 
             // 防误伤判定：当前角色绑定世界书中必须包含 [Stu] 或 [Fas] 条目
             const isSupported = (stuWbTotal + fasWbTotal) > 0;
@@ -1118,7 +1448,7 @@
             if (!isSupported) {
                 state.unsupportedReason = allWbs.length === 0
                     ? '当前角色卡未绑定世界书，已自动锁定防误改。'
-                    : '当前角色卡的世界书中未检测到 [Stu] 或 [Fas] 双线条目，校园卡仅支持「西海岸纪念高中」角色卡。';
+                    : '当前角色卡的世界书中未检测到 [Stu] 或 [Fas] 双线条目，校园卡仅支持「美高生活」角色卡。';
                 return state;
             }
 
@@ -1133,19 +1463,22 @@
             }
             state.activeRoute = resourceRoute;
 
+            // 推断当前 MVU 是否开启（只要 MVU 世界书条目或 MVU 角色脚本存在且全部处于关闭状态，则视为已关闭）
+            const totalMvuItems = mvuWbTotal + mvuScriptTotal;
+            const enabledMvuItems = mvuWbEnabled + mvuScriptEnabled;
+            state.mvuEnabled = totalMvuItems > 0 ? enabledMvuItems > 0 : true;
+
             const saveInfo = readSaveRouteInfo();
             state.saveRoute = saveInfo.saveRoute;
+            state.saveMvuEnabled = saveInfo.saveMvuEnabled;
             state.saveHasStatData = saveInfo.hasStatData;
             state.saveRoleDetail = saveInfo.roleDetail || '';
 
             return state;
         };
 
-        // 同步四项角色资源：角色助手脚本开关、世界书 [InitVar] 正文、世界书 [Stu]/[Fas] 开关、角色局部正则开关
-        // 严格比对差异（脏检查），只有实际需要修改时才调用写入 API，避免无意义写入触发酒馆反复重载
-        const syncResources = async (route) => {
-            const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
-            const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
+        // 同步角色资源：角色助手脚本开关、世界书 [InitVar] 正文、世界书条目开关、角色局部正则开关
+        const syncResources = async (route, { forceReplaceInitVar = true, mvuEnabled = true } = {}) => {
             const initVarContent = route === 'fas' ? INIT_VAR_FAS : INIT_VAR_STU;
             const initVarKey = CONFIG.initVarTag.toLowerCase();
 
@@ -1161,9 +1494,10 @@
                         const currentTrees = await getScriptTreesFn({ type: 'character' });
                         scriptsNeedUpdate = false;
                         walkScriptTrees(currentTrees, (item) => {
-                            if (!item.name) return;
-                            if (item.name.startsWith(onPrefix) && !item.enabled) scriptsNeedUpdate = true;
-                            if (item.name.startsWith(offPrefix) && Boolean(item.enabled)) scriptsNeedUpdate = true;
+                            const desired = desiredScriptEnabled(item.name, route, mvuEnabled);
+                            if (desired !== null && Boolean(item.enabled) !== desired) {
+                                scriptsNeedUpdate = true;
+                            }
                         });
                     } catch (e) {
                         scriptsNeedUpdate = true;
@@ -1175,11 +1509,9 @@
                     didMutate = true;
                     await updateScriptTreesFn((trees) => {
                         walkScriptTrees(trees, (item) => {
-                            if (!item.name) return;
-                            if (item.name.startsWith(onPrefix)) {
-                                item.enabled = true;
-                            } else if (item.name.startsWith(offPrefix)) {
-                                item.enabled = false;
+                            const desired = desiredScriptEnabled(item.name, route, mvuEnabled);
+                            if (desired !== null) {
+                                item.enabled = desired;
                             }
                         });
                         return trees;
@@ -1192,6 +1524,13 @@
             const updateWbFn = resolveApi('updateWorldbookWith');
             const allWbs = getCharBoundWorldbooks();
 
+            const shouldUpdateInitVarEntry = (entryContent) => {
+                if (forceReplaceInitVar) return entryContent !== initVarContent;
+                const detected = detectRouteFromInitVarText(entryContent);
+                if (detected === route) return false;
+                return entryContent !== initVarContent;
+            };
+
             if (typeof updateWbFn === 'function') {
                 for (const wbName of allWbs) {
                     let wbNeedsUpdate = true;
@@ -1202,11 +1541,10 @@
                                 wbNeedsUpdate = currentEntries.some((entry) => {
                                     if (!entry || !entry.name) return false;
                                     if (entry.name.toLowerCase().includes(initVarKey)) {
-                                        return entry.content !== initVarContent;
+                                        return shouldUpdateInitVarEntry(entry.content);
                                     }
-                                    if (entry.name.startsWith(onPrefix)) return !entry.enabled;
-                                    if (entry.name.startsWith(offPrefix)) return Boolean(entry.enabled);
-                                    return false;
+                                    const desired = desiredWorldbookEnabled(entry.name, route, mvuEnabled);
+                                    return desired !== null && Boolean(entry.enabled) !== desired;
                                 });
                             }
                         } catch (e) {
@@ -1224,14 +1562,15 @@
                             if (!entry || !entry.name) continue;
 
                             if (entry.name.toLowerCase().includes(initVarKey)) {
-                                entry.content = initVarContent;
+                                if (shouldUpdateInitVarEntry(entry.content)) {
+                                    entry.content = initVarContent;
+                                }
                                 continue;
                             }
 
-                            if (entry.name.startsWith(onPrefix)) {
-                                entry.enabled = true;
-                            } else if (entry.name.startsWith(offPrefix)) {
-                                entry.enabled = false;
+                            const desired = desiredWorldbookEnabled(entry.name, route, mvuEnabled);
+                            if (desired !== null) {
+                                entry.enabled = desired;
                             }
                         }
                         return entries;
@@ -1250,9 +1589,8 @@
                         if (Array.isArray(currentRegexes)) {
                             regexNeedsUpdate = currentRegexes.some((r) => {
                                 if (!r || !r.script_name) return false;
-                                if (r.script_name.startsWith(onPrefix)) return !r.enabled;
-                                if (r.script_name.startsWith(offPrefix)) return Boolean(r.enabled);
-                                return false;
+                                const desired = desiredRegexEnabled(r.script_name, route, mvuEnabled);
+                                return desired !== null && Boolean(r.enabled) !== desired;
                             });
                         }
                     } catch (e) {
@@ -1267,10 +1605,9 @@
                         if (!Array.isArray(regexes)) return regexes;
                         for (const r of regexes) {
                             if (!r || !r.script_name) continue;
-                            if (r.script_name.startsWith(onPrefix)) {
-                                r.enabled = true;
-                            } else if (r.script_name.startsWith(offPrefix)) {
-                                r.enabled = false;
+                            const desired = desiredRegexEnabled(r.script_name, route, mvuEnabled);
+                            if (desired !== null) {
+                                r.enabled = desired;
                             }
                         }
                         return regexes;
@@ -1281,16 +1618,85 @@
             return didMutate;
         };
 
+        // 保存玩家手动编辑的 [InitVar] 正文到世界书条目（不改开关状态）
+        const saveCustomInitVar = async (newContent) => {
+            if (isSavingInitVar || !state.supported || !state.initVarFound) return;
+            const updateWbFn = resolveApi('updateWorldbookWith');
+            if (typeof updateWbFn !== 'function') {
+                state.modal = {
+                    type: 'error',
+                    title: '无法保存初始变量',
+                    desc: '未检测到世界书写入接口 (updateWorldbookWith)，请确认酒馆助手已启用。',
+                };
+                safeRerender();
+                return;
+            }
+
+            isSavingInitVar = true;
+            selfWriteGuardUntil = Date.now() + 4500;
+            safeRerender();
+
+            const initVarKey = CONFIG.initVarTag.toLowerCase();
+            let savedAny = false;
+            try {
+                const allWbs = getCharBoundWorldbooks();
+                for (const wbName of allWbs) {
+                    let foundInWb = false;
+                    await updateWbFn(wbName, (entries) => {
+                        if (!Array.isArray(entries)) return entries;
+                        for (const entry of entries) {
+                            if (entry && entry.name && entry.name.toLowerCase().includes(initVarKey)) {
+                                entry.content = newContent;
+                                foundInWb = true;
+                            }
+                        }
+                        return entries;
+                    });
+                    if (foundInWb) savedAny = true;
+                }
+
+                await inspectEnvironment();
+                state.editorOpen = false;
+                state.editorDraft = '';
+
+                if (savedAny) {
+                    if (typeof notifyIsland === 'function') {
+                        notifyIsland('🪪 已保存 [InitVar] 到世界书（重开新存档生效）');
+                    }
+                    state.modal = {
+                        type: 'done',
+                        title: '初始变量已保存到世界书',
+                        desc: `已将自定义内容写入世界书的 ${CONFIG.initVarTag} 条目正文，并保持其原有开关状态不变。`,
+                        highlight: '新修改的初始变量同样需要重开新存档才能生效，不会改变当前存档已有的变量。',
+                    };
+                } else {
+                    state.modal = {
+                        type: 'error',
+                        title: '未找到 [InitVar] 条目',
+                        desc: `在当前角色绑定的世界书中未找到名称包含 ${CONFIG.initVarTag} 的条目，保存未执行。`,
+                    };
+                }
+            } catch (err) {
+                console.error('[校园卡] 保存 [InitVar] 失败:', err);
+                state.modal = {
+                    type: 'error',
+                    title: '保存失败',
+                    desc: `写入世界书时发生错误：${(err && err.message) ? err.message : '请稍后重试。'}`,
+                };
+            } finally {
+                isSavingInitVar = false;
+                safeRerender();
+            }
+        };
+
         // 打开/切换存档时的静默自动同步（多存档防串线）
         const syncForCurrentChat = async ({ silent = true, force = false } = {}) => {
-            if (isSyncing || isSwitching || isDestroyed) return;
+            if (isSyncing || isSwitching || isSavingInitVar || isDestroyed) return;
 
             const chatKey = safeGetChatKey();
-            // 冷却期内忽略自身写入触发的重复事件
             if (!force && Date.now() < selfWriteGuardUntil && chatKey && chatKey === lastSyncedChatKey) {
                 return;
             }
-            // 同一个存档已经同步过且非手动强制刷新时，仅做只读检查，不再重复写入
             if (!force && chatKey && chatKey === lastSyncedChatKey && state.checked) {
                 await inspectEnvironment();
                 safeRerender();
@@ -1301,7 +1707,6 @@
             try {
                 await inspectEnvironment();
 
-                // 非目标角色卡：直接锁定跳过
                 if (!state.supported) {
                     state.pendingNewChatNotice = false;
                     lastSyncedChatKey = chatKey;
@@ -1309,11 +1714,10 @@
                     return;
                 }
 
-                // 确定本存档对应的线路：优先存档既有 stat_data / _card_route，否则跟随当前世界书资源
                 const saveInfo = readSaveRouteInfo();
                 const targetRoute = saveInfo.saveRoute || state.activeRoute || 'stu';
+                const targetMvu = saveInfo.saveMvuEnabled !== null ? saveInfo.saveMvuEnabled : state.mvuEnabled;
 
-                // 若该存档已有 stat_data 但尚未写入 _card_route，静默补记（绝不修改 stat_data）
                 if (!saveInfo.explicitRoute && saveInfo.statRoute) {
                     const assignVarsFn = resolveApi('insertOrAssignVariables');
                     if (typeof assignVarsFn === 'function') {
@@ -1323,15 +1727,15 @@
                     }
                 }
 
-                // 仅在资源与存档线路不一致时，静默同步回该存档线路
-                await syncResources(targetRoute);
+                await syncResources(targetRoute, { forceReplaceInitVar: false, mvuEnabled: targetMvu });
 
                 lastSyncedChatKey = chatKey;
                 state.pendingNewChatNotice = false;
                 await inspectEnvironment();
 
                 if (!silent && typeof notifyIsland === 'function') {
-                    notifyIsland(`🪪 已同步至${targetRoute === 'fas' ? '教职工线' : '学生线'}`);
+                    const mvuText = targetMvu ? '' : '（MVU 已关闭）';
+                    notifyIsland(`🪪 已同步至${targetRoute === 'fas' ? '教职工线' : '学生线'}${mvuText}`);
                 }
             } catch (err) {
                 console.warn('[校园卡] 自动同步存档线路失败:', err);
@@ -1350,16 +1754,15 @@
             safeRerender();
 
             const targetLabel = targetRoute === 'fas' ? '教职工线' : '学生线';
+            const keepMvu = state.mvuEnabled;
             try {
-                // 1. 切换角色助手脚本、世界书条目开关、[InitVar] 原文、角色局部正则开关
-                await syncResources(targetRoute);
-                // 2. 若当前存档尚无 stat_data（全新空白存档未开始），才记录 _card_route；已有旧存档绝不覆盖，防止旧存档串线
+                await syncResources(targetRoute, { forceReplaceInitVar: true, mvuEnabled: keepMvu });
                 const saveInfo = readSaveRouteInfo();
                 if (!saveInfo.hasStatData) {
                     const assignVarsFn = resolveApi('insertOrAssignVariables');
                     if (typeof assignVarsFn === 'function') {
                         try {
-                            await assignVarsFn({ _card_route: targetRoute }, { type: 'chat' });
+                            await assignVarsFn({ _card_route: targetRoute, _card_mvu_off: !keepMvu }, { type: 'chat' });
                         } catch (e) {}
                     }
                 }
@@ -1369,12 +1772,13 @@
                 state.activeRoute = targetRoute;
                 state.pendingNewChatNotice = true;
 
-                // 3. 弹出切换完成强提醒弹窗
                 state.modal = {
                     type: 'done',
                     targetRoute,
                     title: `已切换为${targetLabel}`,
-                    desc: `角色酒馆助手脚本、世界书条目、[InitVar] 初始变量正文与角色局部正则已全部切换完成。`,
+                    desc: keepMvu
+                        ? `角色酒馆助手脚本、世界书条目、[InitVar] 初始变量正文与角色局部正则已全部切换完成。`
+                        : `世界书设定、[InitVar] 初始变量正文与角色局部正则已切换完成（当前保持 MVU 关闭的纯剧情模式）。`,
                     highlight: '必须重开新存档才能生效！请在酒馆中点击「开始新聊天」开启新存档，当前存档不会生效且不会被修改。',
                 };
 
@@ -1394,24 +1798,111 @@
             }
         };
 
+        // 玩家在校园卡中确认开启/完全关闭 MVU 变量系统
+        const executeMvuToggle = async (targetMvuEnabled) => {
+            if (isSwitching || !state.supported) return;
+            isSwitching = true;
+            state.modal = null;
+            selfWriteGuardUntil = Date.now() + 5000;
+            safeRerender();
+
+            const route = state.activeRoute === 'fas' ? 'fas' : 'stu';
+            const routeLabel = route === 'fas' ? '教职工线' : '学生线';
+            try {
+                await syncResources(route, { forceReplaceInitVar: false, mvuEnabled: targetMvuEnabled });
+
+                const assignVarsFn = resolveApi('insertOrAssignVariables');
+                if (typeof assignVarsFn === 'function') {
+                    try {
+                        await assignVarsFn({ _card_mvu_off: !targetMvuEnabled }, { type: 'chat' });
+                    } catch (e) {}
+                }
+
+                lastSyncedChatKey = safeGetChatKey();
+                await inspectEnvironment();
+                state.mvuEnabled = targetMvuEnabled;
+
+                state.modal = {
+                    type: 'done',
+                    title: targetMvuEnabled ? '已开启 MVU 变量系统' : '已完全关闭 MVU 变量系统',
+                    desc: targetMvuEnabled
+                        ? `已按当前「${routeLabel}」重新开启 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则。`
+                        : `已关闭全部 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，当前保留「${routeLabel}」纯剧情设定。`,
+                    highlight: targetMvuEnabled
+                        ? '建议点击「开始新聊天」开启新存档，确保初始变量完整生效。'
+                        : '后续对话将不再更新或输出 MVU 变量；如需彻底干净的纯剧情体验，建议重开新存档。',
+                };
+
+                if (typeof notifyIsland === 'function') {
+                    notifyIsland(targetMvuEnabled ? `🪪 已开启 MVU（${routeLabel}）` : '🪪 已关闭 MVU（纯剧情模式）');
+                }
+            } catch (err) {
+                console.error('[校园卡] 切换 MVU 开关失败:', err);
+                state.modal = {
+                    type: 'error',
+                    title: 'MVU 开关操作失败',
+                    desc: `操作时发生错误：${(err && err.message) ? err.message : '请检查酒馆助手与世界书权限后重试。'}`,
+                };
+            } finally {
+                isSwitching = false;
+                safeRerender();
+            }
+        };
+
         const openSwitchConfirmModal = (targetRoute) => {
             if (!state.supported || isSwitching) return;
             const targetLabel = targetRoute === 'fas' ? '教职工线' : '学生线';
             const onTag = targetRoute === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
             const offTag = targetRoute === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
             state.modal = {
-                type: 'confirm',
+                type: 'confirm-route',
                 targetRoute,
                 title: `确认切换至${targetLabel}？`,
-                desc: `即将为「西海岸纪念高中」切换以下四项配置：`,
+                desc: `即将为「美高生活」切换以下四项配置：`,
                 items: [
-                    `角色助手脚本 → 开启 ${onTag} / 关闭 ${offTag}`,
+                    state.mvuEnabled
+                        ? `角色助手脚本 → 开启 ${onTag} / 关闭 ${offTag}`
+                        : `角色助手脚本 → 保持 MVU 关闭状态`,
                     `[InitVar] 初始变量正文 → ${targetLabel}原文（保持关闭）`,
-                    `绑定世界书 → 开启 ${onTag} / 关闭 ${offTag}`,
+                    `绑定世界书 → 开启 ${onTag} / 关闭 ${offTag}${state.mvuEnabled ? '' : '（MVU 条目保持关闭）'}`,
                     `角色局部正则 → 开启 ${onTag} / 关闭 ${offTag}`,
                 ],
                 highlight: '重要提醒：切换路线必须重开新存档才能生效，在当前存档中不会生效（当前存档的已有变量不会被改动）。',
             };
+            safeRerender();
+        };
+
+        const openMvuConfirmModal = (targetMvuEnabled) => {
+            if (!state.supported || isSwitching) return;
+            const routeLabel = state.activeRoute === 'fas' ? '教职工线' : '学生线';
+            if (!targetMvuEnabled) {
+                state.modal = {
+                    type: 'confirm-mvu',
+                    targetMvu: false,
+                    title: '确认完全关闭 MVU？',
+                    desc: '关闭后将进入「纯剧情模式」，同时停用以下 MVU 资源：',
+                    items: [
+                        '关闭全部角色 MVU 助手脚本（[Stu] / [Fas] / [mvu_update] / 【属性】）',
+                        '关闭世界书中含 [mvu_update]、【属性】 的全部条目',
+                        '关闭角色局部正则中含 [mvu_update]、【属性】 的条目',
+                        `保留「${routeLabel}」纯剧情世界书与小手机功能正常运行`,
+                    ],
+                    highlight: '提示：如需随时恢复变量玩法，再次打开此开关即可按当前路线自动恢复。',
+                };
+            } else {
+                state.modal = {
+                    type: 'confirm-mvu',
+                    targetMvu: true,
+                    title: '确认重新开启 MVU？',
+                    desc: `即将按当前「${routeLabel}」恢复启用 MVU 变量系统：`,
+                    items: [
+                        `重新开启「${routeLabel}」对应的角色 MVU 助手脚本`,
+                        `重新开启「${routeLabel}」及共用的 [mvu_update]、【属性】 世界书条目`,
+                        '重新开启对应的 MVU 角色局部正则',
+                    ],
+                    highlight: '提示：如果当前存档未初始化变量，建议开启后重开新存档以获得完整的初始变量。',
+                };
+            }
             safeRerender();
         };
 
@@ -1457,14 +1948,20 @@
                 ? `<div class="cc-modal-highlight">${escapeHtml(m.highlight)}</div>`
                 : '';
 
-            const actionsHtml = m.type === 'confirm'
-                ? `
+            let actionsHtml = `<button type="button" class="cc-modal-btn is-primary" data-cc-action="modal-close">我知道了</button>`;
+            if (m.type === 'confirm-route') {
+                actionsHtml = `
                     <button type="button" class="cc-modal-btn is-cancel" data-cc-action="modal-cancel">取消</button>
-                    <button type="button" class="cc-modal-btn ${m.targetRoute === 'fas' ? 'is-fas' : 'is-primary'}" data-cc-action="modal-confirm" data-cc-route="${m.targetRoute}">确认切换</button>
-                `
-                : `
-                    <button type="button" class="cc-modal-btn is-primary" data-cc-action="modal-close">我知道了</button>
+                    <button type="button" class="cc-modal-btn ${m.targetRoute === 'fas' ? 'is-fas' : 'is-primary'}" data-cc-action="modal-confirm-route" data-cc-route="${m.targetRoute}">确认切换</button>
                 `;
+            } else if (m.type === 'confirm-mvu') {
+                const btnCls = m.targetMvu ? 'is-primary' : 'is-danger';
+                const btnText = m.targetMvu ? '确认开启' : '确认关闭';
+                actionsHtml = `
+                    <button type="button" class="cc-modal-btn is-cancel" data-cc-action="modal-cancel">取消</button>
+                    <button type="button" class="cc-modal-btn ${btnCls}" data-cc-action="modal-confirm-mvu" data-cc-mvu="${m.targetMvu ? '1' : '0'}">${btnText}</button>
+                `;
+            }
 
             return `
                 <div class="cc-modal-backdrop" data-cc-action="modal-backdrop">
@@ -1484,6 +1981,27 @@
             `;
         };
 
+        const renderEditorSheetHtml = () => {
+            if (!state.editorOpen) return '';
+            const routeLabel = state.activeRoute === 'fas' ? '教职工线' : '学生线';
+            return `
+                <div class="cc-editor-sheet" role="dialog" aria-modal="true">
+                    <div class="cc-editor-bar">
+                        <button type="button" class="cc-editor-bar-btn" data-cc-action="editor-cancel" ${isSavingInitVar ? 'disabled' : ''}>取消</button>
+                        <div class="cc-editor-title">编辑 ${CONFIG.initVarTag}</div>
+                        <button type="button" class="cc-editor-bar-btn is-save" data-cc-action="editor-save" ${isSavingInitVar ? 'disabled' : ''}>${isSavingInitVar ? '保存中…' : '保存'}</button>
+                    </div>
+                    <div class="cc-editor-toolbar">
+                        <div class="cc-editor-hint">直接保存到世界书 ${CONFIG.initVarTag} 条目（保持原开关状态）</div>
+                        <button type="button" class="cc-editor-reset" data-cc-action="editor-reset" ${isSavingInitVar ? 'disabled' : ''}>恢复${routeLabel}默认</button>
+                    </div>
+                    <div class="cc-editor-wrap">
+                        <textarea class="cc-editor-textarea" id="cc-initvar-textarea" spellcheck="false">${escapeHtml(state.editorDraft)}</textarea>
+                    </div>
+                </div>
+            `;
+        };
+
         const render = (viewport) => {
             if (!viewport) return;
 
@@ -1491,6 +2009,7 @@
             const isSupported = state.supported;
             const activeRoute = state.activeRoute === 'fas' ? 'fas' : 'stu';
             const isFas = activeRoute === 'fas';
+            const mvuOn = state.mvuEnabled;
 
             const passClass = !isSupported ? 'is-locked' : (isFas ? 'is-fas' : 'is-stu');
             const badgeText = !isSupported
@@ -1514,9 +2033,11 @@
                 if (!isSupported) {
                     passStatusText = '已自动锁定 · 防止误改其他角色卡';
                 } else if (isSwitching) {
-                    passStatusText = '正在切换脚本、世界书与正则…';
+                    passStatusText = '正在同步脚本、世界书与正则…';
                 } else if (state.pendingNewChatNotice || (state.saveRoute && state.saveRoute !== activeRoute)) {
                     passStatusText = `${isFas ? '教职工线' : '学生线'}已就绪 · 请重开新存档生效`;
+                } else if (!mvuOn) {
+                    passStatusText = `${isFas ? '教职工线' : '学生线'} · 纯剧情模式（MVU 已关闭）`;
                 } else {
                     passStatusText = `${isFas ? '教职工线' : '学生线'}运行中 · 多存档自动保护`;
                 }
@@ -1548,8 +2069,8 @@
                 `;
             }
 
-            // 四项状态检视数据
-            const scriptTotal = state.stuScriptTotal + state.fasScriptTotal;
+            // 资源状态检视数据
+            const scriptTotal = state.mvuScriptTotal;
             let scriptPillClass = 'is-muted';
             let scriptPillText = '未匹配';
             let scriptSub = '仅作用于角色局部酒馆助手脚本';
@@ -1561,7 +2082,11 @@
                 } else if (scriptTotal === 0) {
                     scriptPillClass = 'is-muted';
                     scriptPillText = '无前缀脚本';
-                    scriptSub = `未在角色脚本中检测到 ${CONFIG.prefixStu} / ${CONFIG.prefixFas} 开头项`;
+                    scriptSub = `未在角色脚本中检测到 ${CONFIG.prefixStu} / ${CONFIG.prefixFas} 或 MVU 脚本`;
+                } else if (!mvuOn) {
+                    scriptPillClass = 'is-muted';
+                    scriptPillText = `已全关 0/${scriptTotal}`;
+                    scriptSub = `MVU 已关闭（学生 0/${state.stuScriptTotal} · 教职工 0/${state.fasScriptTotal}）`;
                 } else {
                     scriptPillClass = isFas ? 'is-fas' : 'is-stu';
                     scriptPillText = isFas
@@ -1576,10 +2101,12 @@
                 : (state.initVarRoute === 'fas' ? 'is-fas' : (state.initVarRoute === 'stu' ? 'is-stu' : 'is-muted'));
             const initVarPillText = !state.initVarFound
                 ? '未找到条目'
-                : (state.initVarRoute === 'fas' ? '教职工线原文' : (state.initVarRoute === 'stu' ? '学生线原文' : '待同步'));
+                : (state.initVarCustomized
+                    ? `${state.initVarRoute === 'fas' ? '教职工' : (state.initVarRoute === 'stu' ? '学生' : '已')}自定义`
+                    : (state.initVarRoute === 'fas' ? '教职工线原文' : (state.initVarRoute === 'stu' ? '学生线原文' : '待同步')));
             const initVarSub = !state.initVarFound
                 ? `世界书中未检测到含 ${CONFIG.initVarTag} 的条目`
-                : `仅替换正文，保持原有${state.initVarEnabled ? '开启' : '关闭'}状态`;
+                : `保存于世界书正文，保持原有${state.initVarEnabled ? '开启' : '关闭'}状态`;
 
             const wbPillClass = !isSupported ? 'is-muted' : (isFas ? 'is-fas' : 'is-stu');
             const wbPillText = !isSupported
@@ -1587,7 +2114,7 @@
                 : (isFas ? `[Fas] ${state.fasWbEnabled}/${state.fasWbTotal} 开` : `[Stu] ${state.stuWbEnabled}/${state.stuWbTotal} 开`);
             const wbSub = !isSupported
                 ? '无 [Stu] / [Fas] 前缀条目'
-                : `学生 ${state.stuWbEnabled}/${state.stuWbTotal} · 教职工 ${state.fasWbEnabled}/${state.fasWbTotal}（共用条目不变）`;
+                : `学生 ${state.stuWbEnabled}/${state.stuWbTotal} · 教职工 ${state.fasWbEnabled}/${state.fasWbTotal} · MVU条目 ${state.mvuWbEnabled}/${state.mvuWbTotal}`;
 
             const regexTotal = state.stuRegexTotal + state.fasRegexTotal;
             const regexPillClass = (!isSupported || regexTotal === 0) ? 'is-muted' : (isFas ? 'is-fas' : 'is-stu');
@@ -1630,6 +2157,7 @@
                                     <div class="cc-holder-role">${escapeHtml(holderRole)}</div>
                                     <div class="cc-holder-meta">
                                         <span class="cc-holder-id">${cardNo}</span>
+                                        ${isSupported && !mvuOn ? '<span class="cc-holder-mvu-tag">MVU OFF</span>' : ''}
                                     </div>
                                 </div>
                             </div>
@@ -1680,6 +2208,24 @@
                             </button>
                         </div>
 
+                        <div class="cc-mvu-card">
+                            <div class="cc-mvu-info">
+                                <div class="cc-mvu-title-row">
+                                    <span class="cc-mvu-title">MVU 变量系统</span>
+                                    <span class="cc-pill ${!isSupported ? 'is-muted' : (mvuOn ? 'is-ok' : 'is-warn')}">${!isSupported ? '已锁定' : (mvuOn ? '已开启' : '纯剧情模式')}</span>
+                                </div>
+                                <div class="cc-mvu-desc">关闭后将停用 [mvu_update]、【属性】世界书条目、角色 MVU 脚本及对应正则</div>
+                            </div>
+                            <button type="button"
+                                class="cc-ios-switch ${mvuOn ? 'is-on' : ''}"
+                                role="switch"
+                                aria-checked="${mvuOn ? 'true' : 'false'}"
+                                data-cc-action="toggle-mvu"
+                                ${(!isSupported || isSwitching) ? 'disabled' : ''}>
+                                <span class="cc-ios-switch-knob"></span>
+                            </button>
+                        </div>
+
                         <div class="cc-section-head">
                             <span class="cc-section-title">角色资源同步状态</span>
                             <span class="cc-section-hint">${isSupported ? '4 项联动' : '未激活'}</span>
@@ -1698,7 +2244,13 @@
                                     <div class="cc-row-label">初始变量 (${CONFIG.initVarTag})</div>
                                     <div class="cc-row-sub">${escapeHtml(initVarSub)}</div>
                                 </div>
-                                <span class="cc-pill ${initVarPillClass}">${escapeHtml(initVarPillText)}</span>
+                                <div class="cc-row-right">
+                                    <span class="cc-pill ${initVarPillClass}">${escapeHtml(initVarPillText)}</span>
+                                    <button type="button"
+                                        class="cc-mini-btn"
+                                        data-cc-action="edit-initvar"
+                                        ${(!isSupported || !state.initVarFound || isSwitching) ? 'disabled' : ''}>编辑</button>
+                                </div>
                             </div>
                             <div class="cc-list-row">
                                 <div class="cc-row-left">
@@ -1717,10 +2269,11 @@
                         </div>
 
                         <div class="cc-footnote">
-                            切换历史存档时会自动静默同步对应线路的助手脚本、世界书与正则，不会改动已有存档的变量数据。
+                            切换历史存档时会自动静默同步对应线路的助手脚本、世界书、正则与 MVU 状态，不会改动已有存档的变量数据。
                         </div>
                     </div>
 
+                    ${renderEditorSheetHtml()}
                     ${renderModalHtml()}
                 </div>
             `;
@@ -1729,6 +2282,13 @@
             const container = viewport.querySelector('.cc-container');
             if (!container) return;
 
+            const textareaEl = container.querySelector('#cc-initvar-textarea');
+            if (textareaEl) {
+                textareaEl.addEventListener('input', () => {
+                    state.editorDraft = textareaEl.value;
+                });
+            }
+
             container.addEventListener('click', (e) => {
                 const target = e.target.closest('[data-cc-action]');
                 if (!target) return;
@@ -1736,6 +2296,39 @@
 
                 if (action === 'refresh') {
                     syncForCurrentChat({ silent: false, force: true });
+                    return;
+                }
+                if (action === 'toggle-mvu') {
+                    if (!state.supported || isSwitching) return;
+                    openMvuConfirmModal(!state.mvuEnabled);
+                    return;
+                }
+                if (action === 'edit-initvar') {
+                    if (!state.supported || !state.initVarFound || isSwitching) return;
+                    state.editorDraft = state.initVarContent || (state.activeRoute === 'fas' ? INIT_VAR_FAS : INIT_VAR_STU);
+                    state.editorOpen = true;
+                    safeRerender();
+                    return;
+                }
+                if (action === 'editor-cancel') {
+                    if (isSavingInitVar) return;
+                    state.editorOpen = false;
+                    state.editorDraft = '';
+                    safeRerender();
+                    return;
+                }
+                if (action === 'editor-reset') {
+                    if (isSavingInitVar) return;
+                    state.editorDraft = state.activeRoute === 'fas' ? INIT_VAR_FAS : INIT_VAR_STU;
+                    const ta = container.querySelector('#cc-initvar-textarea');
+                    if (ta) ta.value = state.editorDraft;
+                    return;
+                }
+                if (action === 'editor-save') {
+                    if (isSavingInitVar) return;
+                    const ta = container.querySelector('#cc-initvar-textarea');
+                    const contentToSave = ta ? ta.value : state.editorDraft;
+                    saveCustomInitVar(contentToSave);
                     return;
                 }
                 if (action === 'select-route') {
@@ -1756,20 +2349,27 @@
                     return;
                 }
                 if (action === 'modal-backdrop') {
-                    if (e.target === target && state.modal && state.modal.type !== 'confirm') {
+                    if (e.target === target && state.modal && mTypeIsDismissible(state.modal.type)) {
                         state.modal = null;
                         safeRerender();
                     }
                     return;
                 }
-                if (action === 'modal-confirm') {
+                if (action === 'modal-confirm-route') {
                     const route = target.getAttribute('data-cc-route');
                     if (route === 'stu' || route === 'fas') {
                         executeRouteSwitch(route);
                     }
+                    return;
+                }
+                if (action === 'modal-confirm-mvu') {
+                    const nextMvu = target.getAttribute('data-cc-mvu') === '1';
+                    executeMvuToggle(nextMvu);
                 }
             });
         };
+
+        const mTypeIsDismissible = (t) => t !== 'confirm-route' && t !== 'confirm-mvu';
 
         // 启动预加载完成后，立刻针对当前存档执行一次静默同步
         setTimeout(() => {
@@ -1780,18 +2380,17 @@
             id: APP_ID,
             render,
             onChatSync: () => {
-                // 只读补检，避免反复写入触发刷新
                 if (!state.checked && !isSyncing) {
                     inspectEnvironment().then(() => safeRerender()).catch(() => {});
                 }
             },
             onChatChanged: () => {
                 const nextKey = safeGetChatKey();
-                // 如果是自身切换世界书/正则/脚本引起的同存档重载，直接忽略，避免弹窗被清空或陷入循环
                 if (Date.now() < selfWriteGuardUntil && nextKey && nextKey === lastSyncedChatKey) {
                     return;
                 }
                 state.modal = null;
+                state.editorOpen = false;
                 state.pendingNewChatNotice = false;
                 syncForCurrentChat({ silent: true });
             },
