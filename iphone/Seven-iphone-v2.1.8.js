@@ -18230,6 +18230,8 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
         });
 
         eventOn(tavern_events.CHAT_CHANGED, () => {
+            const prevChatKey = currentChatKey;
+            const prevApp = uiState.currentApp;
             lastKnownBgmTitle = '';
             lastControlledBgmCard = null;
             switchedBgmCard = null;
@@ -18238,8 +18240,9 @@ const STORAGE_KEY_STATE = 'st_ios18_phone_local_config_v1';
             uiState.phoneNoteModalTarget = null;
             // 切换 / 新建聊天：载入该聊天的专属记录，并清空界面临时状态
             reloadChatScopedRecords();
+            const keepCampusCardOpen = prevApp === 'campus-card' && prevChatKey && prevChatKey === currentChatKey;
             Object.assign(uiState, {
-                currentApp: 'home',
+                currentApp: keepCampusCardOpen ? 'campus-card' : 'home',
                 igMode: 'feed',
                 igProfileEditOpen: false,
                 igComposeOpen: false,
