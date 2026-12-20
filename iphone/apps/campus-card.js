@@ -1,13 +1,14 @@
 // ============================================================================
 // iOS 全景智能终端系统 — 独立应用模块：校园卡 (Campus Card)
 // 仓库路径：https://github.com/Seven2475/Seven-scripts/blob/main/iphone/apps/campus-card.js
-// 适用角色卡：美高生活
+// 适用角色卡：西海岸纪念高中 (West Coast Memorial High)
 // 功能说明：
 //   - 一键切换 学生线 ([Stu]) / 教职工线 ([Fas]) 四项核心 MVU 资源：
 //     1. MVU 变量结构 (StudentSchema / FacultySchema 动态注册)
 //     2. 世界书唯一 [InitVar] 初始变量正文替换（不改开关状态，原文一字不动）
 //     3. 角色绑定世界书 [Stu] / [Fas] 前缀条目批量开关
 //     4. 角色局部正则 (scope: 'character') [Stu] / [Fas] 前缀批量开关
+//   - 严格脏检查（无变更不写世界书/正则）+ 自触发冷却保护，杜绝开场白反复刷新与弹窗回退
 //   - 切换前后原生风格弹窗强提醒（切换路线必须重开新存档才能生效）
 //   - 非西海岸纪念高中角色卡自动锁定防误改
 //   - 启动预加载与 CHAT_CHANGED 多存档防串线自动同步（不改旧存档 stat_data）
@@ -228,11 +229,12 @@
         .cc-pass {
             position: relative;
             border-radius: 20px;
-            padding: 16px 16px 15px;
+            padding: 15px 15px 14px;
             color: #ffffff;
             overflow: hidden;
             box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
             transition: background 0.3s ease, transform 0.2s ease;
+            flex-shrink: 0;
         }
         .cc-pass.is-stu {
             background: linear-gradient(140deg, #0d213f 0%, #173d7a 52%, #2563eb 100%);
@@ -243,7 +245,6 @@
         .cc-pass.is-locked {
             background: linear-gradient(140deg, #1f2937 0%, #334155 60%, #475569 100%);
         }
-        /* 卡面微妙光泽与全息斜纹 */
         .cc-pass::before {
             content: '';
             position: absolute;
@@ -263,9 +264,9 @@
             position: relative;
             z-index: 1;
             display: flex;
-            align-items: flex-start;
+            align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 8px;
             margin-bottom: 14px;
         }
         .cc-school-brand {
@@ -273,11 +274,12 @@
             align-items: center;
             gap: 9px;
             min-width: 0;
+            flex: 1;
         }
         .cc-crest {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
             background: rgba(255, 255, 255, 0.16);
             border: 1px solid rgba(255, 255, 255, 0.24);
             display: flex;
@@ -290,27 +292,27 @@
             display: flex;
             flex-direction: column;
             min-width: 0;
+            gap: 1px;
         }
         .cc-school-cn {
             font-size: 13px;
             font-weight: 700;
             letter-spacing: 0.2px;
             color: #ffffff;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.2;
         }
         .cc-school-en {
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: 600;
-            letter-spacing: 0.9px;
+            letter-spacing: 0.7px;
             color: rgba(255, 255, 255, 0.72);
             text-transform: uppercase;
+            line-height: 1.2;
         }
         .cc-pass-badge {
-            font-size: 10px;
+            font-size: 10.5px;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.3px;
             padding: 4px 9px;
             border-radius: 999px;
             background: rgba(255, 255, 255, 0.18);
@@ -326,64 +328,89 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            margin-bottom: 14px;
+            margin-bottom: 13px;
         }
+        /* 证件照容器：强制撑满主手机 .npc-avatar，避免 38px 圆形截断或缩水 */
         .cc-avatar-wrap {
-            width: 52px;
-            height: 52px;
+            width: 56px;
+            height: 56px;
             border-radius: 14px;
             overflow: hidden;
-            background: rgba(255, 255, 255, 0.16);
-            border: 1.5px solid rgba(255, 255, 255, 0.36);
+            background: rgba(255, 255, 255, 0.18);
+            border: 1.5px solid rgba(255, 255, 255, 0.42);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
+            font-size: 21px;
             font-weight: 700;
             color: #ffffff;
         }
-        .cc-avatar-wrap img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
+        .cc-avatar-wrap .npc-avatar {
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 0 !important;
+            border: none !important;
+            margin: 0 !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            font-size: 21px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .cc-avatar-wrap img,
+        .cc-avatar-wrap .npc-avatar img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            object-position: center top !important;
+            display: block !important;
+            border-radius: 0 !important;
         }
         .cc-holder-info {
             flex: 1;
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 4px;
         }
         .cc-holder-name {
-            font-size: 17px;
+            font-size: 16.5px;
             font-weight: 700;
             letter-spacing: -0.2px;
             color: #ffffff;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.25;
+            white-space: normal;
+            word-break: break-word;
         }
         .cc-holder-role {
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 500;
-            color: rgba(255, 255, 255, 0.86);
+            color: rgba(255, 255, 255, 0.92);
+            line-height: 1.35;
+            white-space: normal;
+            word-break: break-word;
+        }
+        .cc-holder-meta {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 6px;
+            margin-top: 1px;
         }
         .cc-holder-id {
-            font-size: 10.5px;
+            font-size: 10px;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            letter-spacing: 0.7px;
-            color: rgba(255, 255, 255, 0.68);
+            letter-spacing: 0.6px;
+            color: rgba(255, 255, 255, 0.72);
         }
 
         .cc-pass-footer {
             position: relative;
             z-index: 1;
-            padding-top: 11px;
+            padding-top: 10px;
             border-top: 1px solid rgba(255, 255, 255, 0.16);
             display: flex;
             align-items: center;
@@ -393,12 +420,13 @@
         .cc-chip-group {
             display: flex;
             align-items: center;
-            gap: 7px;
+            gap: 8px;
             min-width: 0;
+            flex: 1;
         }
         .cc-ic-chip {
-            width: 24px;
-            height: 17px;
+            width: 22px;
+            height: 16px;
             border-radius: 4px;
             background: linear-gradient(135deg, #fde68a 0%, #d4af37 55%, #b48a28 100%);
             border: 1px solid rgba(255, 255, 255, 0.35);
@@ -416,19 +444,18 @@
             font-size: 11px;
             font-weight: 600;
             color: rgba(255, 255, 255, 0.92);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.35;
+            white-space: normal;
         }
         .cc-pass-term {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 600;
-            color: rgba(255, 255, 255, 0.72);
+            color: rgba(255, 255, 255, 0.7);
             white-space: nowrap;
             flex-shrink: 0;
         }
 
-        /* 提示条（如待重开新存档提醒或非对应角色锁定提示） */
+        /* 提示条 */
         .cc-banner {
             display: flex;
             align-items: flex-start;
@@ -438,6 +465,7 @@
             font-size: 12px;
             line-height: 1.48;
             border: 1px solid transparent;
+            flex-shrink: 0;
         }
         .cc-banner.is-warn {
             background: var(--cc-amber-soft);
@@ -485,6 +513,7 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
+            flex-shrink: 0;
         }
         .cc-route-card {
             position: relative;
@@ -582,6 +611,7 @@
             border: 1px solid var(--cc-border);
             box-shadow: var(--cc-shadow);
             overflow: hidden;
+            flex-shrink: 0;
         }
         .cc-list-row {
             display: flex;
@@ -608,9 +638,7 @@
         .cc-row-sub {
             font-size: 11px;
             color: var(--cc-sub);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.35;
         }
         .cc-pill {
             font-size: 11px;
@@ -648,6 +676,7 @@
             color: var(--cc-muted);
             padding: 0 4px;
             text-align: center;
+            flex-shrink: 0;
         }
 
         /* 手机内原生 iOS 风格弹窗（二次确认 & 切换完成强提醒） */
@@ -785,14 +814,18 @@
             renderCurrentApp,
             renderAvatarHtml,
             getUserName,
+            getCurrentChatKey,
         } = ctx || {};
 
-        // 注入模块样式到 Shadow DOM
-        if (shadow && !shadow.getElementById('st-phone-app-style-campus-card')) {
-            const styleEl = document.createElement('style');
-            styleEl.id = 'st-phone-app-style-campus-card';
+        // 注入模块样式到 Shadow DOM（若已有旧版本样式则覆盖更新）
+        if (shadow) {
+            let styleEl = shadow.getElementById('st-phone-app-style-campus-card');
+            if (!styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.id = 'st-phone-app-style-campus-card';
+                shadow.appendChild(styleEl);
+            }
             styleEl.textContent = STYLE_TEXT;
-            shadow.appendChild(styleEl);
         }
 
         const resolveApi = (name) => {
@@ -832,6 +865,13 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+
+        const safeGetChatKey = () => {
+            try {
+                if (typeof getCurrentChatKey === 'function') return String(getCurrentChatKey() || '');
+            } catch (e) {}
+            return '';
+        };
 
         // 动态加载 mvu_zod.js（兼容外置 App 的 new Function 执行环境）
         let cachedRegisterMvuSchema = null;
@@ -1001,15 +1041,17 @@
         let isSwitching = false;
         let isSyncing = false;
         let isDestroyed = false;
+        let lastSyncedChatKey = '';
+        let selfWriteGuardUntil = 0; // 写入角色正则/世界书后的冷却时间戳，防止酒馆触发 CHAT_CHANGED 导致死循环
 
         const state = {
             checked: false,
             supported: false,
             unsupportedReason: '',
-            // 当前角色世界书 / 正则的实际状态
             activeRoute: 'stu',          // 当前世界书/资源所处线路 ('stu' | 'fas')
             saveRoute: null,             // 当前存档已绑定的线路 ('stu' | 'fas' | null)
             saveHasStatData: false,      // 当前存档是否已初始化 MVU stat_data
+            saveRoleDetail: '',          // 从当前存档 stat_data 读取到的具体职务/社交阶层
             schemaRoute: null,           // 当前已注册的 MVU Schema ('stu' | 'fas' | null)
             schemaError: '',
             wbNames: [],
@@ -1085,9 +1127,9 @@
         };
 
         const detectRouteFromStatData = (statData) => {
-            if (!statData || typeof statData !== 'object') return null;
+            if (!statData || typeof statData !== 'object') return { route: null, detail: '' };
             const protag = statData.主角;
-            if (!protag || typeof protag !== 'object') return null;
+            if (!protag || typeof protag !== 'object') return { route: null, detail: '' };
             const base = protag.基础属性 || {};
             const campus = protag.校园状态 || {};
             if (
@@ -1096,7 +1138,8 @@
                 Object.prototype.hasOwnProperty.call(campus, '职业声誉') ||
                 Object.prototype.hasOwnProperty.call(protag, '指导职务')
             ) {
-                return 'fas';
+                const job = [campus.职位层级, campus.具体职务].filter(Boolean).join(' · ');
+                return { route: 'fas', detail: job };
             }
             if (
                 Object.prototype.hasOwnProperty.call(base, '放纵度') ||
@@ -1104,9 +1147,10 @@
                 Object.prototype.hasOwnProperty.call(campus, '社交阶层') ||
                 Object.prototype.hasOwnProperty.call(protag, '社团')
             ) {
-                return 'stu';
+                const tier = campus.社交阶层 ? `社交阶层：${campus.社交阶层}` : '';
+                return { route: 'stu', detail: tier };
             }
-            return null;
+            return { route: null, detail: '' };
         };
 
         const getCharBoundWorldbooks = () => {
@@ -1125,6 +1169,7 @@
             const getVarsFn = resolveApi('getVariables');
             let explicitRoute = null;
             let statRoute = null;
+            let roleDetail = '';
             let hasStatData = false;
 
             if (typeof getVarsFn === 'function') {
@@ -1135,8 +1180,9 @@
                     }
                     if (chatVars.stat_data && typeof chatVars.stat_data === 'object') {
                         const detected = detectRouteFromStatData(chatVars.stat_data);
-                        if (detected) {
-                            statRoute = detected;
+                        if (detected.route) {
+                            statRoute = detected.route;
+                            roleDetail = detected.detail;
                             hasStatData = true;
                         }
                     }
@@ -1147,8 +1193,9 @@
                         const msg0Vars = getVarsFn({ type: 'message', message_id: 0 }) || {};
                         if (msg0Vars.stat_data && typeof msg0Vars.stat_data === 'object') {
                             const detected = detectRouteFromStatData(msg0Vars.stat_data);
-                            if (detected) {
-                                statRoute = detected;
+                            if (detected.route) {
+                                statRoute = detected.route;
+                                roleDetail = detected.detail;
                                 hasStatData = true;
                             }
                         }
@@ -1160,11 +1207,12 @@
                 explicitRoute,
                 statRoute,
                 saveRoute: statRoute || explicitRoute || null,
+                roleDetail,
                 hasStatData,
             };
         };
 
-        // 检视当前角色卡的世界书、[InitVar]、角色局部正则与存档状态
+        // 检视当前角色卡的世界书、[InitVar]、角色局部正则与存档状态（纯只读，不会触发酒馆刷新）
         const inspectEnvironment = async () => {
             const allWbs = getCharBoundWorldbooks();
             state.wbNames = allWbs;
@@ -1271,22 +1319,52 @@
             const saveInfo = readSaveRouteInfo();
             state.saveRoute = saveInfo.saveRoute;
             state.saveHasStatData = saveInfo.hasStatData;
+            state.saveRoleDetail = saveInfo.roleDetail || '';
 
             return state;
         };
 
         // 同步世界书 [InitVar] 正文、世界书 [Stu]/[Fas] 开关、角色局部正则开关
+        // 关键修复：先严格比对差异（脏检查），只有实际需要修改时才调用写入 API，避免无意义写入触发酒馆反复重载开场白
         const syncResources = async (route) => {
             const onPrefix = route === 'fas' ? CONFIG.prefixFas : CONFIG.prefixStu;
             const offPrefix = route === 'fas' ? CONFIG.prefixStu : CONFIG.prefixFas;
             const initVarContent = route === 'fas' ? INIT_VAR_FAS : INIT_VAR_STU;
             const initVarKey = CONFIG.initVarTag.toLowerCase();
 
-            // 1. 替换 [InitVar] 正文（不改开关状态）+ 批量开关世界书条目
+            let didMutate = false;
+
+            // 1. 仅在有差异时替换 [InitVar] 正文（不改开关状态）+ 批量开关世界书条目
+            const getWbFn = resolveApi('getWorldbook');
             const updateWbFn = resolveApi('updateWorldbookWith');
             const allWbs = getCharBoundWorldbooks();
+
             if (typeof updateWbFn === 'function') {
                 for (const wbName of allWbs) {
+                    let wbNeedsUpdate = true;
+                    if (typeof getWbFn === 'function') {
+                        try {
+                            const currentEntries = await getWbFn(wbName);
+                            if (Array.isArray(currentEntries)) {
+                                wbNeedsUpdate = currentEntries.some((entry) => {
+                                    if (!entry || !entry.name) return false;
+                                    if (entry.name.toLowerCase().includes(initVarKey)) {
+                                        return entry.content !== initVarContent;
+                                    }
+                                    if (entry.name.startsWith(onPrefix)) return !entry.enabled;
+                                    if (entry.name.startsWith(offPrefix)) return Boolean(entry.enabled);
+                                    return false;
+                                });
+                            }
+                        } catch (e) {
+                            wbNeedsUpdate = true;
+                        }
+                    }
+
+                    if (!wbNeedsUpdate) continue;
+
+                    selfWriteGuardUntil = Date.now() + 4500;
+                    didMutate = true;
                     await updateWbFn(wbName, (entries) => {
                         if (!Array.isArray(entries)) return entries;
                         for (const entry of entries) {
@@ -1308,27 +1386,64 @@
                 }
             }
 
-            // 2. 批量开关角色局部正则
+            // 2. 仅在有差异时批量开关角色局部正则（写入角色正则会触发酒馆刷新消息，因此无差异时严禁调用）
+            const getRegexFn = resolveApi('getTavernRegexes') || resolveApi('getRegexes');
             const updateRegexFn = resolveApi('updateTavernRegexesWith');
             if (typeof updateRegexFn === 'function') {
-                await updateRegexFn((regexes) => {
-                    if (!Array.isArray(regexes)) return regexes;
-                    for (const r of regexes) {
-                        if (!r || !r.script_name) continue;
-                        if (r.script_name.startsWith(onPrefix)) {
-                            r.enabled = true;
-                        } else if (r.script_name.startsWith(offPrefix)) {
-                            r.enabled = false;
+                let regexNeedsUpdate = true;
+                if (typeof getRegexFn === 'function') {
+                    try {
+                        const currentRegexes = await getRegexFn({ scope: 'character' });
+                        if (Array.isArray(currentRegexes)) {
+                            regexNeedsUpdate = currentRegexes.some((r) => {
+                                if (!r || !r.script_name) return false;
+                                if (r.script_name.startsWith(onPrefix)) return !r.enabled;
+                                if (r.script_name.startsWith(offPrefix)) return Boolean(r.enabled);
+                                return false;
+                            });
                         }
+                    } catch (e) {
+                        regexNeedsUpdate = true;
                     }
-                    return regexes;
-                }, { scope: 'character' });
+                }
+
+                if (regexNeedsUpdate) {
+                    selfWriteGuardUntil = Date.now() + 4500;
+                    didMutate = true;
+                    await updateRegexFn((regexes) => {
+                        if (!Array.isArray(regexes)) return regexes;
+                        for (const r of regexes) {
+                            if (!r || !r.script_name) continue;
+                            if (r.script_name.startsWith(onPrefix)) {
+                                r.enabled = true;
+                            } else if (r.script_name.startsWith(offPrefix)) {
+                                r.enabled = false;
+                            }
+                        }
+                        return regexes;
+                    }, { scope: 'character' });
+                }
             }
+
+            return didMutate;
         };
 
         // 打开/切换存档时的静默自动同步（多存档防串线 + 自动注册 Schema）
-        const syncForCurrentChat = async ({ silent = true } = {}) => {
+        const syncForCurrentChat = async ({ silent = true, force = false } = {}) => {
             if (isSyncing || isSwitching || isDestroyed) return;
+
+            const chatKey = safeGetChatKey();
+            // 冷却期内忽略自身写入触发的重复事件
+            if (!force && Date.now() < selfWriteGuardUntil && chatKey && chatKey === lastSyncedChatKey) {
+                return;
+            }
+            // 同一个存档已经同步过且非手动强制刷新时，仅做只读检查，不再重复写入
+            if (!force && chatKey && chatKey === lastSyncedChatKey && state.checked) {
+                await inspectEnvironment();
+                safeRerender();
+                return;
+            }
+
             isSyncing = true;
             try {
                 await inspectEnvironment();
@@ -1337,6 +1452,7 @@
                 if (!state.supported) {
                     disposeSchema();
                     state.pendingNewChatNotice = false;
+                    lastSyncedChatKey = chatKey;
                     safeRerender();
                     return;
                 }
@@ -1355,10 +1471,11 @@
                     }
                 }
 
-                // 静默注册对应线路 Schema，并把世界书、[InitVar] 和角色局部正则同步回该存档线路
+                // 静默注册对应线路 Schema，并仅在资源与存档线路不一致时同步回该存档线路
                 await applySchema(targetRoute);
                 await syncResources(targetRoute);
 
+                lastSyncedChatKey = chatKey;
                 state.pendingNewChatNotice = false;
                 await inspectEnvironment();
 
@@ -1378,6 +1495,7 @@
             if (isSwitching || !state.supported) return;
             isSwitching = true;
             state.modal = null;
+            selfWriteGuardUntil = Date.now() + 5000;
             safeRerender();
 
             const targetLabel = targetRoute === 'fas' ? '教职工线' : '学生线';
@@ -1397,6 +1515,7 @@
                     }
                 }
 
+                lastSyncedChatKey = safeGetChatKey();
                 await inspectEnvironment();
                 state.activeRoute = targetRoute;
                 state.pendingNewChatNotice = true;
@@ -1447,7 +1566,7 @@
 
         // ================= 6. 界面渲染 =================
         const renderCrestSvg = () => `
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
                 <path d="M12 2.5L4 6V11.8C4 16.9 7.4 20.9 12 22C16.6 20.9 20 16.9 20 11.8V6L12 2.5Z" stroke="rgba(255,255,255,0.92)" stroke-width="1.7" fill="rgba(255,255,255,0.12)"/>
                 <path d="M12 7L7.5 9.2L12 11.4L16.5 9.2L12 7Z" fill="#ffffff"/>
                 <path d="M9.2 11.1V14C9.2 15.1 10.5 16 12 16C13.5 16 14.8 15.1 14.8 14V11.1L12 12.5L9.2 11.1Z" fill="rgba(255,255,255,0.85)"/>
@@ -1464,7 +1583,7 @@
         const renderAvatarBlock = (userName) => {
             try {
                 if (typeof renderAvatarHtml === 'function') {
-                    const html = renderAvatarHtml(userName, 'user');
+                    const html = renderAvatarHtml(userName, 'cc-user-avatar');
                     if (html && html.trim()) return html;
                 }
             } catch (e) {}
@@ -1477,7 +1596,7 @@
             if (!m) return '';
 
             const iconClass = m.type === 'done' ? 'is-ok' : (m.type === 'error' ? 'is-err' : 'is-warn');
-            const iconText = m.type === 'done' ? '✓' : (m.type === 'error' ? '!' : '!');
+            const iconText = m.type === 'done' ? '✓' : '!';
 
             const listHtml = Array.isArray(m.items) && m.items.length > 0
                 ? `<ul class="cc-modal-checklist">${m.items.map((it) => `<li>${escapeHtml(it)}</li>`).join('')}</ul>`
@@ -1524,11 +1643,17 @@
 
             const passClass = !isSupported ? 'is-locked' : (isFas ? 'is-fas' : 'is-stu');
             const badgeText = !isSupported
-                ? 'LOCKED'
-                : (isFas ? 'FACULTY ID · 教职工证' : 'STUDENT ID · 学生证');
-            const holderRole = !isSupported
-                ? '当前角色卡未匹配校园双线'
-                : (isFas ? '西海岸纪念高中 · 教职员工' : '西海岸纪念高中 · 全日制学生');
+                ? '已锁定'
+                : (isFas ? '教职工证' : '学生证');
+
+            let holderRole = '当前角色卡未匹配校园双线';
+            if (isSupported) {
+                const baseRole = isFas ? '教职员工（教职工线）' : '全日制在校生（学生线）';
+                holderRole = (state.saveRoleDetail && state.saveRoute === activeRoute)
+                    ? `${baseRole} · ${state.saveRoleDetail}`
+                    : baseRole;
+            }
+
             const cardNo = !isSupported
                 ? 'NO. ---- ---- ----'
                 : (isFas ? 'ID. WCMH-FAS-2024' : 'ID. WCMH-STU-2024');
@@ -1640,7 +1765,9 @@
                                 <div class="cc-holder-info">
                                     <div class="cc-holder-name">${escapeHtml(userName)}</div>
                                     <div class="cc-holder-role">${escapeHtml(holderRole)}</div>
-                                    <div class="cc-holder-id">${cardNo}</div>
+                                    <div class="cc-holder-meta">
+                                        <span class="cc-holder-id">${cardNo}</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1745,7 +1872,7 @@
                 const action = target.getAttribute('data-cc-action');
 
                 if (action === 'refresh') {
-                    syncForCurrentChat({ silent: false });
+                    syncForCurrentChat({ silent: false, force: true });
                     return;
                 }
                 if (action === 'select-route') {
@@ -1790,13 +1917,17 @@
             id: APP_ID,
             render,
             onChatSync: () => {
-                // 首次聊天同步时若尚未检测完成则补检一次
+                // 只读补检，避免反复写入触发刷新
                 if (!state.checked && !isSyncing) {
-                    syncForCurrentChat({ silent: true });
+                    inspectEnvironment().then(() => safeRerender()).catch(() => {});
                 }
             },
             onChatChanged: () => {
-                // 切换存档/切换角色卡时，静默同步对应存档的线路与 Schema（多存档防串线）
+                const nextKey = safeGetChatKey();
+                // 如果是自身切换世界书/正则引起的同存档重载，直接忽略，避免弹窗被清空或陷入循环
+                if (Date.now() < selfWriteGuardUntil && nextKey && nextKey === lastSyncedChatKey) {
+                    return;
+                }
                 state.modal = null;
                 state.pendingNewChatNotice = false;
                 syncForCurrentChat({ silent: true });
