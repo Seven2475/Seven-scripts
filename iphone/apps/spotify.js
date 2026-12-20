@@ -791,6 +791,14 @@
         .sp-track-row.playing {
             background: rgba(29, 185, 84, 0.14);
         }
+        @keyframes spLocateFlash {
+            0% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0.65); background: rgba(29, 185, 84, 0.34); }
+            70% { box-shadow: 0 0 0 6px rgba(30, 215, 96, 0); background: rgba(29, 185, 84, 0.22); }
+            100% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0); background: rgba(29, 185, 84, 0.14); }
+        }
+        .sp-track-row.sp-locate-flash {
+            animation: spLocateFlash 0.9s ease-out;
+        }
         .sp-track-thumb {
             width: 40px;
             height: 40px;
@@ -1092,8 +1100,7 @@
                 'Chappell Roan',
                 'Michael Jackson',
                 'Lana Del Rey',
-                'Lady Gaga',
-                '澤野弘之'
+                'Lady Gaga'
             ],
             SEARCH_PAGE_SIZE: 15,
             REQUEST_TIMEOUT: 20000,
@@ -2752,11 +2759,12 @@
                                 <button class="sp-lib-pill ${isLikedView ? 'active' : ''}" data-sp-lib-filter="liked">我喜欢 (${spotifyState.likedSongs.length})</button>
                             </div>
                             <div style="display:flex;align-items:center;gap:6px;">
+                                ${curSong ? `<button class="sp-header-icon-btn" id="sp-lib-locate-playing" title="定位当前播放歌曲"><i class="fas fa-crosshairs"></i></button>` : ''}
                                 ${displayItems.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-shuffle-play" title="${isLikedView ? '随机播放「我喜欢」' : '随机播放队列'}" style="background:var(--sp-green);color:#06140b;"><i class="fas fa-shuffle"></i></button>` : ''}
                                 ${!isLikedView && spotifyState.playlist.length > 0 ? `<button class="sp-header-icon-btn" id="sp-lib-clear-all" title="清空播放队列（不影响「我喜欢」）"><i class="fas fa-trash-can"></i></button>` : ''}
                             </div>
                         </div>
-                        <div class="sp-track-list">${listHtml}</div>
+                        <div class="sp-track-list" id="sp-lib-track-list">${listHtml}</div>
                         <div class="sp-mini-slot">${buildMiniPlayerHtml(curSong)}</div>
                     </div>
                 `;
@@ -3158,6 +3166,36 @@
             // 歌单队列页专属绑定
             if (curTab === 'library') {
                 const isLikedView = (uiState.spotifyLibraryFilter || 'all') === 'liked';
+
+                const locateCurrentTrack = () => {
+                    const listEl = viewport.querySelector('#sp-lib-track-list');
+                    const playingRow = listEl?.querySelector('.sp-track-row.playing');
+                    if (playingRow) {
+                        playingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        playingRow.classList.remove('sp-locate-flash');
+                        void playingRow.offsetWidth;
+                        playingRow.classList.add('sp-locate-flash');
+                        return true;
+                    }
+                    return false;
+                };
+
+                if (uiState.spotifyPendingLocate) {
+                    uiState.spotifyPendingLocate = false;
+                    requestAnimationFrame(() => locateCurrentTrack());
+                }
+
+                viewport.querySelector('#sp-lib-locate-playing')?.addEventListener('click', () => {
+                    if (!curSong) return notifyIsland('当前暂无播放歌曲');
+                    if (locateCurrentTrack()) return;
+                    if (isLikedView) {
+                        uiState.spotifyLibraryFilter = 'all';
+                        uiState.spotifyPendingLocate = true;
+                        renderCurrentApp();
+                    } else {
+                        notifyIsland('未在当前列表中找到正在播放的歌曲');
+                    }
+                });
 
                 viewport.querySelectorAll('[data-sp-lib-filter]').forEach(btn => {
                     btn.addEventListener('click', () => {
