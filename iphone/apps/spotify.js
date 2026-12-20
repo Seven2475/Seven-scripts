@@ -1538,7 +1538,8 @@
                 if (sbgm === 'false') initAutoBgm = false;
             } catch (e) {}
 
-            const spAudio = new Audio();
+            const HostAudioCtor = (hostWin && typeof hostWin.Audio === 'function') ? hostWin.Audio : Audio;
+            const spAudio = new HostAudioCtor();
             spAudio.referrerPolicy = 'no-referrer';
             spAudio.volume = initMuted ? 0 : initVol;
 
@@ -1577,6 +1578,33 @@
         }
 
         const spotifyState = hostWin.ST_PHONE_SPOTIFY_STATE;
+
+        // 检测复用音频对象是否属于已销毁的旧 iframe，若失效则无缝迁移至宿主 Audio 实例
+        try {
+            const curAudio = spotifyState && spotifyState.audio;
+            const ownerView = curAudio && curAudio.ownerDocument && curAudio.ownerDocument.defaultView;
+            const audioDead = !curAudio || !ownerView || ownerView.closed || (hostDoc && curAudio.ownerDocument !== hostDoc);
+            if (audioDead) {
+                const HostAudioCtor = (hostWin && typeof hostWin.Audio === 'function') ? hostWin.Audio : Audio;
+                const prevSrc = curAudio ? (curAudio.src || '') : '';
+                const prevTime = (curAudio && Number.isFinite(curAudio.currentTime)) ? curAudio.currentTime : 0;
+                const freshAudio = new HostAudioCtor();
+                freshAudio.referrerPolicy = 'no-referrer';
+                freshAudio.volume = spotifyState.isMuted ? 0 : (typeof spotifyState.volume === 'number' ? spotifyState.volume : 0.8);
+                if (prevSrc && prevSrc !== hostWin.location.href) {
+                    freshAudio.src = prevSrc;
+                    if (prevTime > 0) {
+                        try { freshAudio.currentTime = prevTime; } catch (e) {}
+                    }
+                }
+                if (curAudio) {
+                    try { curAudio.pause(); } catch (e) {}
+                }
+                spotifyState.audio = freshAudio;
+                spotifyState.isPlaying = false;
+                spotifyState.audioBound = false;
+            }
+        } catch (e) {}
 
         // 兼容旧版宿主状态热更新：补全新增字段默认值
         if (!Array.isArray(spotifyState.likedSongs)) {
@@ -1650,11 +1678,13 @@
         };
 
         const emitSpotifyEvent = (evtName, detail = null) => {
+            const CustomEvtCtor = (hostWin && typeof hostWin.CustomEvent === 'function') ? hostWin.CustomEvent : CustomEvent;
+            const EvtCtor = (hostWin && typeof hostWin.Event === 'function') ? hostWin.Event : Event;
             try {
-                const Evt = detail !== null ? new CustomEvent(evtName, { detail }) : new Event(evtName);
+                const Evt = detail !== null ? new CustomEvtCtor(evtName, { detail }) : new EvtCtor(evtName);
                 hostWin.dispatchEvent(Evt);
             } catch (e) {
-                hostWin.dispatchEvent(new Event(evtName));
+                try { hostWin.dispatchEvent(new EvtCtor(evtName)); } catch (err) {}
             }
         };
 
@@ -2164,6 +2194,7 @@
         spotifyState._methods = SpotifyMethods;
         spotifyState._syncMediaSession = syncMediaSession;
         spotifyState._syncMediaSessionPosition = syncMediaSessionPosition;
+        spotifyState._emit = emitSpotifyEvent;
 
         // 仅绑定一次底层 Audio 事件，防止重复注册
         if (!spotifyState.audioBound) {
@@ -2172,12 +2203,12 @@
                 spotifyState.isPlaying = true;
                 spotifyState.failStreak = 0;
                 spotifyState._syncMediaSession?.();
-                emitSpotifyEvent('st-sp-update');
+                spotifyState._emit?.('st-sp-update');
             });
             spotifyState.audio.addEventListener('pause', () => {
                 spotifyState.isPlaying = false;
                 spotifyState._syncMediaSession?.();
-                emitSpotifyEvent('st-sp-update');
+                spotifyState._emit?.('st-sp-update');
             });
             spotifyState.audio.addEventListener('ended', () => {
                 if (spotifyState.mode === 1) {
@@ -2192,10 +2223,10 @@
                 spotifyState.isPlaying = false;
                 spotifyState.isLoading = false;
                 spotifyState._syncMediaSession?.();
-                emitSpotifyEvent('st-sp-update');
+                spotifyState._emit?.('st-sp-update');
             });
             spotifyState.audio.addEventListener('timeupdate', () => {
-                emitSpotifyEvent('st-sp-progress');
+                spotifyState._emit?.('st-sp-progress');
                 if (!spotifyState.parsedLyrics || spotifyState.parsedLyrics.length === 0) return;
                 const ct = spotifyState.audio.currentTime;
                 let activeIdx = -1;
@@ -2205,18 +2236,18 @@
                 }
                 if (activeIdx !== spotifyState.currentLyricIdx) {
                     spotifyState.currentLyricIdx = activeIdx;
-                    emitSpotifyEvent('st-sp-lyric');
+                    spotifyState._emit?.('st-sp-lyric');
                 }
             });
             spotifyState.audio.addEventListener('loadedmetadata', () => {
                 spotifyState._syncMediaSessionPosition?.();
-                emitSpotifyEvent('st-sp-progress');
+                spotifyState._emit?.('st-sp-progress');
             });
             spotifyState.audio.addEventListener('durationchange', () => {
                 spotifyState._syncMediaSessionPosition?.();
-                emitSpotifyEvent('st-sp-progress');
+                spotifyState._emit?.('st-sp-progress');
             });
-            spotifyState.audio.addEventListener('volumechange', () => emitSpotifyEvent('st-sp-volume'));
+            spotifyState.audio.addEventListener('volumechange', () => spotifyState._emit?.('st-sp-volume'));
         }
 
         // 监听 AI 消息中的 <bgm> 标签自动切歌（受 autoBgmEnabled 开关控制）
