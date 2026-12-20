@@ -317,12 +317,25 @@
             gap: 8px;
             flex-shrink: 0;
         }
+        .nt-header.nt-header-home {
+            padding: 11px 14px 8px;
+        }
         .nt-header-left {
             display: flex;
             align-items: center;
             gap: 6px;
             min-width: 0;
             flex: 1;
+        }
+        .nt-home-title {
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -0.45px;
+            color: var(--nt-text);
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .nt-back-btn {
             height: 28px;
@@ -427,23 +440,6 @@
             box-shadow: 0 0 0 1.8px var(--nt-accent);
         }
 
-        /* 首页 iOS 大标题区 */
-        .nt-large-title-row {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            padding: 2px 14px 6px;
-            background: var(--nt-canvas);
-            flex-shrink: 0;
-        }
-        .nt-large-title {
-            font-size: 25px;
-            font-weight: 800;
-            letter-spacing: -0.5px;
-            color: var(--nt-text);
-            line-height: 1.15;
-        }
-
         /* 仿 iOS 备忘录底部统计与新建栏 */
         .nt-footer-bar {
             display: flex;
@@ -486,12 +482,15 @@
            3. 首页工具栏（Tab 切换 + 搜索框 + 阵营胶囊）
            ==================================================================== */
         .nt-toolbar {
-            padding: 9px 14px 8px;
+            padding: 8px 14px 8px;
             background: var(--nt-canvas);
             display: flex;
             flex-direction: column;
             gap: 8px;
             flex-shrink: 0;
+        }
+        .nt-container.theme-native .nt-toolbar {
+            padding-top: 4px;
         }
         .nt-seg {
             display: grid;
@@ -2854,11 +2853,9 @@
 
             viewport.innerHTML = `
                 <div class="nt-container theme-${theme}">
-                    <div class="nt-header">
+                    <div class="nt-header nt-header-home">
                         <div class="nt-header-left">
-                            <button type="button" class="nt-back-btn" id="nt-home-btn" title="返回桌面">
-                                <i class="fas fa-chevron-left"></i><span>桌面</span>
-                            </button>
+                            <span class="nt-home-title">备忘录</span>
                         </div>
                         <div class="nt-header-actions">
                             ${buildThemeSwatchesHtml(theme)}
@@ -2866,10 +2863,6 @@
                                 <i class="fas fa-rotate"></i>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="nt-large-title-row">
-                        <span class="nt-large-title">备忘录</span>
                     </div>
 
                     <div class="nt-toolbar">
@@ -2920,11 +2913,6 @@
             `;
 
             bindThemePills(viewport);
-
-            viewport.querySelector('#nt-home-btn')?.addEventListener('click', () => {
-                uiState.currentApp = 'home';
-                renderCurrentApp();
-            });
 
             viewport.querySelector('#nt-sync-btn')?.addEventListener('click', () => {
                 if (typeof resyncChatHistory === 'function') resyncChatHistory();
