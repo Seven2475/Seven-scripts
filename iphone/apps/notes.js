@@ -4,7 +4,7 @@
 // 核心特性：
 //   - 全应用三色主题一键切换（仿 iOS 18 原生备忘录 / 原版樱花粉手账 🌸 / 原版鲨鱼冷蓝 🦈）
 //   - 切换主题后，首页列表、顶部栏、搜索框、筛选项、档案详情与随手记整体同步换肤并联动日/夜模式
-//   - 全量兼容 <NPC档案> 21 项正则字段，跨楼层自动聚合、历史快照对比与数值变化 Delta
+//   - 全量兼容 <人物档案>（向下兼容 <NPC档案>）与 <HP人物档案>，HP 档案自动启用独立学院配色与霍格沃茨院徽
 //   - 自动复用主手机 avatars.json / 自定义头像（含中英括号别名），缺失时回退 <首字> + <阵色>
 //   - 安全还原 <br> 多行排版，支持关联人物跳转、人物私人批注与按对话隔离的「随手记」
 // ============================================================================
@@ -302,6 +302,339 @@
             --nt-green-soft: rgba(52, 211, 153, 0.16);
             --nt-amber: #fbbf24;
             --nt-amber-soft: rgba(251, 191, 36, 0.16);
+        }
+
+
+        /* ====================================================================
+           1.5 HP 人物档案独立学院配色系统（不随美高三色主题变化，按阵营自动切换）
+               日间：温润羊皮纸基底 + 学院主副色双细线饰带 + 霍格沃茨实拍院徽
+               夜间：霍格沃茨夜石基底 + 学院柔光描边
+           ==================================================================== */
+        .nt-container.hp-mode {
+            --nt-canvas: #f4efe6;
+            --nt-header-bg: #f4efe6;
+            --nt-header-border: rgba(120, 98, 72, 0.16);
+            --nt-surface: #fcf9f2;
+            --nt-surface-bg-img: radial-gradient(ellipse at 92% 6%, var(--hp-glow), transparent 48%);
+            --nt-tile-bg: rgba(120, 98, 72, 0.055);
+            --nt-input-bg: rgba(120, 98, 72, 0.10);
+            --nt-border: rgba(120, 98, 72, 0.16);
+            --nt-divider: rgba(120, 98, 72, 0.14);
+            --nt-text: #221d18;
+            --nt-sub: #5c5349;
+            --nt-muted: #8a7f72;
+            --nt-card-radius: 12px;
+            --nt-card-shadow: 0 2px 10px rgba(45, 34, 20, 0.05);
+            --nt-track-bg: rgba(120, 98, 72, 0.13);
+            --nt-track-border: transparent;
+            --nt-track-shadow: none;
+            --nt-bar-h: 7px;
+            --nt-bar-radius: 999px;
+            --nt-tape-color: transparent;
+        }
+        .phone-shell.theme-dark .nt-container.hp-mode {
+            --nt-canvas: #0f1014;
+            --nt-header-bg: #0f1014;
+            --nt-header-border: rgba(255, 255, 255, 0.08);
+            --nt-surface: #171920;
+            --nt-surface-bg-img: radial-gradient(ellipse at 92% 6%, var(--hp-glow-dark), transparent 52%);
+            --nt-tile-bg: rgba(255, 255, 255, 0.045);
+            --nt-input-bg: rgba(255, 255, 255, 0.09);
+            --nt-border: rgba(255, 255, 255, 0.09);
+            --nt-divider: rgba(255, 255, 255, 0.09);
+            --nt-text: #f1ece4;
+            --nt-sub: #b5aea4;
+            --nt-muted: #7f7970;
+            --nt-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+            --nt-track-bg: rgba(255, 255, 255, 0.09);
+        }
+
+        /* 格兰芬多 Gryffindor */
+        .nt-container.hp-gryffindor {
+            --hp-primary: #b91c1c;
+            --hp-secondary: #c59b27;
+            --hp-glow: rgba(217, 56, 41, 0.09);
+            --hp-glow-dark: rgba(217, 56, 41, 0.18);
+            --nt-accent: #b91c1c;
+            --nt-accent-sub: #991b1b;
+            --nt-accent-soft: rgba(217, 56, 41, 0.11);
+            --nt-accent-border: rgba(217, 56, 41, 0.34);
+            --nt-stat-int: #c2410c; --nt-stat-int-bd: #9a3412;
+            --nt-stat-cha: #d93829; --nt-stat-cha-bd: #b91c1c;
+            --nt-stat-str: #b91c1c; --nt-stat-str-bd: #7f1d1d;
+            --nt-stat-rep: #ca8a04; --nt-stat-rep-bd: #a16207;
+            --nt-stat-ind: #881337; --nt-stat-ind-bd: #6b0f2b;
+        }
+        .phone-shell.theme-dark .nt-container.hp-gryffindor {
+            --hp-primary: #ef4444;
+            --hp-secondary: #eab308;
+            --nt-accent: #f87171;
+            --nt-accent-sub: #fca5a5;
+            --nt-accent-soft: rgba(239, 68, 68, 0.16);
+            --nt-accent-border: rgba(248, 113, 113, 0.36);
+            --nt-canvas: #130d0e;
+            --nt-header-bg: #130d0e;
+            --nt-surface: #1c1315;
+        }
+
+        /* 斯莱特林 Slytherin */
+        .nt-container.hp-slytherin {
+            --hp-primary: #1e6b43;
+            --hp-secondary: #708090;
+            --hp-glow: rgba(46, 139, 87, 0.09);
+            --hp-glow-dark: rgba(46, 139, 87, 0.19);
+            --nt-accent: #1e6b43;
+            --nt-accent-sub: #14532d;
+            --nt-accent-soft: rgba(46, 139, 87, 0.11);
+            --nt-accent-border: rgba(46, 139, 87, 0.34);
+            --nt-stat-int: #0f766e; --nt-stat-int-bd: #115e59;
+            --nt-stat-cha: #2e8b57; --nt-stat-cha-bd: #1e6b43;
+            --nt-stat-str: #166534; --nt-stat-str-bd: #14532d;
+            --nt-stat-rep: #64748b; --nt-stat-rep-bd: #475569;
+            --nt-stat-ind: #3f6212; --nt-stat-ind-bd: #365314;
+        }
+        .phone-shell.theme-dark .nt-container.hp-slytherin {
+            --hp-primary: #2e8b57;
+            --hp-secondary: #cbd5e1;
+            --nt-accent: #4ade80;
+            --nt-accent-sub: #86efac;
+            --nt-accent-soft: rgba(74, 222, 128, 0.14);
+            --nt-accent-border: rgba(74, 222, 128, 0.32);
+            --nt-canvas: #0b120e;
+            --nt-header-bg: #0b120e;
+            --nt-surface: #121c17;
+        }
+
+        /* 拉文克劳 Ravenclaw */
+        .nt-container.hp-ravenclaw {
+            --hp-primary: #2563eb;
+            --hp-secondary: #b46936;
+            --hp-glow: rgba(59, 130, 246, 0.09);
+            --hp-glow-dark: rgba(59, 130, 246, 0.19);
+            --nt-accent: #2563eb;
+            --nt-accent-sub: #1d4ed8;
+            --nt-accent-soft: rgba(59, 130, 246, 0.11);
+            --nt-accent-border: rgba(59, 130, 246, 0.34);
+            --nt-stat-int: #2563eb; --nt-stat-int-bd: #1d4ed8;
+            --nt-stat-cha: #4f46e5; --nt-stat-cha-bd: #4338ca;
+            --nt-stat-str: #0284c7; --nt-stat-str-bd: #0369a1;
+            --nt-stat-rep: #b46936; --nt-stat-rep-bd: #924e24;
+            --nt-stat-ind: #6d28d9; --nt-stat-ind-bd: #5b21b6;
+        }
+        .phone-shell.theme-dark .nt-container.hp-ravenclaw {
+            --hp-primary: #3b82f6;
+            --hp-secondary: #d98a54;
+            --nt-accent: #60a5fa;
+            --nt-accent-sub: #93c5fd;
+            --nt-accent-soft: rgba(96, 165, 250, 0.15);
+            --nt-accent-border: rgba(96, 165, 250, 0.35);
+            --nt-canvas: #0b0f17;
+            --nt-header-bg: #0b0f17;
+            --nt-surface: #121926;
+        }
+
+        /* 赫奇帕奇 Hufflepuff */
+        .nt-container.hp-hufflepuff {
+            --hp-primary: #ca8a04;
+            --hp-secondary: #3f3a34;
+            --hp-glow: rgba(234, 179, 8, 0.12);
+            --hp-glow-dark: rgba(234, 179, 8, 0.16);
+            --nt-accent: #a16207;
+            --nt-accent-sub: #854d0e;
+            --nt-accent-soft: rgba(234, 179, 8, 0.15);
+            --nt-accent-border: rgba(202, 138, 4, 0.42);
+            --nt-stat-int: #b45309; --nt-stat-int-bd: #92400e;
+            --nt-stat-cha: #ca8a04; --nt-stat-cha-bd: #a16207;
+            --nt-stat-str: #57534e; --nt-stat-str-bd: #44403c;
+            --nt-stat-rep: #eab308; --nt-stat-rep-bd: #ca8a04;
+            --nt-stat-ind: #78350f; --nt-stat-ind-bd: #5c270b;
+        }
+        .phone-shell.theme-dark .nt-container.hp-hufflepuff {
+            --hp-primary: #eab308;
+            --hp-secondary: #d6d3d1;
+            --nt-accent: #facc15;
+            --nt-accent-sub: #fde047;
+            --nt-accent-soft: rgba(250, 204, 21, 0.15);
+            --nt-accent-border: rgba(250, 204, 21, 0.35);
+            --nt-canvas: #13110b;
+            --nt-header-bg: #13110b;
+            --nt-surface: #1c1911;
+        }
+
+        /* 教职工 Hogwarts Staff */
+        .nt-container.hp-faculty {
+            --hp-primary: #7e3af2;
+            --hp-secondary: #c5a059;
+            --hp-glow: rgba(155, 89, 182, 0.10);
+            --hp-glow-dark: rgba(155, 89, 182, 0.20);
+            --nt-accent: #7c3aed;
+            --nt-accent-sub: #6d28d9;
+            --nt-accent-soft: rgba(155, 89, 182, 0.12);
+            --nt-accent-border: rgba(155, 89, 182, 0.36);
+            --nt-stat-int: #7c3aed; --nt-stat-int-bd: #6d28d9;
+            --nt-stat-cha: #9333ea; --nt-stat-cha-bd: #7e22ce;
+            --nt-stat-str: #6366f1; --nt-stat-str-bd: #4f46e5;
+            --nt-stat-rep: #c5a059; --nt-stat-rep-bd: #a6823a;
+            --nt-stat-ind: #a21caf; --nt-stat-ind-bd: #86198f;
+        }
+        .phone-shell.theme-dark .nt-container.hp-faculty {
+            --hp-primary: #9b59b6;
+            --hp-secondary: #e2c074;
+            --nt-accent: #c084fc;
+            --nt-accent-sub: #d8b4fe;
+            --nt-accent-soft: rgba(192, 132, 252, 0.15);
+            --nt-accent-border: rgba(192, 132, 252, 0.36);
+            --nt-canvas: #110d16;
+            --nt-header-bg: #110d16;
+            --nt-surface: #1a1423;
+        }
+
+        /* 其他 Wizarding World */
+        .nt-container.hp-other {
+            --hp-primary: #64748b;
+            --hp-secondary: #94a3b8;
+            --hp-glow: rgba(142, 142, 147, 0.10);
+            --hp-glow-dark: rgba(142, 142, 147, 0.18);
+            --nt-accent: #52525b;
+            --nt-accent-sub: #3f3f46;
+            --nt-accent-soft: rgba(142, 142, 147, 0.14);
+            --nt-accent-border: rgba(142, 142, 147, 0.36);
+            --nt-stat-int: #475569; --nt-stat-int-bd: #334155;
+            --nt-stat-cha: #64748b; --nt-stat-cha-bd: #475569;
+            --nt-stat-str: #52525b; --nt-stat-str-bd: #3f3f46;
+            --nt-stat-rep: #78716c; --nt-stat-rep-bd: #57534e;
+            --nt-stat-ind: #6b7280; --nt-stat-ind-bd: #4b5563;
+        }
+        .phone-shell.theme-dark .nt-container.hp-other {
+            --hp-primary: #8e8e93;
+            --hp-secondary: #cbd5e1;
+            --nt-accent: #a1a1aa;
+            --nt-accent-sub: #d4d4d8;
+            --nt-accent-soft: rgba(161, 161, 170, 0.15);
+            --nt-accent-border: rgba(161, 161, 170, 0.34);
+            --nt-canvas: #111214;
+            --nt-header-bg: #111214;
+            --nt-surface: #1a1b1f;
+        }
+
+        /* HP 专属徽章、双细线饰带与 0-4 猜忌阶梯 */
+        .nt-container.hp-mode .nt-card.nt-hero-card {
+            border-top: 3px solid var(--hp-primary);
+            padding-top: 15px;
+        }
+        .nt-container.hp-mode .nt-card.nt-hero-card::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--hp-secondary);
+            opacity: 0.55;
+            pointer-events: none;
+        }
+        .nt-container.hp-mode .nt-card-title {
+            border-bottom: 1px solid var(--nt-divider);
+            padding-bottom: 6px;
+        }
+        .nt-container.hp-mode .nt-avatar-wrap.large .nt-avatar-monogram {
+            border: 2px solid var(--hp-secondary);
+            box-shadow: 0 0 0 2px var(--nt-surface), 0 3px 10px rgba(0, 0, 0, 0.18);
+            font-family: Georgia, "Songti SC", "STSong", serif;
+        }
+        .nt-container.hp-mode .nt-hero-info {
+            padding-right: 44px;
+        }
+        .nt-container.hp-mode .nt-hero-name {
+            font-family: Georgia, "Songti SC", "STSong", serif;
+            letter-spacing: 0.2px;
+        }
+        .nt-hero-name-en {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--nt-muted);
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            margin-top: 1px;
+        }
+        .hp-crest-emblem {
+            position: absolute;
+            right: 12px;
+            top: 13px;
+            width: 38px;
+            height: 38px;
+            border-radius: 9px;
+            object-fit: cover;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--nt-accent-border);
+            background: var(--nt-accent-soft);
+            pointer-events: none;
+            z-index: 2;
+        }
+        .hp-header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px 3px 5px;
+            border-radius: 999px;
+            background: var(--nt-accent-soft);
+            color: var(--nt-accent);
+            border: 1px solid var(--nt-accent-border);
+            letter-spacing: 0.25px;
+            flex-shrink: 0;
+        }
+        .hp-header-crest {
+            width: 15px;
+            height: 15px;
+            border-radius: 4px;
+            object-fit: cover;
+            display: block;
+            flex-shrink: 0;
+        }
+        .hp-list-crest {
+            width: 14px;
+            height: 14px;
+            border-radius: 3.5px;
+            object-fit: cover;
+            display: block;
+            flex-shrink: 0;
+        }
+        .hp-loc-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: var(--nt-tile-bg);
+            color: var(--nt-sub);
+        }
+        .hp-loc-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #9ca3af;
+            flex-shrink: 0;
+        }
+        .hp-loc-dot.present { background: #16a34a; }
+        .hp-susp-pips {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            margin-right: 4px;
+        }
+        .hp-susp-pip {
+            width: 13px;
+            height: 5px;
+            border-radius: 999px;
+            background: var(--nt-track-bg);
+        }
+        .hp-susp-pip.on-warn { background: #d97706; }
+        .hp-susp-pip.on-danger { background: #dc2626; }
+        .nt-container.hp-mode .nt-stat-row {
+            grid-template-columns: 54px 1fr 56px;
         }
 
         /* ====================================================================
@@ -1647,11 +1980,16 @@
         return clamp((clamp(n, -100, 100) + 100) / 2, 0, 100);
     };
 
-    const classifySuspicion = (raw) => {
+    const classifySuspicion = (raw, isHp = false) => {
         const s = String(raw || '').trim();
         const n = parseNumeric(s);
-        if (/高危|极高|高度|严重|警惕|暴露|怀疑极大/.test(s)) return 'danger';
-        if (/中|略高|起疑|察觉|戒备/.test(s)) return 'warn';
+        if (isHp && n !== null && n >= 0 && n <= 4) {
+            if (n >= 3) return 'danger';
+            if (n >= 1) return 'warn';
+            return 'normal';
+        }
+        if (/高危|极高|高度|严重|警惕|暴露|怀疑极大|爆发/.test(s)) return 'danger';
+        if (/中|略高|起疑|察觉|戒备|试探/.test(s)) return 'warn';
         if (n !== null) {
             if (n >= 70) return 'danger';
             if (n >= 35) return 'warn';
@@ -1670,9 +2008,52 @@
     };
 
     // ========================================================================
-    // <NPC档案> 解析器（兼容全部 21 项正则字段 + 跨楼层聚合与去重）
+    // HP 学院独立配置（含正则同款霍格沃茨学院院徽 WebP Base64）
     // ========================================================================
-    const NPC_BLOCK_REGEX = /<NPC档案>([\s\S]*?)<\/NPC档案>/g;
+    const HP_HOUSES = {
+        '格兰芬多': { key: 'gryffindor', color: '#d93829', en: 'GRYFFINDOR', icon: "data:image/webp;base64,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" },
+        '斯莱特林': { key: 'slytherin', color: '#2e8b57', en: 'SLYTHERIN', icon: "data:image/webp;base64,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" },
+        '拉文克劳': { key: 'ravenclaw', color: '#3b82f6', en: 'RAVENCLAW', icon: "data:image/webp;base64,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" },
+        '赫奇帕奇': { key: 'hufflepuff', color: '#eab308', en: 'HUFFLEPUFF', icon: "data:image/webp;base64,UklGRpgFAABXRUJQVlA4IIwFAAAwHQCdASpgAGAAPl0mjUUjoiEZW86oOAXEsoBg4gvfIXdA8f7HeJ88ppwG9H4jdJYbPfemxvVCtRcGmuxGhsDpa9B1X75cOB0ZApnKydboltRLz5IviLBIv0u57n3zFe3iDssN7xmv0KSbY3tXTrX/x155HabeOHnjoHSsuPZoz3Q8YYFE/UUX8tVJVo5g+Ui7dKVmwUDxT0a/D/QGmn1bz36hmvl5XhwE0fTRhjKaq1F33pkJsZWuXtDXnsSXo200TaSFb25Y1HcV8Kq1u47/DDGQt3ATJokGdg69q7pl9unooxjPKGQ652wehinQG35OAAD97Al+rBHGd0lgt02Zfop+zSD17vmTXVf/52D/wR/+B+DL/9wfUH8QU8sG3cia5si7H2ssRIoiKnGC5sdo7lihBsRVu5N9zigIdOGdN+yG9iRnSap698bS3MXI+713oPxPpMhRUK1EiCwm1inBzXFKQa2BqF5CReubF3VpHchr59ZX6q9GXk6aaB2ioKyWQZzwN4hJfdAwlp5xiKz6IrdYifAEgYYvyJck4vCYmKI5Hxb8LH+3V6lYz4O6uzzbXC1UKvOkI/BUT8/s5y6GTGG/TkwbT9uLbPxJjuu/0jo1EVsW4FsnbXUxi9VGNMlI/yGAMw20R5ji6VH74qPtJo1XKkKQ1OziGx69n9de3RnK+cmZchbXJBX2e/kuFTdfUXOpIQQrACSxXmZOgZE/Fg1iIihEwy8/++AgLedRdy3k2DjZZr6JiD7aleEN4B2fUS+Y2tT/cK/JmU2LtFs4dvQklGEOBjSu9fe/CFv6KpdXHfVcnqAXucpGCQkVteaQnG9Drqg89fD8XauvKjHSWsbGM854g42avVKE9CiX0ujRPdLHeeE9zu6BZfyslT1levk3qTadJyu6bCvTBrLJRtjI7DzkCeua/R5ImvUNu1ZDtknikO0Xf9y7xGk1RRVTQJeaT9cz7vr2TR5k81NqVJjr2KHdtMSqyf7emTC8HPKTnW8E+RgVRFjeZf35gZLhWwdjqqVscuIeMaEPutwq3PM60x2dQibGGZZfQBM4k7M8xk+bnNIZT7E9wYEXMGEFarcs7gLOOdj6OxYEYSlQHf7Audmaxe66Wcq/jIDFXPZrMoRwkUyWmkpGjYEwcPvo0aanzTPKaZtTq1uN90d7T3tuIgQ8c6VzOEWN7qxVAQDI0nX2zqWFesDFB7zKd6RBuRzVfYontxFSBH+XcmC8N5CV8YlbqZJcI/EA3r/nfwuJFiLoxXQm4mx/jAA5VZBZGLOjXFCecjTPvVanXYnRR14170kDf28j38gyxAGmBb347NgUUNXKcq3DpRvyUh9lVKIH9hr302N3aXxy+m5U1e8IEyjvb+71qG8hucMgj0bYxRyCKZQDI8LEb3FLnzdzJ3U6eEk8RUGYsGakqK+SqdMckMeG0DusLtmSeWOQb0UHnCjZE30EmjUfyTf1Hzctkba75Cr1F4w7bs59hOFs16y65VN4U1Ll1UoNyLEssl768UnQ2adBIC87T9WJkcgq5M6CsjzciU4UzH5u5RgAaZTP9XLpHfVPaH3HtHUWAsdOY2c+TQt5Uu04v+uc35GoWBNuR8XID/FRJ/goue8w7ubnh2CqIO7/HpeW/9RC1F+dIZ78OhSO84XpU8z0h9ihHcGyEeOu7lwjpVP6i+dzkbhh7XLuTeLIN/pTkdoIQYI88SAHoWCAcnaTPRTQWD+4+9cYj1NxWAs4miaMtDOOVglCD3qXFysFi9IwVXIX/SwW1S0bf6caUymS4mcq2SiJV1M2F7B0pxpzqegcAtXpMcF2KfK3nf1gfw1JPQrjKDTQKa8EpKOgklWOOi2x00mrFEJMVb+nAXF+ainsZ07HXsp7DfjXnqxn9QAA" },
+        '教职工': { key: 'faculty', color: '#9b59b6', en: 'HOGWARTS STAFF', icon: "data:image/webp;base64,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" },
+        '其他': { key: 'other', color: '#8e8e93', en: 'WIZARDING WORLD', icon: "data:image/webp;base64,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" }
+    };
+
+    const HP_SUSPICION_LABELS = {
+        0: { text: '0 · 平静无疑', level: 'normal' },
+        1: { text: '1 · 隐约起疑', level: 'warn' },
+        2: { text: '2 · 暗中试探', level: 'warn' },
+        3: { text: '3 · 高度警惕', level: 'danger' },
+        4: { text: '4 · 修罗场爆发', level: 'danger' }
+    };
+
+    const getHpHouseMeta = (faction) => {
+        const key = String(faction || '').trim();
+        return HP_HOUSES[key] || HP_HOUSES['其他'];
+    };
+
+    const resolveHpAffinityColor = (affinityRaw) => {
+        const n = parseNumeric(affinityRaw);
+        if (n === null) return '#8e8e93';
+        if (n <= -60) return '#ff3b30';
+        if (n <= -20) return '#ff9500';
+        if (n <= 19) return '#8e8e93';
+        if (n <= 59) return '#5ac8fa';
+        if (n <= 79) return '#5e5ce6';
+        return '#ffd60a';
+    };
+
+    const splitCnEnName = (fullName) => {
+        const raw = String(fullName || '').trim();
+        const m = raw.match(/^([^（(]+)[（(]([^）)]+)[）)]$/);
+        if (m) return { cn: m[1].trim(), en: m[2].trim() };
+        return { cn: raw, en: '' };
+    };
+
+    // ========================================================================
+    // <人物档案>（兼容旧版 <NPC档案>）与 <HP人物档案> 统一解析器
+    // ========================================================================
+    const DOSSIER_BLOCK_REGEX = /<(HP人物档案|人物档案|NPC档案)>([\s\S]*?)<\/\1>/g;
 
     const extractTag = (block, tagName) => {
         const re = new RegExp(`<${tagName}>([\\s\\S]*?)<\\/${tagName}>`);
@@ -1681,7 +2062,7 @@
     };
 
     const buildSnapshotSignature = (snap) => [
-        snap.name, snap.initial, snap.faction, snap.factionColor,
+        snap.dossierType, snap.name, snap.initial, snap.faction, snap.factionColor,
         snap.idLeft, snap.idRight,
         snap.intellect, snap.charm, snap.strength, snap.reputation, snap.indulgence,
         snap.depth, snap.affinity, snap.affinityColor, snap.stage,
@@ -1695,31 +2076,42 @@
 
         floors.forEach((rawFloor, floorIdx) => {
             const text = String(rawFloor || '');
-            if (!text || text.indexOf('<NPC档案>') === -1) return;
+            if (!text || (text.indexOf('<人物档案>') === -1 && text.indexOf('<HP人物档案>') === -1 && text.indexOf('<NPC档案>') === -1)) {
+                return;
+            }
 
-            NPC_BLOCK_REGEX.lastIndex = 0;
+            DOSSIER_BLOCK_REGEX.lastIndex = 0;
             let match;
-            while ((match = NPC_BLOCK_REGEX.exec(text)) !== null) {
-                const body = match[1] || '';
+            while ((match = DOSSIER_BLOCK_REGEX.exec(text)) !== null) {
+                const tagKind = match[1];
+                const body = match[2] || '';
                 const name = extractTag(body, '名称');
                 if (!name) continue;
 
+                const isHp = tagKind === 'HP人物档案';
+                const faction = extractTag(body, '阵营') || (isHp ? '其他' : '未分类');
+                const hpMeta = isHp ? getHpHouseMeta(faction) : null;
+                const affinity = extractTag(body, '好感');
+                const rawFactionColor = extractTag(body, '阵色');
+                const rawAffinityColor = extractTag(body, '好色');
+
                 const snap = {
                     floorIndex: floorIdx,
+                    dossierType: isHp ? 'hp' : 'normal',
                     name,
                     initial: extractTag(body, '首字') || name.charAt(0).toUpperCase(),
-                    faction: extractTag(body, '阵营') || '未分类',
-                    factionColor: extractTag(body, '阵色') || '#64748b',
+                    faction,
+                    factionColor: rawFactionColor || (isHp ? hpMeta.color : '#64748b'),
                     idLeft: extractTag(body, '档左'),
                     idRight: extractTag(body, '档右'),
                     intellect: extractTag(body, '智力'),
                     charm: extractTag(body, '魅力'),
-                    strength: extractTag(body, '力量'),
+                    strength: isHp ? (extractTag(body, '体能') || extractTag(body, '力量')) : (extractTag(body, '力量') || extractTag(body, '体能')),
                     reputation: extractTag(body, '名声'),
                     indulgence: extractTag(body, '放纵'),
                     depth: extractTag(body, '状态'),
-                    affinity: extractTag(body, '好感'),
-                    affinityColor: extractTag(body, '好色'),
+                    affinity,
+                    affinityColor: rawAffinityColor || (isHp ? resolveHpAffinityColor(affinity) : ''),
                     stage: extractTag(body, '阶段'),
                     mood: extractTag(body, '情绪'),
                     outfit: extractTag(body, '穿着'),
@@ -1733,6 +2125,7 @@
                 // 同一角色的人物档案优先以最新楼层为主，直接覆盖旧记录
                 npcMap.set(name, {
                     name,
+                    dossierType: snap.dossierType,
                     latestFloorIndex: floorIdx,
                     history: [snap]
                 });
@@ -2151,7 +2544,7 @@
                         <div class="nt-empty-icon">${emptyEmoji}</div>
                         <div class="nt-empty-title">还没有收录人物档案</div>
                         <div class="nt-empty-desc">
-                            对话中出现 <code>&lt;NPC档案&gt;</code> 后，这里会自动按人物归档并记录每次数值变动。<br>
+                            对话中出现 <code>&lt;人物档案&gt;</code> 或 <code>&lt;HP人物档案&gt;</code> 后，这里会自动按人物归档（HP 档案自带独立学院配色）。<br>
                             也可以切换到「随手记」自己写备忘。
                         </div>
                         <button type="button" class="nt-empty-btn" id="nt-empty-sync-btn">刷新扫描对话</button>
@@ -2174,11 +2567,17 @@
 
             const renderRow = (entry) => {
                 const s = entry.latest;
+                const isHp = s.dossierType === 'hp';
+                const hpMeta = isHp ? getHpHouseMeta(s.faction) : null;
                 const isPinned = Boolean(pinnedMap[entry.name]);
-                const fColor = sanitizeColor(s.factionColor, '#64748b');
+                const fColor = sanitizeColor(s.factionColor, isHp ? hpMeta.color : '#64748b');
                 const aColor = sanitizeColor(s.affinityColor, theme === 'blue' ? '#0055d4' : (theme === 'pink' ? '#d84315' : '#e11d48'));
-                const suspLevel = classifySuspicion(s.suspicion);
+                const suspLevel = classifySuspicion(s.suspicion, isHp);
                 const suspCls = suspLevel === 'danger' ? 'danger' : (suspLevel === 'warn' ? 'warn' : '');
+                const suspNum = parseNumeric(s.suspicion);
+                const suspLabel = (isHp && suspNum !== null && suspNum >= 0 && suspNum <= 4)
+                    ? (suspNum > 0 ? `猜忌 Lv.${Math.round(suspNum)}` : '')
+                    : (s.suspicion ? `猜忌 ${s.suspicion}` : '');
                 const cleanLoc = cleanInlineText(s.location, ' ');
                 const cleanLeft = cleanInlineText(s.idLeft, ' · ');
                 const cleanIntel = cleanInlineText(s.intel, ' ');
@@ -2194,7 +2593,7 @@
                                 <div class="nt-npc-name-row">
                                     <span class="nt-npc-name">${escapeHtml(s.name)}</span>
                                     <span class="nt-faction-tag">
-                                        <span class="nt-chip-dot" style="background:${fColor};"></span>
+                                        ${isHp ? `<img class="hp-list-crest" src="${hpMeta.icon}" alt="${escapeHtml(s.faction)}" />` : `<span class="nt-chip-dot" style="background:${fColor};"></span>`}
                                         ${escapeHtml(s.faction)}
                                     </span>
                                 </div>
@@ -2209,7 +2608,7 @@
                                 <span class="nt-aff-pill" style="color:${aColor};">
                                     ♥ ${escapeHtml(s.stage || '好感')} ${escapeHtml(s.affinity || '0')}
                                 </span>
-                                ${s.suspicion ? `<span class="nt-susp-pill ${suspCls}">猜忌 ${escapeHtml(s.suspicion)}</span>` : ''}
+                                ${suspLabel ? `<span class="nt-susp-pill ${suspCls}">${escapeHtml(suspLabel)}</span>` : ''}
                                 ${s.mood ? `<span>🎭 ${escapeHtml(cleanInlineText(s.mood, ' '))}</span>` : ''}
                             </div>
                             <div class="nt-npc-sub">${escapeHtml(snippet)}</div>
@@ -2301,14 +2700,27 @@
             const s = entry.history[snapIdx];
             const d = s.deltas || {};
 
-            const fColor = sanitizeColor(s.factionColor, '#64748b');
+            const isHp = s.dossierType === 'hp';
+            const hpMeta = isHp ? getHpHouseMeta(s.faction) : null;
+            const containerCls = isHp
+                ? `nt-container hp-mode hp-${hpMeta.key}`
+                : `nt-container theme-${theme}`;
+
+            const fColor = sanitizeColor(s.factionColor, isHp ? hpMeta.color : '#64748b');
             const fTextColor = getContrastTextColor(fColor);
-            const aColor = sanitizeColor(s.affinityColor, theme === 'blue' ? '#0055d4' : (theme === 'pink' ? '#d84315' : '#e11d48'));
+            const aColor = sanitizeColor(s.affinityColor, isHp ? resolveHpAffinityColor(s.affinity) : (theme === 'blue' ? '#0055d4' : (theme === 'pink' ? '#d84315' : '#e11d48')));
             const aTextColor = getContrastTextColor(aColor);
             const affPct = calcBiDirectionalPct(s.affinity);
-            const suspLevel = classifySuspicion(s.suspicion);
+            const suspLevel = classifySuspicion(s.suspicion, isHp);
             const suspCls = suspLevel === 'danger' ? 'danger' : (suspLevel === 'warn' ? 'warn' : '');
-            const watermark = theme === 'pink' ? '🌸' : (theme === 'blue' ? '🦈' : '');
+            const watermark = isHp ? '' : (theme === 'pink' ? '🌸' : (theme === 'blue' ? '🦈' : ''));
+
+            const nameParts = isHp ? splitCnEnName(s.name) : { cn: s.name, en: '' };
+            const isPresent = String(s.location || '').trim() === '在场';
+            const suspNumRaw = parseNumeric(s.suspicion);
+            const useHpSuspScale = isHp && suspNumRaw !== null && suspNumRaw >= 0 && suspNumRaw <= 4;
+            const suspInt = useHpSuspScale ? clamp(Math.round(suspNumRaw), 0, 4) : 0;
+            const hpSuspInfo = HP_SUSPICION_LABELS[suspInt] || HP_SUSPICION_LABELS[0];
 
             const memoMap = getNpcMemoMap();
             const curMemo = memoMap[entry.name] || { text: '', updatedAt: 0 };
@@ -2316,22 +2728,27 @@
             const relatedNpcs = [];
             if (s.network) {
                 npcList.forEach((other) => {
-                    if (other.name !== entry.name && other.name.length >= 2 && s.network.includes(other.name)) {
-                        relatedNpcs.push(other.name);
+                    if (other.name !== entry.name) {
+                        const shortName = splitCnEnName(other.name).cn;
+                        if ((other.name.length >= 2 && s.network.includes(other.name))
+                            || (shortName.length >= 2 && s.network.includes(shortName))) {
+                            relatedNpcs.push(other.name);
+                        }
                     }
                 });
             }
 
+            const isFaculty = isHp && s.faction === '教职工';
             const stats = [
-                { key: 'intellect', label: '智力', raw: s.intellect, pct: calcZeroToHundredPct(s.intellect), centered: false, bgVar: 'var(--nt-stat-int)', bdVar: 'var(--nt-stat-int-bd)' },
+                { key: 'intellect', label: isHp ? '魔法素养' : '智力', raw: s.intellect, pct: calcZeroToHundredPct(s.intellect), centered: false, bgVar: 'var(--nt-stat-int)', bdVar: 'var(--nt-stat-int-bd)' },
                 { key: 'charm', label: '魅力', raw: s.charm, pct: calcZeroToHundredPct(s.charm), centered: false, bgVar: 'var(--nt-stat-cha)', bdVar: 'var(--nt-stat-cha-bd)' },
-                { key: 'strength', label: '力量', raw: s.strength, pct: calcZeroToHundredPct(s.strength), centered: false, bgVar: 'var(--nt-stat-str)', bdVar: 'var(--nt-stat-str-bd)' },
+                { key: 'strength', label: isHp ? '体能' : '力量', raw: s.strength, pct: calcZeroToHundredPct(s.strength), centered: false, bgVar: 'var(--nt-stat-str)', bdVar: 'var(--nt-stat-str-bd)' },
                 { key: 'reputation', label: '名声', raw: s.reputation, pct: calcBiDirectionalPct(s.reputation), centered: true, bgVar: 'var(--nt-stat-rep)', bdVar: 'var(--nt-stat-rep-bd)' },
-                { key: 'indulgence', label: '放纵', raw: s.indulgence, pct: calcZeroToHundredPct(s.indulgence), centered: false, bgVar: 'var(--nt-stat-ind)', bdVar: 'var(--nt-stat-ind-bd)' }
+                { key: 'indulgence', label: isFaculty ? '越界度' : '放纵', raw: s.indulgence, pct: calcZeroToHundredPct(s.indulgence), centered: false, bgVar: 'var(--nt-stat-ind)', bdVar: 'var(--nt-stat-ind-bd)' }
             ];
 
             viewport.innerHTML = `
-                <div class="nt-container theme-${theme}">
+                <div class="${containerCls}">
                     <div class="nt-header">
                         <div class="nt-header-left">
                             <button type="button" class="nt-back-btn" id="nt-detail-back">
@@ -2339,7 +2756,12 @@
                             </button>
                         </div>
                         <div class="nt-header-actions">
-                            ${buildThemeSwatchesHtml(theme)}
+                            ${isHp ? `
+                                <span class="hp-header-badge">
+                                    <img class="hp-header-crest" src="${hpMeta.icon}" alt="${escapeHtml(s.faction)}" />
+                                    <span>${escapeHtml(s.faction)}</span>
+                                </span>
+                            ` : buildThemeSwatchesHtml(theme)}
                             <button type="button" class="nt-icon-btn ${isPinned ? 'active' : ''}" id="nt-detail-pin" title="${isPinned ? '取消置顶' : '置顶该人物'}">
                                 <i class="fas fa-thumbtack"></i>
                             </button>
@@ -2369,28 +2791,34 @@
 
                         <!-- 头部人物名片 -->
                         <div class="nt-card nt-hero-card">
-                            ${watermark ? `<div class="nt-card-watermark" aria-hidden="true">${watermark}</div>` : ''}
+                            ${isHp ? `<img class="hp-crest-emblem" src="${hpMeta.icon}" alt="${escapeHtml(s.faction)}" />` : (watermark ? `<div class="nt-card-watermark" aria-hidden="true">${watermark}</div>` : '')}
                             <div class="nt-hero">
                                 ${buildNpcAvatarMarkup(s, { large: true, editable: true })}
                                 <div class="nt-hero-info">
                                     <div class="nt-hero-name-line">
-                                        <span class="nt-hero-name">${escapeHtml(s.name)}</span>
-                                        <span class="nt-hero-faction" style="background:${fColor};color:${fTextColor};">${escapeHtml(s.faction)}</span>
+                                        <span class="nt-hero-name">${escapeHtml(nameParts.cn)}</span>
+                                        ${!isHp ? `<span class="nt-hero-faction" style="background:${fColor};color:${fTextColor};">${escapeHtml(s.faction)}</span>` : ''}
                                     </div>
-                                    <div class="nt-avatar-hint">轻点头像可自定义人物照片</div>
+                                    ${nameParts.en ? `<div class="nt-hero-name-en">${escapeHtml(nameParts.en)}</div>` : ''}
+                                    ${isHp ? `
+                                        <div class="nt-hero-name-line" style="margin-top:5px;margin-bottom:0;">
+                                            <span class="nt-hero-faction" style="background:${fColor};color:${fTextColor};">${escapeHtml(s.faction)}</span>
+                                            ${s.location ? `<span class="hp-loc-pill"><span class="hp-loc-dot ${isPresent ? 'present' : ''}"></span>${escapeHtml(cleanInlineText(s.location, ' '))}</span>` : ''}
+                                        </div>
+                                    ` : '<div class="nt-avatar-hint">轻点头像可自定义人物照片</div>'}
                                 </div>
                             </div>
                             ${(s.idLeft || s.idRight) ? `
                                 <div class="nt-id-grid ${(!s.idLeft || !s.idRight) ? 'single' : ''}">
                                     ${s.idLeft ? `
                                         <div class="nt-id-col">
-                                            <div class="nt-id-col-label">身份特征</div>
+                                            <div class="nt-id-col-label">${isHp ? '基础档案' : '身份特征'}</div>
                                             <div class="nt-id-col-body">${formatMultilineHtml(s.idLeft)}</div>
                                         </div>
                                     ` : ''}
                                     ${s.idRight ? `
                                         <div class="nt-id-col">
-                                            <div class="nt-id-col-label">社交阵营</div>
+                                            <div class="nt-id-col-label">${isHp ? '校内履历' : '社交阵营'}</div>
                                             <div class="nt-id-col-body">${formatMultilineHtml(s.idRight)}</div>
                                         </div>
                                     ` : ''}
@@ -2422,9 +2850,14 @@
                                 <span>+100</span>
                             </div>
                             <div class="nt-susp-strip ${suspCls}">
-                                <span>⚠️ 猜忌值</span>
+                                <span>${isHp ? '猜忌等级' : '⚠️ 猜忌值'}</span>
                                 <span class="nt-susp-val">
-                                    ${escapeHtml(s.suspicion || '无')}
+                                    ${useHpSuspScale ? `
+                                        <span class="hp-susp-pips" aria-label="猜忌 ${suspInt}/4">
+                                            ${[1, 2, 3, 4].map((step) => `<span class="hp-susp-pip ${step <= suspInt ? (suspInt >= 3 ? 'on-danger' : 'on-warn') : ''}"></span>`).join('')}
+                                        </span>
+                                        <span>${escapeHtml(hpSuspInfo.text)}</span>
+                                    ` : escapeHtml(s.suspicion || '无')}
                                     ${renderDeltaBadge(d.suspicion)}
                                 </span>
                             </div>
@@ -2435,15 +2868,15 @@
                             <div class="nt-card-title"><span>当前状态</span></div>
                             <div class="nt-status-grid">
                                 <div class="nt-status-tile">
-                                    <span class="nt-status-label">🎭 情绪</span>
+                                    <span class="nt-status-label">${isHp ? '情绪' : '🎭 情绪'}</span>
                                     <span class="nt-status-val">${formatMultilineHtml(s.mood) || '—'}</span>
                                 </div>
                                 <div class="nt-status-tile">
-                                    <span class="nt-status-label">👕 穿着</span>
+                                    <span class="nt-status-label">${isHp ? '穿着' : '👕 穿着'}</span>
                                     <span class="nt-status-val">${formatMultilineHtml(s.outfit) || '—'}</span>
                                 </div>
                                 <div class="nt-status-tile">
-                                    <span class="nt-status-label">📍 位置</span>
+                                    <span class="nt-status-label">${isHp ? '位置' : '📍 位置'}</span>
                                     <span class="nt-status-val">${formatMultilineHtml(s.location) || '—'}</span>
                                 </div>
                             </div>
@@ -2451,7 +2884,10 @@
 
                         <!-- 五维属性 -->
                         <div class="nt-card">
-                            <div class="nt-card-title"><span>五维属性</span></div>
+                            <div class="nt-card-title">
+                                <span>${isHp ? '魔法与个人属性' : '五维属性'}</span>
+                                ${isHp ? `<span style="font-size:10px;opacity:0.65;font-family:Georgia,serif;">${hpMeta.en}</span>` : ''}
+                            </div>
                             <div class="nt-stat-list">
                                 ${stats.map((st) => `
                                     <div class="nt-stat-row">
@@ -2470,18 +2906,18 @@
 
                         <!-- 情报与社交网 -->
                         <div class="nt-card">
-                            <div class="nt-card-title"><span>情报与关系网</span></div>
+                            <div class="nt-card-title"><span>${isHp ? '档案情报与交际网' : '情报与关系网'}</span></div>
                             <div class="nt-intel-block">
-                                <div class="nt-intel-label">📝 黑料与备注</div>
+                                <div class="nt-intel-label">${isHp ? '外貌、性格与魔杖特质' : '📝 黑料与备注'}</div>
                                 <div class="nt-intel-text">${formatMultilineHtml(s.intel) || '暂无记录'}</div>
                             </div>
                             <div class="nt-intel-block">
-                                <div class="nt-intel-label">🕸️ 盘踞网</div>
+                                <div class="nt-intel-label">${isHp ? '交际记录' : '🕸️ 盘踞网'}</div>
                                 <div class="nt-intel-text">${formatMultilineHtml(s.network) || '暂无记录'}</div>
                                 ${relatedNpcs.length > 0 ? `
                                     <div class="nt-related-row">
                                         <span class="nt-related-label">关联档案：</span>
-                                        ${relatedNpcs.map((rName) => `<button type="button" class="nt-related-chip" data-nt-jump-npc="${escapeHtml(rName)}">${escapeHtml(rName)}</button>`).join('')}
+                                        ${relatedNpcs.map((rName) => `<button type="button" class="nt-related-chip" data-nt-jump-npc="${escapeHtml(rName)}">${escapeHtml(splitCnEnName(rName).cn)}</button>`).join('')}
                                     </div>
                                 ` : ''}
                             </div>
@@ -2490,12 +2926,12 @@
                         <!-- 私人批注 -->
                         <div class="nt-card">
                             <div class="nt-card-title">
-                                <span>✍️ 私人批注</span>
+                                <span>${isHp ? '私人批注' : '✍️ 私人批注'}</span>
                                 <span class="nt-memo-status" id="nt-memo-status">
                                     ${curMemo.updatedAt ? `已保存 · ${formatClockTime(curMemo.updatedAt)}` : '按对话自动保存'}
                                 </span>
                             </div>
-                            <textarea class="nt-memo-area" id="nt-npc-memo-input" placeholder="记下你对 ${escapeHtml(s.name)} 的观察、怀疑或攻略计划…">${escapeHtml(curMemo.text || '')}</textarea>
+                            <textarea class="nt-memo-area" id="nt-npc-memo-input" placeholder="记下你对 ${escapeHtml(nameParts.cn)} 的观察、怀疑或攻略计划…">${escapeHtml(curMemo.text || '')}</textarea>
                         </div>
                     </div>
                 </div>
@@ -2551,7 +2987,7 @@
                     `身份：${[cleanInlineText(s.idLeft), cleanInlineText(s.idRight)].filter(Boolean).join(' / ') || '无'}`,
                     `关系：${s.stage || ''}（好感 ${s.affinity || '0'}｜牵扯 ${s.depth || '无'}｜猜忌 ${s.suspicion || '无'}）`,
                     `状态：情绪 ${cleanInlineText(s.mood) || '—'}｜穿着 ${cleanInlineText(s.outfit) || '—'}｜位置 ${cleanInlineText(s.location) || '—'}`,
-                    `五维：智力 ${s.intellect} / 魅力 ${s.charm} / 力量 ${s.strength} / 名声 ${s.reputation} / 放纵 ${s.indulgence}`,
+                    `五维：${isHp ? '魔法素养' : '智力'} ${s.intellect} / 魅力 ${s.charm} / ${isHp ? '体能' : '力量'} ${s.strength} / 名声 ${s.reputation} / ${isFaculty ? '越界度' : '放纵'} ${s.indulgence}`,
                     s.intel ? `黑料与备注：${cleanInlineText(s.intel, '\n')}` : '',
                     s.network ? `盘踞网：${cleanInlineText(s.network, '\n')}` : ''
                 ].filter(Boolean).join('\n');
