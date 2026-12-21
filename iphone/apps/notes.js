@@ -571,6 +571,10 @@
             z-index: 2;
         }
         .hp-header-badge {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
             display: inline-flex;
             align-items: center;
             gap: 5px;
@@ -582,7 +586,12 @@
             color: var(--nt-accent);
             border: 1px solid var(--nt-accent-border);
             letter-spacing: 0.25px;
-            flex-shrink: 0;
+            white-space: nowrap;
+            max-width: 44%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+            z-index: 1;
         }
         .hp-header-crest {
             width: 15px;
@@ -649,6 +658,7 @@
             border-bottom: 1px solid var(--nt-header-border);
             gap: 8px;
             flex-shrink: 0;
+            position: relative;
         }
         .nt-header.nt-header-home {
             padding: 11px 14px 8px;
@@ -1980,10 +1990,10 @@
         return clamp((clamp(n, -100, 100) + 100) / 2, 0, 100);
     };
 
-    const classifySuspicion = (raw, isHp = false) => {
+    const classifySuspicion = (raw) => {
         const s = String(raw || '').trim();
         const n = parseNumeric(s);
-        if (isHp && n !== null && n >= 0 && n <= 4) {
+        if (n !== null && n >= 0 && n <= 4) {
             if (n >= 3) return 'danger';
             if (n >= 1) return 'warn';
             return 'normal';
@@ -2032,7 +2042,21 @@
         return HP_HOUSES[key] || HP_HOUSES['其他'];
     };
 
-    const resolveHpAffinityColor = (affinityRaw) => {
+    const NORMAL_FACTION_COLORS = {
+        '顶层': '#ffd60a',
+        '中层': '#c7c7cc',
+        '边缘': '#5e5ce6',
+        '游离': '#ff3b30',
+        '无阵营': '#8e8e93',
+        '教职工': '#0a84ff'
+    };
+
+    const getNormalFactionColor = (faction) => {
+        const key = String(faction || '').trim();
+        return NORMAL_FACTION_COLORS[key] || '#64748b';
+    };
+
+    const resolveAffinityColor = (affinityRaw) => {
         const n = parseNumeric(affinityRaw);
         if (n === null) return '#8e8e93';
         if (n <= -60) return '#ff3b30';
@@ -2101,7 +2125,7 @@
                     name,
                     initial: extractTag(body, '首字') || name.charAt(0).toUpperCase(),
                     faction,
-                    factionColor: rawFactionColor || (isHp ? hpMeta.color : '#64748b'),
+                    factionColor: rawFactionColor || (isHp ? hpMeta.color : getNormalFactionColor(faction)),
                     idLeft: extractTag(body, '档左'),
                     idRight: extractTag(body, '档右'),
                     intellect: extractTag(body, '智力'),
@@ -2111,7 +2135,7 @@
                     indulgence: extractTag(body, '放纵'),
                     depth: extractTag(body, '状态'),
                     affinity,
-                    affinityColor: rawAffinityColor || (isHp ? resolveHpAffinityColor(affinity) : ''),
+                    affinityColor: rawAffinityColor || resolveAffinityColor(affinity),
                     stage: extractTag(body, '阶段'),
                     mood: extractTag(body, '情绪'),
                     outfit: extractTag(body, '穿着'),
@@ -2575,7 +2599,7 @@
                 const suspLevel = classifySuspicion(s.suspicion, isHp);
                 const suspCls = suspLevel === 'danger' ? 'danger' : (suspLevel === 'warn' ? 'warn' : '');
                 const suspNum = parseNumeric(s.suspicion);
-                const suspLabel = (isHp && suspNum !== null && suspNum >= 0 && suspNum <= 4)
+                const suspLabel = (suspNum !== null && suspNum >= 0 && suspNum <= 4)
                     ? (suspNum > 0 ? `猜忌 Lv.${Math.round(suspNum)}` : '')
                     : (s.suspicion ? `猜忌 ${s.suspicion}` : '');
                 const cleanLoc = cleanInlineText(s.location, ' ');
@@ -2708,7 +2732,7 @@
 
             const fColor = sanitizeColor(s.factionColor, isHp ? hpMeta.color : '#64748b');
             const fTextColor = getContrastTextColor(fColor);
-            const aColor = sanitizeColor(s.affinityColor, isHp ? resolveHpAffinityColor(s.affinity) : (theme === 'blue' ? '#0055d4' : (theme === 'pink' ? '#d84315' : '#e11d48')));
+            const aColor = sanitizeColor(s.affinityColor, resolveAffinityColor(s.affinity));
             const aTextColor = getContrastTextColor(aColor);
             const affPct = calcBiDirectionalPct(s.affinity);
             const suspLevel = classifySuspicion(s.suspicion, isHp);
@@ -2718,7 +2742,7 @@
             const nameParts = isHp ? splitCnEnName(s.name) : { cn: s.name, en: '' };
             const isPresent = String(s.location || '').trim() === '在场';
             const suspNumRaw = parseNumeric(s.suspicion);
-            const useHpSuspScale = isHp && suspNumRaw !== null && suspNumRaw >= 0 && suspNumRaw <= 4;
+            const useHpSuspScale = suspNumRaw !== null && suspNumRaw >= 0 && suspNumRaw <= 4;
             const suspInt = useHpSuspScale ? clamp(Math.round(suspNumRaw), 0, 4) : 0;
             const hpSuspInfo = HP_SUSPICION_LABELS[suspInt] || HP_SUSPICION_LABELS[0];
 
@@ -2755,13 +2779,14 @@
                                 <i class="fas fa-chevron-left"></i><span>备忘录</span>
                             </button>
                         </div>
+                        ${isHp ? `
+                            <span class="hp-header-badge">
+                                <img class="hp-header-crest" src="${hpMeta.icon}" alt="${escapeHtml(s.faction)}" />
+                                <span>${escapeHtml(s.faction)}</span>
+                            </span>
+                        ` : ''}
                         <div class="nt-header-actions">
-                            ${isHp ? `
-                                <span class="hp-header-badge">
-                                    <img class="hp-header-crest" src="${hpMeta.icon}" alt="${escapeHtml(s.faction)}" />
-                                    <span>${escapeHtml(s.faction)}</span>
-                                </span>
-                            ` : buildThemeSwatchesHtml(theme)}
+                            ${isHp ? '' : buildThemeSwatchesHtml(theme)}
                             <button type="button" class="nt-icon-btn ${isPinned ? 'active' : ''}" id="nt-detail-pin" title="${isPinned ? '取消置顶' : '置顶该人物'}">
                                 <i class="fas fa-thumbtack"></i>
                             </button>
