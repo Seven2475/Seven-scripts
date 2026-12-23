@@ -16,7 +16,7 @@
 //     4. 角色局部正则 (scope: 'character') 按相同组合标签规则批量开关
 //   - 霍格沃茨四大学院动态卡面：实时读取最新楼层 MVU 学院字段并订阅 VARIABLE_UPDATE_ENDED，
 //     分院后自动切换对应学院配色、院徽及半透明水印；关闭 MVU 或未分院时支持点击右上角徽章手动切换学院
-//   - 内置「MVU 变量系统」总开关：可一键完全关闭/恢复 [mvu_update]、【属性】、[MVU] 相关世界书条目、角色 MVU 助手脚本及对应正则（纯剧情模式）
+//   - 内置「MVU 变量系统」总开关：可一键完全关闭/恢复 [mvu_update]、【属性】、[MVU] 相关世界书条目、角色 MVU 助手脚本及对应正则（纯剧情模式），并反向联动 [NoMVU] 专属条目（MVU 开则关、MVU 关则开）
 //   - 严格脏检查（无变更不写世界书/正则/脚本）+ 自触发冷却保护，杜绝开场白反复刷新与弹窗回退
 //   - 切换前后原生风格弹窗强提醒（切换路线必须重开新存档才能生效）
 //   - 非对应角色卡自动锁定防误改，并按角色卡实际含有的校区动态展示入口
@@ -39,6 +39,7 @@
         tagHp: '[HP]',           // 霍格沃茨线标签
         initVarTag: '[InitVar]', // 世界书中唯一初始变量条目的名称关键词
         mvuTags: ['[mvu_update]', '【属性】', '[mvu]'], // MVU 相关条目/脚本识别关键词（英文不区分大小写，中文精确匹配）
+        noMvuTags: ['[NoMVU]'], // 仅在关闭 MVU（纯剧情模式）时自动开启的反向标签（英文不区分大小写）
     };
 
     // ================= 1. 美高学生线初始变量（格式与内容一字不可动） =================
@@ -1446,6 +1447,17 @@
             });
         };
 
+        // 判断名称是否属于纯剧情专属（反向 MVU）条目/脚本/正则（支持 [NoMVU]：MVU 开启时关闭、MVU 关闭时开启）
+        const hasNoMvuTag = (name) => {
+            if (!name) return false;
+            const raw = String(name);
+            const lower = raw.toLowerCase();
+            return CONFIG.noMvuTags.some((tag) => {
+                if (!tag) return false;
+                return /[a-z]/i.test(tag) ? lower.includes(tag.toLowerCase()) : raw.includes(tag);
+            });
+        };
+
         // 递归遍历酒馆助手脚本树（同时支持顶层脚本、顶层文件夹及文件夹内的子脚本）
         const walkScriptTrees = (trees, visitor) => {
             if (!Array.isArray(trees)) return;
@@ -1828,12 +1840,17 @@
         };
 
         // 计算某条目在目标 (route, mvuEnabled) 下的期望开关状态（返回 true/false，不相关条目返回 null）
-        // 规则：组合标签白名单并集 × MVU 正交开关
+        // 规则：组合标签白名单并集 × MVU 正交开关（[NoMVU] 为反向开关：MVU 开则关，MVU 关则按路线或直接开）
         const desiredWorldbookEnabled = (entryName, route, mvuEnabled) => {
             if (!entryName) return null;
             const tagInfo = parseRouteTags(entryName);
+            const isNoMvu = hasNoMvuTag(entryName);
             const isMvu = hasMvuTag(entryName);
 
+            if (isNoMvu) {
+                if (mvuEnabled) return false;
+                return tagInfo.controlled ? tagInfo.routes.has(route) : true;
+            }
             if (!mvuEnabled && isMvu) {
                 return false;
             }
@@ -1849,8 +1866,13 @@
         const desiredScriptEnabled = (scriptName, route, mvuEnabled) => {
             if (!scriptName) return null;
             const tagInfo = parseRouteTags(scriptName);
+            const isNoMvu = hasNoMvuTag(scriptName);
             const isMvu = hasMvuTag(scriptName);
 
+            if (isNoMvu) {
+                if (mvuEnabled) return false;
+                return tagInfo.controlled ? tagInfo.routes.has(route) : true;
+            }
             if (!mvuEnabled && (tagInfo.controlled || isMvu)) {
                 return false;
             }
@@ -1866,8 +1888,13 @@
         const desiredRegexEnabled = (regexName, route, mvuEnabled) => {
             if (!regexName) return null;
             const tagInfo = parseRouteTags(regexName);
+            const isNoMvu = hasNoMvuTag(regexName);
             const isMvu = hasMvuTag(regexName);
 
+            if (isNoMvu) {
+                if (mvuEnabled) return false;
+                return tagInfo.controlled ? tagInfo.routes.has(route) : true;
+            }
             if (!mvuEnabled && isMvu) {
                 return false;
             }
@@ -1882,8 +1909,9 @@
 
         const recordItemStat = (stats, itemName, enabled, { treatControlledAsMvu = false } = {}) => {
             const tagInfo = parseRouteTags(itemName);
-            const isMvu = hasMvuTag(itemName);
-            if (isMvu || (treatControlledAsMvu && tagInfo.controlled)) {
+            const isNoMvu = hasNoMvuTag(itemName);
+            const isMvu = !isNoMvu && hasMvuTag(itemName);
+            if (isMvu || (treatControlledAsMvu && tagInfo.controlled && !isNoMvu)) {
                 stats.mvu.total++;
                 if (enabled) stats.mvu.enabled++;
             }
@@ -2410,8 +2438,8 @@
                     type: 'done',
                     title: targetMvuEnabled ? '已开启 MVU 变量系统' : '已完全关闭 MVU 变量系统',
                     desc: targetMvuEnabled
-                        ? `已按当前「${routeLabel}」重新开启 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则。`
-                        : `已关闭全部 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，当前保留「${routeLabel}」纯剧情设定。`,
+                        ? `已按当前「${routeLabel}」重新开启 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，并自动关闭 [NoMVU] 反向条目。`
+                        : `已关闭全部 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，并自动开启 [NoMVU] 纯剧情专属条目。`,
                     highlight: targetMvuEnabled
                         ? '建议点击「开始新聊天」开启新存档，确保初始变量完整生效。'
                         : '后续对话将不再更新或输出 MVU 变量；如需彻底干净的纯剧情体验，建议重开新存档。',
@@ -2468,7 +2496,7 @@
                         '关闭全部角色 MVU 助手脚本（[Stu] / [Fas] / [US] / [HP] / [mvu_update] / 【属性】）',
                         '关闭世界书中含 [mvu_update]、【属性】、[MVU] 的全部条目',
                         '关闭角色局部正则中含 [mvu_update]、【属性】、[MVU] 的条目',
-                        `保留「${routeLabel}」纯剧情世界书与小手机功能正常运行`,
+                        `自动开启含 [NoMVU] 的纯剧情专属条目，并保留「${routeLabel}」世界书与小手机正常运行`,
                     ],
                     highlight: '提示：如需随时恢复变量玩法，再次打开此开关即可按当前路线自动恢复。',
                 };
@@ -2481,7 +2509,7 @@
                     items: [
                         `重新开启「${routeLabel}」对应的角色 MVU 助手脚本`,
                         `重新开启「${routeLabel}」及共用的 [mvu_update]、【属性】 世界书条目`,
-                        '重新开启对应的 MVU 角色局部正则',
+                        '重新开启对应的 MVU 角色局部正则，并自动关闭含 [NoMVU] 的反向条目',
                     ],
                     highlight: '提示：如果当前存档未初始化变量，建议开启后重开新存档以获得完整的初始变量。',
                 };
