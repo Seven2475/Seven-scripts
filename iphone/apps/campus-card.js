@@ -16,7 +16,7 @@
 //     4. 角色局部正则 (scope: 'character') 按相同组合标签规则批量开关
 //   - 霍格沃茨四大学院动态卡面：实时读取最新楼层 MVU 学院字段并订阅 VARIABLE_UPDATE_ENDED，
 //     分院后自动切换对应学院配色、院徽及半透明水印；关闭 MVU 或未分院时支持点击右上角徽章手动切换学院
-//   - 内置「MVU 变量系统」总开关：可一键完全关闭/恢复 [mvu_update]、【属性】、[MVU] 相关世界书条目、角色 MVU 助手脚本及对应正则（纯剧情模式），并反向联动 [NoMVU] 专属条目（MVU 开则关、MVU 关则开）
+//   - 内置「MVU 变量系统」总开关：可一键完全关闭/恢复 [mvu_update]、[MVU] 相关世界书条目、世界书分组屏蔽、角色 MVU 助手脚本及对应正则（纯剧情模式），并反向联动 [NoMVU] 专属条目/分组（MVU 开则关、MVU 关则开）
 //   - 严格脏检查（无变更不写世界书/正则/脚本）+ 自触发冷却保护，杜绝开场白反复刷新与弹窗回退
 //   - 切换前后原生风格弹窗强提醒（切换路线必须重开新存档才能生效）
 //   - 非对应角色卡自动锁定防误改，并按角色卡实际含有的校区动态展示入口
@@ -38,7 +38,7 @@
         tagUs: '[US]',           // 美高两线共通标签（等价于 [Stu][Fas]，与霍格沃茨互斥）
         tagHp: '[HP]',           // 霍格沃茨线标签
         initVarTag: '[InitVar]', // 世界书中唯一初始变量条目的名称关键词
-        mvuTags: ['[mvu_update]', '【属性】', '[mvu]'], // MVU 相关条目/脚本识别关键词（英文不区分大小写，中文精确匹配）
+        mvuTags: ['[mvu_update]', '[mvu]'], // MVU 相关条目/分组/脚本识别关键词（英文不区分大小写）
         noMvuTags: ['[NoMVU]'], // 仅在关闭 MVU（纯剧情模式）时自动开启的反向标签（英文不区分大小写）
     };
 
@@ -1416,7 +1416,7 @@
         const hasTag = (name, tag) => Boolean(name && tag && String(name).toLowerCase().includes(tag.toLowerCase()));
 
         // 解析路线组合标签（方案 A：白名单并集 + [US] 等价于 [Stu][Fas]）
-        // 兼容任意标签顺序与组合，例如 [Stu][HP]、[US]、[MVU][HP]、【属性】[Stu][HP] 等
+        // 兼容任意标签顺序与组合，例如 [Stu][HP]、[US]、[MVU][HP] 等
         const parseRouteTags = (name) => {
             const hasStu = hasTag(name, CONFIG.tagStu);
             const hasFas = hasTag(name, CONFIG.tagFas);
@@ -1436,7 +1436,7 @@
             };
         };
 
-        // 判断名称是否属于 MVU 专属条目/脚本/正则（支持 [mvu_update]、【属性】、[mvu]，英文不区分大小写，中文精确匹配）
+        // 判断名称是否属于 MVU 专属条目/分组/脚本/正则（支持 [mvu_update]、[mvu]，英文不区分大小写）
         const hasMvuTag = (name) => {
             if (!name) return false;
             const raw = String(name);
@@ -1501,6 +1501,9 @@
             manualHpHouse: '',           // 玩家手动选择的霍格沃茨学院（存入 chatVars._card_hp_house）
             wbNames: [],
             wbStats: createEmptyStats(),
+            groupStats: createEmptyStats(),
+            groupConfigFound: false,
+            groupBridgeAvailable: false,
             regexStats: createEmptyStats(),
             scriptStats: createEmptyStats(),
             initVarFound: false,
@@ -1701,6 +1704,192 @@
             } catch (e) {
                 return [];
             }
+        };
+
+        // 世界书条目分组（屏蔽按钮）联动辅助：优先走分组脚本桥接接口，缺失时回退读写 extensionSettings / localStorage
+        const WI_FOLDER_EXT_KEY = 'wi_folder_configs';
+        const WI_FOLDER_LS_PREFIX = 'st_wi_folder_cfg_';
+        const WI_FOLDER_DEFAULT_GROUP = '未分组（默认）';
+
+        const getWiFolderBridge = () => {
+            const candidates = [hostWin];
+            try { if (window.parent && !candidates.includes(window.parent)) candidates.push(window.parent); } catch (e) {}
+            if (!candidates.includes(window)) candidates.push(window);
+            if (typeof globalThis !== 'undefined' && !candidates.includes(globalThis)) candidates.push(globalThis);
+            for (const w of candidates) {
+                try {
+                    const bridge = w && w.__ST_WI_FOLDER_BRIDGE__;
+                    if (
+                        bridge &&
+                        typeof bridge.getWorldBookGroups === 'function' &&
+                        typeof bridge.setGroupsDisabled === 'function'
+                    ) {
+                        return bridge;
+                    }
+                } catch (e) {}
+            }
+            return null;
+        };
+
+        const getSTContextSafe = () => {
+            const candidates = [hostWin];
+            try { if (window.parent && !candidates.includes(window.parent)) candidates.push(window.parent); } catch (e) {}
+            if (!candidates.includes(window)) candidates.push(window);
+            for (const w of candidates) {
+                try {
+                    if (w && w.SillyTavern && typeof w.SillyTavern.getContext === 'function') {
+                        return w.SillyTavern.getContext();
+                    }
+                } catch (e) {}
+            }
+            return null;
+        };
+
+        const collectGroupNamesFromFolderCfg = (cfg) => {
+            const ordered = [];
+            const seen = new Set();
+            const pushName = (name) => {
+                if (typeof name !== 'string') return;
+                const trimmed = name.trim();
+                if (!trimmed || trimmed === WI_FOLDER_DEFAULT_GROUP || seen.has(trimmed)) return;
+                seen.add(trimmed);
+                ordered.push(trimmed);
+            };
+            if (cfg && typeof cfg === 'object') {
+                if (Array.isArray(cfg.groupOrder)) cfg.groupOrder.forEach(pushName);
+                if (Array.isArray(cfg.customGroups)) cfg.customGroups.forEach(pushName);
+                if (cfg.customGroupMap && typeof cfg.customGroupMap === 'object') {
+                    Object.values(cfg.customGroupMap).forEach(pushName);
+                }
+                if (cfg.disabledGroups && typeof cfg.disabledGroups === 'object') {
+                    Object.keys(cfg.disabledGroups).forEach(pushName);
+                }
+            }
+            return ordered;
+        };
+
+        const readWorldbookGroupConfigFallback = (wbName) => {
+            if (!wbName) return { wbName: '', groups: [], disabledGroups: {}, hasConfig: false, rawCfg: null };
+            let extCfg = null;
+            let localCfg = null;
+            try {
+                const ctx = getSTContextSafe();
+                const pool = ctx && ctx.extensionSettings && ctx.extensionSettings[WI_FOLDER_EXT_KEY];
+                if (pool && typeof pool === 'object' && pool[wbName] && typeof pool[wbName] === 'object') {
+                    extCfg = pool[wbName];
+                }
+            } catch (e) {}
+            try {
+                const storageWin = (hostWin && hostWin.localStorage) ? hostWin : window;
+                const raw = storageWin.localStorage.getItem(WI_FOLDER_LS_PREFIX + wbName);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') localCfg = parsed;
+                }
+            } catch (e) {}
+
+            let picked = null;
+            if (extCfg && localCfg) {
+                picked = (Number(localCfg.updatedAt || 0) > Number(extCfg.updatedAt || 0)) ? localCfg : extCfg;
+            } else {
+                picked = extCfg || localCfg || null;
+            }
+            if (!picked) {
+                return { wbName, groups: [], disabledGroups: {}, hasConfig: false, rawCfg: null };
+            }
+            const groups = collectGroupNamesFromFolderCfg(picked);
+            return {
+                wbName,
+                groups,
+                disabledGroups: { ...(picked.disabledGroups || {}) },
+                hasConfig: groups.length > 0 || Boolean(picked.disabledGroups && Object.keys(picked.disabledGroups).length > 0),
+                rawCfg: picked
+            };
+        };
+
+        const readWorldbookGroups = (wbName) => {
+            if (!wbName) return { wbName: '', groups: [], disabledGroups: {}, hasConfig: false, viaBridge: false };
+            const bridge = getWiFolderBridge();
+            if (bridge) {
+                try {
+                    const res = bridge.getWorldBookGroups(wbName);
+                    if (res && typeof res === 'object') {
+                        return {
+                            wbName,
+                            groups: Array.isArray(res.groups) ? res.groups : [],
+                            disabledGroups: (res.disabledGroups && typeof res.disabledGroups === 'object') ? res.disabledGroups : {},
+                            hasConfig: Boolean(res.hasConfig),
+                            viaBridge: true
+                        };
+                    }
+                } catch (e) {
+                    console.warn('[校园卡] 通过分组桥接读取分组失败，已回退存储读取:', wbName, e);
+                }
+            }
+            const fb = readWorldbookGroupConfigFallback(wbName);
+            return { ...fb, viaBridge: false };
+        };
+
+        const applyWorldbookGroupShieldUpdates = async (wbName, updates) => {
+            if (!wbName || !updates || typeof updates !== 'object' || Object.keys(updates).length === 0) {
+                return false;
+            }
+            const bridge = getWiFolderBridge();
+            if (bridge) {
+                try {
+                    const res = await bridge.setGroupsDisabled(wbName, updates);
+                    return Boolean(res && res.changed);
+                } catch (e) {
+                    console.warn('[校园卡] 通过分组桥接写入屏蔽状态失败，已回退存储写入:', wbName, e);
+                }
+            }
+
+            // 回退方案：直接更新 extensionSettings 与 localStorage 中的 disabledGroups（不修改条目原生开关）
+            const fb = readWorldbookGroupConfigFallback(wbName);
+            if (!fb.rawCfg) return false;
+
+            const nextDisabled = { ...(fb.rawCfg.disabledGroups || {}) };
+            let changed = false;
+            for (const [groupName, wantDisabledRaw] of Object.entries(updates)) {
+                if (!groupName || groupName === WI_FOLDER_DEFAULT_GROUP) continue;
+                const wantDisabled = Boolean(wantDisabledRaw);
+                const curDisabled = Boolean(nextDisabled[groupName]);
+                if (wantDisabled === curDisabled) continue;
+                if (wantDisabled) {
+                    nextDisabled[groupName] = true;
+                } else {
+                    delete nextDisabled[groupName];
+                }
+                changed = true;
+            }
+            if (!changed) return false;
+
+            const nextPayload = {
+                ...fb.rawCfg,
+                magic: '__wi_folder_config__',
+                version: fb.rawCfg.version || 4,
+                updatedAt: Date.now(),
+                disabledGroups: nextDisabled
+            };
+            try {
+                const ctx = getSTContextSafe();
+                if (ctx && ctx.extensionSettings) {
+                    if (!ctx.extensionSettings[WI_FOLDER_EXT_KEY] || typeof ctx.extensionSettings[WI_FOLDER_EXT_KEY] !== 'object') {
+                        ctx.extensionSettings[WI_FOLDER_EXT_KEY] = {};
+                    }
+                    ctx.extensionSettings[WI_FOLDER_EXT_KEY][wbName] = nextPayload;
+                    if (typeof ctx.saveSettingsDebounced === 'function') {
+                        ctx.saveSettingsDebounced();
+                    } else if (hostWin && typeof hostWin.saveSettingsDebounced === 'function') {
+                        hostWin.saveSettingsDebounced();
+                    }
+                }
+            } catch (e) {}
+            try {
+                const storageWin = (hostWin && hostWin.localStorage) ? hostWin : window;
+                storageWin.localStorage.setItem(WI_FOLDER_LS_PREFIX + wbName, JSON.stringify(nextPayload));
+            } catch (e) {}
+            return true;
         };
 
         const readSaveRouteInfo = () => {
@@ -1933,8 +2122,11 @@
             state.wbNames = allWbs;
 
             const wbStats = createEmptyStats();
+            const groupStats = createEmptyStats();
             const regexStats = createEmptyStats();
             const scriptStats = createEmptyStats();
+            let groupConfigFound = false;
+            const groupBridgeAvailable = Boolean(getWiFolderBridge());
 
             let initVarFound = false;
             let initVarEnabled = false;
@@ -1963,6 +2155,22 @@
                     } catch (e) {
                         console.warn('[校园卡] 读取世界书失败:', wbName, e);
                     }
+                }
+            }
+
+            // 读取世界书自定义分组屏蔽状态（独立于条目级开关：未屏蔽 = 放行/启用，已屏蔽 = 停用）
+            for (const wbName of allWbs) {
+                try {
+                    const gInfo = readWorldbookGroups(wbName);
+                    if (gInfo && gInfo.hasConfig) {
+                        groupConfigFound = true;
+                        for (const groupName of gInfo.groups) {
+                            const isUnshielded = !Boolean(gInfo.disabledGroups && gInfo.disabledGroups[groupName]);
+                            recordItemStat(groupStats, groupName, isUnshielded);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('[校园卡] 读取世界书分组配置失败:', wbName, e);
                 }
             }
 
@@ -2000,6 +2208,9 @@
             }
 
             state.wbStats = wbStats;
+            state.groupStats = groupStats;
+            state.groupConfigFound = groupConfigFound;
+            state.groupBridgeAvailable = groupBridgeAvailable;
             state.regexStats = regexStats;
             state.scriptStats = scriptStats;
             state.initVarFound = initVarFound;
@@ -2011,18 +2222,19 @@
                 && initVarContent !== INIT_VAR_FAS
                 && initVarContent !== INIT_VAR_HP;
 
-            // 防误伤判定：当前角色绑定世界书中必须包含 [Stu] / [Fas] / [US] / [HP] 任意路线条目
-            const isSupported = wbStats.controlledTotal > 0;
+            // 防误伤判定：当前角色绑定世界书中必须包含 [Stu] / [Fas] / [US] / [HP] 任意路线条目或路线分组
+            const isSupported = (wbStats.controlledTotal + groupStats.controlledTotal) > 0;
             state.supported = isSupported;
             state.checked = true;
 
             const hasUsCampus = (
                 wbStats.stu.total + wbStats.fas.total +
+                groupStats.stu.total + groupStats.fas.total +
                 scriptStats.stu.total + scriptStats.fas.total +
                 regexStats.stu.total + regexStats.fas.total
             ) > 0;
             const hasHpCampus = (
-                wbStats.hp.total + scriptStats.hp.total + regexStats.hp.total
+                wbStats.hp.total + groupStats.hp.total + scriptStats.hp.total + regexStats.hp.total
             ) > 0;
             state.hasUsCampus = hasUsCampus;
             state.hasHpCampus = hasHpCampus;
@@ -2030,7 +2242,7 @@
             if (!isSupported) {
                 state.unsupportedReason = allWbs.length === 0
                     ? '当前角色卡未绑定世界书，已自动锁定防误改。'
-                    : '当前角色卡的世界书中未检测到 [Stu] / [Fas] / [US] / [HP] 路线条目，已自动锁定防误改。';
+                    : '当前角色卡的世界书中未检测到 [Stu] / [Fas] / [US] / [HP] 路线条目或分组，已自动锁定防误改。';
                 return state;
             }
 
@@ -2044,10 +2256,11 @@
                 let bestRoute = resourceRoute;
                 let bestScore = -1;
                 for (const rId of ROUTE_IDS) {
-                    const st = wbStats[rId];
-                    if (st.total === 0) continue;
-                    const ratio = st.enabled / st.total;
-                    const score = ratio * 1000 + st.enabled;
+                    const total = wbStats[rId].total + groupStats[rId].total;
+                    const enabled = wbStats[rId].enabled + groupStats[rId].enabled;
+                    if (total === 0) continue;
+                    const ratio = enabled / total;
+                    const score = ratio * 1000 + enabled;
                     if (score > bestScore) {
                         bestScore = score;
                         bestRoute = rId;
@@ -2067,9 +2280,9 @@
                 state.selectedCampus = 'us';
             }
 
-            // 推断当前 MVU 是否开启（只要 MVU 世界书条目或 MVU 角色脚本存在且全部处于关闭状态，则视为已关闭）
-            const totalMvuItems = wbStats.mvu.total + scriptStats.mvu.total;
-            const enabledMvuItems = wbStats.mvu.enabled + scriptStats.mvu.enabled;
+            // 推断当前 MVU 是否开启（只要 MVU 世界书条目、分组或角色脚本存在且全部处于关闭/屏蔽状态，则视为已关闭）
+            const totalMvuItems = wbStats.mvu.total + groupStats.mvu.total + scriptStats.mvu.total;
+            const enabledMvuItems = wbStats.mvu.enabled + groupStats.mvu.enabled + scriptStats.mvu.enabled;
             state.mvuEnabled = totalMvuItems > 0 ? enabledMvuItems > 0 : true;
 
             const saveInfo = readSaveRouteInfo();
@@ -2086,7 +2299,7 @@
             return state;
         };
 
-        // 同步角色资源：角色助手脚本开关、世界书 [InitVar] 正文、世界书条目开关、角色局部正则开关
+        // 同步角色资源：角色助手脚本开关、世界书 [InitVar] 正文、世界书条目开关、世界书分组屏蔽按钮、角色局部正则开关
         const syncResources = async (route, { forceReplaceInitVar = true, mvuEnabled = true } = {}) => {
             const safeRoute = isValidRoute(route) ? route : 'stu';
             const initVarContent = ROUTES[safeRoute].initVar;
@@ -2222,6 +2435,33 @@
                         }
                         return regexes;
                     }, { scope: 'character' });
+                }
+            }
+
+            // 4. 仅在有差异时按分组名标签自动开关世界书分组的「屏蔽按钮」（独立于条目级开关，不改动组内条目原开关）
+            for (const wbName of allWbs) {
+                try {
+                    const gInfo = readWorldbookGroups(wbName);
+                    if (!gInfo || !gInfo.hasConfig || !Array.isArray(gInfo.groups) || gInfo.groups.length === 0) {
+                        continue;
+                    }
+                    const shieldUpdates = {};
+                    for (const groupName of gInfo.groups) {
+                        const desiredActive = desiredWorldbookEnabled(groupName, safeRoute, mvuEnabled);
+                        if (desiredActive === null) continue;
+                        const desiredDisabled = !desiredActive;
+                        const curDisabled = Boolean(gInfo.disabledGroups && gInfo.disabledGroups[groupName]);
+                        if (desiredDisabled !== curDisabled) {
+                            shieldUpdates[groupName] = desiredDisabled;
+                        }
+                    }
+                    if (Object.keys(shieldUpdates).length > 0) {
+                        selfWriteGuardUntil = Date.now() + 4500;
+                        const changed = await applyWorldbookGroupShieldUpdates(wbName, shieldUpdates);
+                        if (changed) didMutate = true;
+                    }
+                } catch (e) {
+                    console.warn('[校园卡] 同步世界书分组屏蔽状态失败:', wbName, e);
                 }
             }
 
@@ -2389,8 +2629,8 @@
                     targetRoute,
                     title: `已切换为${targetCfg.fullName}`,
                     desc: keepMvu
-                        ? '角色酒馆助手脚本、世界书条目、[InitVar] 初始变量正文与角色局部正则已全部切换完成。'
-                        : '世界书设定、[InitVar] 初始变量正文与角色局部正则已切换完成（当前保持 MVU 关闭的纯剧情模式）。',
+                        ? '角色酒馆助手脚本、世界书条目与分组屏蔽、[InitVar] 初始变量正文及角色局部正则已全部切换完成。'
+                        : '世界书条目与分组屏蔽、[InitVar] 初始变量正文及角色局部正则已切换完成（当前保持 MVU 关闭的纯剧情模式）。',
                     highlight: '必须重开新存档才能生效！请在酒馆中点击「开始新聊天」开启新存档，当前存档不会生效且不会被修改。',
                 };
 
@@ -2438,8 +2678,8 @@
                     type: 'done',
                     title: targetMvuEnabled ? '已开启 MVU 变量系统' : '已完全关闭 MVU 变量系统',
                     desc: targetMvuEnabled
-                        ? `已按当前「${routeLabel}」重新开启 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，并自动关闭 [NoMVU] 反向条目。`
-                        : `已关闭全部 [mvu_update]、【属性】世界书条目、角色 MVU 助手脚本及对应正则，并自动开启 [NoMVU] 纯剧情专属条目。`,
+                        ? `已按当前「${routeLabel}」重新开启 [mvu_update] / [MVU] 世界书条目与分组、角色 MVU 助手脚本及对应正则，并自动关闭/屏蔽 [NoMVU] 反向条目与分组。`
+                        : `已关闭/屏蔽全部 [mvu_update] / [MVU] 世界书条目与分组、角色 MVU 助手脚本及对应正则，并自动开启/放行 [NoMVU] 纯剧情专属条目与分组。`,
                     highlight: targetMvuEnabled
                         ? '建议点击「开始新聊天」开启新存档，确保初始变量完整生效。'
                         : '后续对话将不再更新或输出 MVU 变量；如需彻底干净的纯剧情体验，建议重开新存档。',
@@ -2468,13 +2708,14 @@
                 type: 'confirm-route',
                 targetRoute,
                 title: `确认切换至${targetCfg.fullName}？`,
-                desc: `即将为「${targetCfg.schoolCn}」切换以下四项配置：`,
+                desc: `即将为「${targetCfg.schoolCn}」切换以下五项配置：`,
                 items: [
                     state.mvuEnabled
                         ? `角色助手脚本 → 启用 ${targetCfg.tagHint}，关闭其余路线脚本`
                         : '角色助手脚本 → 保持 MVU 关闭状态',
                     `[InitVar] 初始变量正文 → ${targetCfg.fullName}原文（保持原开关状态）`,
-                    `绑定世界书 → 启用含 ${targetCfg.tagHint} 的条目（含共通项）并关闭互斥路线${state.mvuEnabled ? '' : '（MVU 保持关闭）'}`,
+                    `绑定世界书条目 → 启用含 ${targetCfg.tagHint} 的条目（含共通项）并关闭互斥路线${state.mvuEnabled ? '' : '（MVU 保持关闭）'}`,
+                    `世界书分组屏蔽 → 放行含 ${targetCfg.tagHint} 的分组并屏蔽互斥路线分组（不改组内条目原开关）`,
                     `角色局部正则 → 启用含 ${targetCfg.tagHint} 的条目并关闭互斥路线`,
                 ],
                 highlight: '重要提醒：切换路线必须重开新存档才能生效，在当前存档中不会生效（当前存档的已有变量不会被改动）。',
@@ -2493,10 +2734,10 @@
                     title: '确认完全关闭 MVU？',
                     desc: '关闭后将进入「纯剧情模式」，同时停用以下 MVU 资源：',
                     items: [
-                        '关闭全部角色 MVU 助手脚本（[Stu] / [Fas] / [US] / [HP] / [mvu_update] / 【属性】）',
-                        '关闭世界书中含 [mvu_update]、【属性】、[MVU] 的全部条目',
-                        '关闭角色局部正则中含 [mvu_update]、【属性】、[MVU] 的条目',
-                        `自动开启含 [NoMVU] 的纯剧情专属条目，并保留「${routeLabel}」世界书与小手机正常运行`,
+                        '关闭全部角色 MVU 助手脚本（[Stu] / [Fas] / [US] / [HP] / [mvu_update] / [MVU]）',
+                        '关闭世界书中含 [mvu_update]、[MVU] 的全部条目，并屏蔽对应标签分组（不改组内条目原开关）',
+                        '关闭角色局部正则中含 [mvu_update]、[MVU] 的条目',
+                        `自动开启/放行含 [NoMVU] 的纯剧情专属条目与分组，并保留「${routeLabel}」世界书与小手机正常运行`,
                     ],
                     highlight: '提示：如需随时恢复变量玩法，再次打开此开关即可按当前路线自动恢复。',
                 };
@@ -2508,8 +2749,8 @@
                     desc: `即将按当前「${routeLabel}」恢复启用 MVU 变量系统：`,
                     items: [
                         `重新开启「${routeLabel}」对应的角色 MVU 助手脚本`,
-                        `重新开启「${routeLabel}」及共用的 [mvu_update]、【属性】 世界书条目`,
-                        '重新开启对应的 MVU 角色局部正则，并自动关闭含 [NoMVU] 的反向条目',
+                        `重新开启「${routeLabel}」及共用的 [mvu_update]、[MVU] 世界书条目，并取消对应标签分组屏蔽`,
+                        '重新开启对应的 MVU 角色局部正则，并自动关闭/屏蔽含 [NoMVU] 的反向条目与分组',
                     ],
                     highlight: '提示：如果当前存档未初始化变量，建议开启后重开新存档以获得完整的初始变量。',
                 };
@@ -2867,6 +3108,32 @@
                 ? '无 [Stu] / [Fas] / [US] / [HP] 路线条目'
                 : `${formatStatsSummary(state.wbStats)} · MVU ${state.wbStats.mvu.enabled}/${state.wbStats.mvu.total}`;
 
+            const activeGroupStat = state.groupStats[activeRoute];
+            const groupTotal = state.groupStats.controlledTotal;
+            const groupMvuTotal = state.groupStats.mvu.total;
+            const hasTaggedGroup = groupTotal > 0 || groupMvuTotal > 0;
+            let groupPillClass = 'is-muted';
+            let groupPillText = '未匹配';
+            let groupSub = '仅作用于含标签的世界书分组屏蔽按钮';
+            if (isSupported) {
+                if (!state.groupConfigFound) {
+                    groupPillClass = 'is-muted';
+                    groupPillText = '未检测到分组';
+                    groupSub = '未检测到世界书条目分组配置';
+                } else if (!hasTaggedGroup) {
+                    groupPillClass = 'is-muted';
+                    groupPillText = '无标签分组';
+                    groupSub = '已有分组配置，但暂无含路线/MVU 标签的分组名';
+                } else {
+                    groupPillClass = activeCfg.themeClass;
+                    groupPillText = activeGroupStat.total > 0
+                        ? `${activeCfg.tag} ${activeGroupStat.enabled}/${activeGroupStat.total} 放行`
+                        : `MVU ${state.groupStats.mvu.enabled}/${groupMvuTotal} 放行`;
+                    const bridgeHint = state.groupBridgeAvailable ? '' : '（未检测到分组脚本）';
+                    groupSub = `${formatStatsSummary(state.groupStats)} · 仅开关屏蔽按钮${bridgeHint}`;
+                }
+            }
+
             const activeRegexStat = state.regexStats[activeRoute];
             const regexTotal = state.regexStats.controlledTotal;
             const regexPillClass = (!isSupported || regexTotal === 0) ? 'is-muted' : activeCfg.themeClass;
@@ -2940,7 +3207,7 @@
                                     <span class="cc-mvu-title">MVU 变量系统</span>
                                     <span class="cc-pill ${!isSupported ? 'is-muted' : (mvuOn ? 'is-ok' : 'is-warn')}">${!isSupported ? '已锁定' : (mvuOn ? '已开启' : '纯剧情模式')}</span>
                                 </div>
-                                <div class="cc-mvu-desc">关闭后将停用 [mvu_update]、【属性】世界书条目、角色 MVU 脚本及对应正则</div>
+                                <div class="cc-mvu-desc">关闭后将停用 [mvu_update] / [MVU] 世界书条目与分组、角色 MVU 脚本及对应正则</div>
                             </div>
                             <button type="button"
                                 class="cc-ios-switch ${mvuOn ? 'is-on' : ''}"
@@ -2954,7 +3221,7 @@
 
                         <div class="cc-section-head">
                             <span class="cc-section-title">角色资源同步状态</span>
-                            <span class="cc-section-hint">${isSupported ? '4 项联动' : '未激活'}</span>
+                            <span class="cc-section-hint">${isSupported ? '5 项联动' : '未激活'}</span>
                         </div>
 
                         <div class="cc-list-card">
@@ -2984,6 +3251,13 @@
                                     <div class="cc-row-sub">${escapeHtml(wbSub)}</div>
                                 </div>
                                 <span class="cc-pill ${wbPillClass}">${escapeHtml(wbPillText)}</span>
+                            </div>
+                            <div class="cc-list-row">
+                                <div class="cc-row-left">
+                                    <div class="cc-row-label">世界书分组屏蔽</div>
+                                    <div class="cc-row-sub">${escapeHtml(groupSub)}</div>
+                                </div>
+                                <span class="cc-pill ${groupPillClass}">${escapeHtml(groupPillText)}</span>
                             </div>
                             <div class="cc-list-row">
                                 <div class="cc-row-left">
